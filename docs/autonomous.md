@@ -117,6 +117,9 @@ These apply to every task. If a rule and an issue disagree, the rule wins.
   branch the table above says. Merge with `--no-ff`, only once every check passes
   (below), push, then delete the task branch locally and on GitHub. A branch left for
   Ivar's review is pushed and kept.
+- Never merge `user/claude`, or any branch with work for a `claude` or `review`
+  issue, into `dev`. Only Ivar does that, after his review. (Merging `dev` into
+  `user/claude` to keep it current is fine.)
 - Never commit to, merge into or push `main`. Never force-push. Never rewrite history.
 - Commit messages: `<type>: <Summary>`, mentioning the issue (`(#17)`), ending with
   the co-author line. Commits use the repo's local git email (the GitHub noreply
