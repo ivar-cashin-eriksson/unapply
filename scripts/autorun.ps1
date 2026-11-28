@@ -1,7 +1,6 @@
 <#
 .SYNOPSIS
-Work through the open `autonomous` GitHub issues with one fresh Claude Code session
-per task.
+Work through the open GitHub issues with one fresh Claude Code session per task.
 
 .DESCRIPTION
 Each session starts with an empty context, reads docs/autonomous.md, takes one
@@ -56,19 +55,20 @@ if ($LASTEXITCODE -ne 0) { throw "gh isn't logged in: run gh auth login" }
 
 $prompt = @'
 You are one session in an unattended run; the user is away and can't answer.
-Read docs/autonomous.md and follow its ground rules exactly. Tasks are the GitHub
-issues labelled `autonomous`; use the gh CLI.
+Read docs/autonomous.md and follow its ground rules exactly. Tasks are the open
+GitHub issues; use the gh CLI.
 
-If an earlier session left an unfinished task (an open issue labelled `in-progress`,
-or an unmerged task branch), finish that first, reading the issue's comments to see
-where it stopped. Otherwise take the next open `autonomous` issue that isn't
-`blocked`, by priority as docs/autonomous.md says (`priority: high`, then none, then
-`priority: low`; lowest number first within each); once none is left, take the next
-piece of work allowed under "After the issues".
+Pick the task exactly as "Finding the task" in docs/autonomous.md says: never an
+`idea` issue, nor one waiting for Ivar's review; `blocked` only once the block is
+gone; then by level (`in-progress`, `priority: high`, no priority label,
+`priority: low`, `claude`), the oldest issue first within a level. Work on the issue
+itself; never open a copy of it.
 
-Do that one task completely: implement it, test it, merge as docs/autonomous.md says,
-comment the log on the issue and close it. Then stop: the next task starts in a fresh
-session.
+Do that one task completely: implement it, test it, and merge or leave it for
+review as the table in "Where the work goes" says (Ivar's issues into `dev`, unless
+labelled `review`; `claude` issues into `user/claude`, labelled `review`). Comment
+the log on the issue, then close it if it was merged into `dev`. Then stop: the next
+task starts in a fresh session.
 
 If nothing is left that docs/autonomous.md allows, reply with exactly: ALL DONE
 '@
