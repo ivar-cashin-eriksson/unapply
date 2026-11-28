@@ -47,7 +47,9 @@ gh issue list --state open --limit 200 --json number,title,labels,createdAt
    5. `claude` (whatever its priority label).
 
    Within a level, the **oldest** issue first (earliest `createdAt`).
-4. If no issue is left, stop: reply `ALL DONE`.
+4. If no issue is left, think of the next thing worth doing (see "Coming up with
+   ideas"), open it as a `claude` issue and take it. Reply `ALL DONE` only if you
+   can't come up with anything you'd stand behind.
 
 When you start, add `in-progress` and comment the branch name.
 
@@ -65,10 +67,29 @@ comment the question, and leave the issue open with `blocked` and `question`.
 
 ## Claude's own issues
 
-Found something outside the task worth doing (a bug, a gap, an improvement you're
-confident about)? Open an issue for it labelled `claude`, and say so in your comment
-on the task. Don't do it within the current task. Don't open issues for anything an
-open issue already covers.
+Ivar wants your ideas, not only bug reports. While you work on any task, keep an eye
+out and open a `claude` issue for each thing worth doing that you notice: a bug or a
+gap, but also a feature, a better flow for candidates or employers, a clearer screen,
+a sharper matching or evaluation method, better demos, tests or docs. Say in your
+comment on the task which issues you opened. Don't do them within the current task.
+
+### Coming up with ideas
+
+When no issue is left to take, spend some time thinking before you stop: read
+README.md, `docs/poc-plan.md` and `docs/decisions.md`, look at the app and the code,
+and ask what would most move unapply forward for the people who use it (candidates
+and companies) or for Ivar's next milestone. Pick the one idea you think matters
+most, open it as a `claude` issue, and take it in the same session.
+
+For every `claude` issue:
+
+- Check first that no issue, open or closed and `idea` issues included, already
+  covers it (`gh issue list --state all --search "<words>"`).
+- Write it so Ivar can judge it quickly: the problem or chance, what you propose, why
+  it's worth it, and roughly how big it is.
+- Keep to the decisions in `docs/decisions.md` and the ground rules below. If an idea
+  would change a product decision or needs Ivar's choice, open it with `claude`,
+  `blocked` and `question` instead of doing it.
 
 `claude` issues come last, after all of Ivar's. They never go into `dev`: Ivar
 reviews `user/claude`, merges it into `dev` himself and closes the issues. Before
