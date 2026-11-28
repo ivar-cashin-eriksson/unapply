@@ -1,6 +1,6 @@
 import { BadgeCheck, ChevronRight, FileUp, Plus, Search, Trash2, Wand2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { CategoryDot } from '@/components/CategoryColour'
@@ -57,6 +57,9 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
   const [error, setError] = useState<unknown>(null)
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
+  // The profile page links here with `?tab=` and, for one skill, `?skill=`.
+  const [params] = useSearchParams()
+  const tab = TABS.find((t) => t === params.get('tab')) ?? 'skills'
 
   const update = (patch: Partial<ReviewForm>) => setForm({ ...form, ...patch })
   const kept = form.skills.filter((s) => s.keep)
@@ -110,7 +113,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
           )}
         </Field>
 
-        <Tabs defaultValue="skills">
+        <Tabs defaultValue={tab}>
           <TabsList className="flex-wrap">
             <TabsTrigger value="skills">Skills ({kept.length + form.add_skills.length})</TabsTrigger>
             <TabsTrigger value="experience">
@@ -121,7 +124,11 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
           <TabsContent value="skills" className="space-y-8 pt-4">
             {/* Adding comes first: the list of skills found can be long. */}
             <AddSkills skills={form.add_skills} onChange={(add_skills) => update({ add_skills })} />
-            <Skills skills={form.skills} onChange={(skills) => update({ skills })} />
+            <Skills
+              skills={form.skills}
+              initialFilter={params.get('skill') ?? ''}
+              onChange={(skills) => update({ skills })}
+            />
           </TabsContent>
           <TabsContent value="experience" className="pt-4">
             <Experiences
@@ -163,11 +170,22 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
   )
 }
 
+/** The Review page's tabs, which a `?tab=` in the URL can open. */
+const TABS = ['skills', 'experience', 'preferences'] as const
+
 /** The categories in the app's fixed order, with "Other" (no category) last. */
 const SKILL_GROUPS: (SkillCategory | null)[] = [...CATEGORIES.map((c) => c.value), null]
 
-function Skills({ skills, onChange }: { skills: SkillEdit[]; onChange: (s: SkillEdit[]) => void }) {
-  const [filter, setFilter] = useState('')
+function Skills({
+  skills,
+  initialFilter,
+  onChange,
+}: {
+  skills: SkillEdit[]
+  initialFilter: string
+  onChange: (s: SkillEdit[]) => void
+}) {
+  const [filter, setFilter] = useState(initialFilter)
   const [folded, setFolded] = useState<ReadonlySet<SkillCategory | null>>(new Set())
   const filtering = filter.trim() !== ''
   const groups = useMemo(() => {
