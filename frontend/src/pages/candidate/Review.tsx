@@ -1,8 +1,9 @@
-import { BadgeCheck, FileUp, Plus, Search, Trash2, Wand2 } from 'lucide-react'
+import { BadgeCheck, ChevronRight, FileUp, Plus, Search, Trash2, Wand2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { CategoryDot } from '@/components/CategoryColour'
 import { Field, LinesInput, ListInput, Quotes, WorkModes } from '@/components/fields'
 import { LevelChips } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
@@ -14,8 +15,10 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { categoryBorder } from '@/lib/categoryColour'
+import { byKind, EXPERIENCE_KINDS } from '@/lib/experienceKind'
 import { api, describeError } from '@/lib/api'
-import { CATEGORIES, LEVELS } from '@/lib/format'
+import { CATEGORIES, categoryLabel, LEVELS } from '@/lib/format'
 import type { ExperienceEdit, NewSkill, ReviewForm, SkillCategory, SkillEdit } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
@@ -54,6 +57,9 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
   const [error, setError] = useState<unknown>(null)
   const [saving, setSaving] = useState(false)
   const navigate = useNavigate()
+  // The profile page links here with `?tab=` and, for one skill, `?skill=`.
+  const [params] = useSearchParams()
+  const tab = TABS.find((t) => t === params.get('tab')) ?? 'skills'
 
   const update = (patch: Partial<ReviewForm>) => setForm({ ...form, ...patch })
   const kept = form.skills.filter((s) => s.keep)
@@ -107,7 +113,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
           )}
         </Field>
 
-        <Tabs defaultValue="skills">
+        <Tabs defaultValue={tab}>
           <TabsList className="flex-wrap">
             <TabsTrigger value="skills">Skills ({kept.length + form.add_skills.length})</TabsTrigger>
             <TabsTrigger value="experience">
@@ -116,8 +122,13 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
             <TabsTrigger value="preferences">Preferences</TabsTrigger>
           </TabsList>
           <TabsContent value="skills" className="space-y-8 pt-4">
-            <Skills skills={form.skills} onChange={(skills) => update({ skills })} />
+            {/* Adding comes first: the list of skills found can be long. */}
             <AddSkills skills={form.add_skills} onChange={(add_skills) => update({ add_skills })} />
+            <Skills
+              skills={form.skills}
+              initialFilter={params.get('skill') ?? ''}
+              onChange={(skills) => update({ skills })}
+            />
           </TabsContent>
           <TabsContent value="experience" className="pt-4">
             <Experiences
@@ -159,14 +170,42 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
   )
 }
 
-function Skills({ skills, onChange }: { skills: SkillEdit[]; onChange: (s: SkillEdit[]) => void }) {
-  const [filter, setFilter] = useState('')
-  const shown = useMemo(
-    () => skills.map((s, i) => [s, i] as const).filter(([s]) => s.name.includes(filter.trim().toLowerCase())),
-    [skills, filter],
-  )
+/** The Review page's tabs, which a `?tab=` in the URL can open. */
+const TABS = ['skills', 'experience', 'preferences'] as const
+
+/** The categories in the app's fixed order, with "Other" (no category) last. */
+const SKILL_GROUPS: (SkillCategory | null)[] = [...CATEGORIES.map((c) => c.value), null]
+
+function Skills({
+  skills,
+  initialFilter,
+  onChange,
+}: {
+  skills: SkillEdit[]
+  initialFilter: string
+  onChange: (s: SkillEdit[]) => void
+}) {
+  const [filter, setFilter] = useState(initialFilter)
+  const [folded, setFolded] = useState<ReadonlySet<SkillCategory | null>>(new Set())
+  const filtering = filter.trim() !== ''
+  const groups = useMemo(() => {
+    const needle = filter.trim().toLowerCase()
+    const indexed = skills.map((s, i) => [s, i] as const)
+    return SKILL_GROUPS.map((category) => ({
+      category,
+      all: indexed.filter(([s]) => (s.category ?? null) === category),
+    }))
+      .map((g) => ({ ...g, shown: g.all.filter(([s]) => s.name.includes(needle)) }))
+      .filter((g) => g.shown.length)
+  }, [skills, filter])
   const set = (i: number, patch: Partial<SkillEdit>) =>
     onChange(skills.map((s, j) => (j === i ? { ...s, ...patch } : s)))
+  const toggle = (category: SkillCategory | null) => {
+    const next = new Set(folded)
+    if (next.has(category)) next.delete(category)
+    else next.add(category)
+    setFolded(next)
+  }
 
   return (
     <div className="space-y-4">
@@ -187,45 +226,76 @@ function Skills({ skills, onChange }: { skills: SkillEdit[]; onChange: (s: Skill
           />
         </div>
       </div>
-      {shown.length === 0 && (
+      {groups.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">No skill matches “{filter}”.</p>
       )}
-      <ul className="space-y-2">
-        {shown.map(([s, i]) => (
-          <li key={s.name}>
-            <Card className={cn('py-0 transition-opacity', !s.keep && 'opacity-55')}>
-              <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-start">
-                <div className="flex min-w-0 flex-1 items-start gap-3">
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={s.keep}
-                    aria-label={`Keep ${s.name}`}
-                    onCheckedChange={(v) => set(i, { keep: v === true })}
-                  />
-                  <div className="min-w-0 space-y-1.5">
-                    <p className={cn('font-medium', !s.keep && 'line-through')}>{s.name}</p>
-                    <Quotes lines={s.evidence} label="From your material" />
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-3 md:justify-end">
-                  <CategorySelect
-                    value={s.category}
-                    label={`Category of ${s.name}`}
-                    disabled={!s.keep}
-                    onChange={(category) => set(i, { category })}
-                  />
-                  <LevelChips
-                    value={s.level}
-                    label={`Your level in ${s.name}`}
-                    disabled={!s.keep}
-                    onChange={(level) => set(i, { level })}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          </li>
-        ))}
-      </ul>
+      {groups.map(({ category, all, shown }) => {
+        const label = categoryLabel(category)
+        const kept = all.filter(([s]) => s.keep)
+        const rated = kept.filter(([s]) => s.level !== null).length
+        // A filter shows every match, so a folded group opens while filtering.
+        const open = filtering || !folded.has(category)
+        const listId = `skill-group-${category ?? 'other'}`
+        return (
+          <section key={label} aria-label={label} data-category={category ?? 'other'} className="space-y-2">
+            <h3>
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={listId}
+                disabled={filtering}
+                onClick={() => toggle(category)}
+                className="flex w-full items-center gap-2 rounded-md py-1 text-left text-sm font-medium text-muted-foreground hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground"
+              >
+                <ChevronRight className={cn('size-4 transition-transform', open && 'rotate-90')} aria-hidden />
+                <CategoryDot category={category} />
+                {label}{' '}
+                <span className="font-normal">
+                  · {all.length} {all.length === 1 ? 'skill' : 'skills'}, {rated} of {kept.length} rated
+                </span>
+              </button>
+            </h3>
+            {open && (
+              <ul id={listId} className="space-y-2">
+                {shown.map(([s, i]) => (
+                  <li key={s.name}>
+                    <Card className={cn('py-0 transition-opacity', categoryBorder(s.category), !s.keep && 'opacity-55')}>
+                      <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-start">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={s.keep}
+                            aria-label={`Keep ${s.name}`}
+                            onCheckedChange={(v) => set(i, { keep: v === true })}
+                          />
+                          <div className="min-w-0 space-y-1.5">
+                            <p className={cn('font-medium', !s.keep && 'line-through')}>{s.name}</p>
+                            <Quotes lines={s.evidence} label="From your material" />
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 md:justify-end">
+                          <CategorySelect
+                            value={s.category}
+                            label={`Category of ${s.name}`}
+                            disabled={!s.keep}
+                            onChange={(category) => set(i, { category })}
+                          />
+                          <LevelChips
+                            value={s.level}
+                            label={`Your level in ${s.name}`}
+                            disabled={!s.keep}
+                            onChange={(level) => set(i, { level })}
+                          />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      })}
     </div>
   )
 }
@@ -249,6 +319,7 @@ function CategorySelect({
       <SelectContent>
         {CATEGORIES.map((c) => (
           <SelectItem key={c.value} value={c.value}>
+            <CategoryDot category={c.value} />
             {c.label}
           </SelectItem>
         ))}
@@ -270,64 +341,77 @@ function Experiences({
     return <p className="text-sm text-muted-foreground">No experience was found in your material.</p>
   }
   return (
-    <ul className="space-y-3">
-      {experiences.map((x, i) => (
-        <li key={x.id}>
-          <Card className={cn('py-0', !x.keep && 'opacity-55')}>
-            <CardContent className="space-y-4 p-5">
-              <div className="flex items-center gap-3">
-                <Checkbox
-                  checked={x.keep}
-                  aria-label={`Keep ${x.title} at ${x.organisation}`}
-                  onCheckedChange={(v) => set(i, { keep: v === true })}
-                />
-                <p className={cn('font-medium', !x.keep && 'line-through')}>
-                  {x.title || 'Untitled'} · {x.organisation}
-                </p>
-              </div>
-              <fieldset disabled={!x.keep} className="grid gap-4 sm:grid-cols-2">
-                <Field label="Title">
-                  {(id) => <Input id={id} value={x.title} onChange={(e) => set(i, { title: e.target.value })} />}
-                </Field>
-                <Field label="Organisation">
-                  {(id) => (
-                    <Input id={id} value={x.organisation} onChange={(e) => set(i, { organisation: e.target.value })} />
-                  )}
-                </Field>
-                <Field label="Start" hint="YYYY or YYYY-MM">
-                  {(id) => (
-                    <Input
-                      id={id}
-                      value={x.start ?? ''}
-                      placeholder="2019-08"
-                      onChange={(e) => set(i, { start: e.target.value.trim() || null })}
-                    />
-                  )}
-                </Field>
-                <Field label="End" hint="YYYY or YYYY-MM; empty means now">
-                  {(id) => (
-                    <Input
-                      id={id}
-                      value={x.end ?? ''}
-                      placeholder="now"
-                      onChange={(e) => set(i, { end: e.target.value.trim() || null })}
-                    />
-                  )}
-                </Field>
-                <div className="sm:col-span-2">
-                  <Field label="Summary">
-                    {(id) => (
-                      <Textarea id={id} rows={3} value={x.summary} onChange={(e) => set(i, { summary: e.target.value })} />
-                    )}
-                  </Field>
-                </div>
-              </fieldset>
-              <Quotes lines={x.evidence} label="From your material" />
-            </CardContent>
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-6">
+      {byKind(experiences).map(({ kind, entries }) => {
+        const look = EXPERIENCE_KINDS[kind]
+        const Icon = look.icon
+        return (
+          <section key={kind} aria-label={look.plural} data-kind={kind} className="space-y-3">
+            <h3 className={cn('flex items-center gap-2 text-sm font-medium', look.text)}>
+              <Icon className="size-4" aria-hidden /> {look.plural}
+            </h3>
+            <ul className="space-y-3">
+              {entries.map(({ entry: x, index: i }) => (
+                <li key={x.id}>
+                  <Card className={cn('border-l-4 py-0', look.border, !x.keep && 'opacity-55')}>
+                    <CardContent className="space-y-4 p-5">
+                      <div className="flex items-center gap-3">
+                        <Checkbox
+                          checked={x.keep}
+                          aria-label={`Keep ${x.title} at ${x.organisation}`}
+                          onCheckedChange={(v) => set(i, { keep: v === true })}
+                        />
+                        <p className={cn('font-medium', !x.keep && 'line-through')}>
+                          {x.title || 'Untitled'} · {x.organisation}
+                        </p>
+                      </div>
+                      <fieldset disabled={!x.keep} className="grid gap-4 sm:grid-cols-2">
+                        <Field label="Title">
+                          {(id) => <Input id={id} value={x.title} onChange={(e) => set(i, { title: e.target.value })} />}
+                        </Field>
+                        <Field label="Organisation">
+                          {(id) => (
+                            <Input id={id} value={x.organisation} onChange={(e) => set(i, { organisation: e.target.value })} />
+                          )}
+                        </Field>
+                        <Field label="Start" hint="YYYY or YYYY-MM">
+                          {(id) => (
+                            <Input
+                              id={id}
+                              value={x.start ?? ''}
+                              placeholder="2019-08"
+                              onChange={(e) => set(i, { start: e.target.value.trim() || null })}
+                            />
+                          )}
+                        </Field>
+                        <Field label="End" hint="YYYY or YYYY-MM; empty means now">
+                          {(id) => (
+                            <Input
+                              id={id}
+                              value={x.end ?? ''}
+                              placeholder="now"
+                              onChange={(e) => set(i, { end: e.target.value.trim() || null })}
+                            />
+                          )}
+                        </Field>
+                        <div className="sm:col-span-2">
+                          <Field label="Summary">
+                            {(id) => (
+                              <Textarea id={id} rows={3} value={x.summary} onChange={(e) => set(i, { summary: e.target.value })} />
+                            )}
+                          </Field>
+                        </div>
+                      </fieldset>
+                      <Quotes lines={x.evidence} label="From your material" />
+                    </CardContent>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+    </div>
   )
 }
 
@@ -350,7 +434,7 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
       <ul className="space-y-3">
         {skills.map((s, i) => (
           <li key={i}>
-            <Card className="py-0">
+            <Card className={cn('py-0', categoryBorder(s.category))}>
               <CardContent className="grid gap-4 p-5 sm:grid-cols-[1fr_auto]">
                 <Field label="Skill">
                   {(id) => <Input id={id} value={s.name} placeholder="matlab" onChange={(e) => set(i, { name: e.target.value })} />}

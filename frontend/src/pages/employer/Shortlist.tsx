@@ -28,6 +28,7 @@ import { CandidateAvatar } from '@/components/CandidateAvatar'
 import { Counts } from '@/components/Counts'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
 import { SpiderChart, type Series } from '@/components/SpiderChart'
+import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,6 +38,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api, describeError } from '@/lib/api'
 import { MAX_COMPARED, type LevelView } from '@/lib/chart'
 import { day, FILTERS, month } from '@/lib/format'
+import { EXPERIENCE_KINDS } from '@/lib/experienceKind'
 import type {
   Contact,
   Criterion,
@@ -447,13 +449,15 @@ function CandidateCard({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Checkbox
-              id={compareId}
-              aria-label={`Compare ${candidate.alias}`}
-              checked={compared}
-              disabled={!canCompare}
-              onCheckedChange={onCompare}
-            />
+            <WhyDisabled reason={!canCompare && `You can compare at most ${MAX_COMPARED} people`}>
+              <Checkbox
+                id={compareId}
+                aria-label={`Compare ${candidate.alias}`}
+                checked={compared}
+                disabled={!canCompare}
+                onCheckedChange={onCompare}
+              />
+            </WhyDisabled>
             <label htmlFor={compareId} className="text-sm">
               Compare
             </label>
@@ -479,7 +483,11 @@ function CandidateCard({
               aria-expanded={talking}
               aria-controls={threadId}
               aria-label={`Messages with ${who}`}
-              onClick={() => setTalking(!talking)}
+              onClick={() => {
+                // One of messages and questions shows at a time.
+                setTalking(!talking)
+                setAsking(false)
+              }}
             >
               <MessagesSquare aria-hidden /> Messages
             </Button>
@@ -494,23 +502,25 @@ function CandidateCard({
               onClick={() => {
                 setAsking(!asking)
                 setAskOpened(true)
+                setTalking(false)
               }}
             >
               <Sparkles aria-hidden /> Ask
             </Button>
           )}
           <span className="flex-1" />
-          <Button
-            size="sm"
-            variant={step.action ? 'default' : 'ghost'}
-            disabled={busy || !step.action || quotaUsed}
-            title={quotaUsed ? 'All reveals for this job are used' : undefined}
-            aria-label={`${step.label}: ${candidate.contact?.name ?? candidate.alias}`}
-            onClick={act}
-          >
-            <StepIcon className={cn(busy && 'animate-spin')} aria-hidden />
-            {step.label}
-          </Button>
+          <WhyDisabled reason={quotaUsed && 'All reveals for this job are used'}>
+            <Button
+              size="sm"
+              variant={step.action ? 'default' : 'ghost'}
+              disabled={busy || !step.action || quotaUsed}
+              aria-label={`${step.label}: ${candidate.contact?.name ?? candidate.alias}`}
+              onClick={act}
+            >
+              <StepIcon className={cn(busy && 'animate-spin')} aria-hidden />
+              {step.label}
+            </Button>
+          </WhyDisabled>
         </div>
 
         {talking && (
@@ -719,17 +729,25 @@ function Roles({ candidate }: { candidate: ShortlistCandidate }) {
     <section className="space-y-2" aria-label="Experience">
       <h4 className="text-sm font-medium">Experience</h4>
       <ul className="space-y-2">
-        {candidate.experiences.map((x, i) => (
-          <li key={i} className="text-sm">
-            <span className="font-medium">{x.title}</span>
-            <span className="text-muted-foreground">
-              {' '}
-              · {x.organisation} · {month(x.start, x.start_precision) || '?'} –{' '}
-              {x.end ? month(x.end, x.end_precision) : 'now'}
-            </span>
-            {x.summary && <p className="text-muted-foreground">{x.summary}</p>}
-          </li>
-        ))}
+        {candidate.experiences.map((x, i) => {
+          const look = EXPERIENCE_KINDS[x.kind]
+          const Icon = look.icon
+          return (
+            <li key={i} className="text-sm" data-kind={x.kind}>
+              <span className={cn('mr-1.5 inline-flex items-center gap-1 text-xs font-medium', look.text)}>
+                <Icon className="size-3.5" aria-hidden />
+                {look.label}
+              </span>
+              <span className="font-medium">{x.title}</span>
+              <span className="text-muted-foreground">
+                {' '}
+                · {x.organisation} · {month(x.start, x.start_precision) || '?'} –{' '}
+                {x.end ? month(x.end, x.end_precision) : 'now'}
+              </span>
+              {x.summary && <p className="text-muted-foreground">{x.summary}</p>}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

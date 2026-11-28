@@ -2,11 +2,13 @@ import { type ReactNode, useId, useState } from 'react'
 import { ArrowDown, ArrowUp, Briefcase, FileUp, Lightbulb, Sprout, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 
+import { CategoryHeading } from '@/components/CategoryColour'
 import { FitBadge } from '@/components/FitBadge'
 import { GroupSpider } from '@/components/GroupSpider'
 import { LevelChip } from '@/components/LevelChips'
 import { LevelDistribution } from '@/components/LevelDistribution'
 import { StageBadge } from '@/components/StageBadge'
+import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -14,6 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { categoryBorder } from '@/lib/categoryColour'
 import { api } from '@/lib/api'
 import { categoryLabel } from '@/lib/format'
 import type {
@@ -25,6 +28,7 @@ import type {
   JobOutcome,
 } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
+import { cn } from '@/lib/utils'
 import { TRANSPARENCY, useCandidate } from '@/pages/candidate/context'
 
 /** Step 5: the candidate's own profile in overview: skills, how they compare, what to develop. */
@@ -141,9 +145,9 @@ function DashboardView({ data }: { data: DashboardData }) {
         </h2>
         <div className="grid gap-4 lg:grid-cols-2">
           {data.areas.map((a) => (
-            <Card key={a.category ?? 'other'} className="py-0">
+            <Card key={a.category ?? 'other'} className={cn('py-0', categoryBorder(a.category))}>
               <CardContent className="space-y-3 p-5">
-                <h3 className="text-sm font-medium text-muted-foreground">{categoryLabel(a.category)}</h3>
+                <CategoryHeading category={a.category} />
                 <ul aria-label={categoryLabel(a.category)} className="divide-y">
                   {a.skills.map((s) => (
                     <SkillRow key={s.name} skill={s} compared={data.compared_with > 0} min={data.min_group} />
@@ -374,15 +378,11 @@ function CompareView({ data, job, onJob }: { data: CandidateJobs; job: string | 
           {GROUPS.map((g) => {
             const there = current.groups.some((x) => x.group === g.value)
             return (
-              <ToggleGroupItem
-                key={g.value}
-                value={g.value}
-                disabled={!there}
-                title={there ? undefined : `Fewer than ${data.min_group} others`}
-                className="rounded-full px-3"
-              >
-                {g.label}
-              </ToggleGroupItem>
+              <WhyDisabled key={g.value} reason={!there && `Fewer than ${data.min_group} others`} className="rounded-full">
+                <ToggleGroupItem value={g.value} disabled={!there} className="rounded-full px-3">
+                  {g.label}
+                </ToggleGroupItem>
+              </WhyDisabled>
             )
           })}
         </ToggleGroup>

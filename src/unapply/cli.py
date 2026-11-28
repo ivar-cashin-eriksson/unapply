@@ -7,6 +7,7 @@ import logging
 import sys
 from datetime import date
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from dotenv import find_dotenv, load_dotenv
 
@@ -40,6 +41,10 @@ from unapply.llm import (
 )
 from unapply.review import ReviewError, apply_review_sheet, export_review_sheet
 from unapply.schemas import CriterionKind, Job, Profile
+
+if TYPE_CHECKING:
+    from unapply.evaluation import Agreement, ReferenceEntry
+    from unapply.matching import Ranked
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -252,7 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     evaluate = commands.add_parser(
         "evaluate",
         help="Rank a synthetic candidate pool with each scorer and compare the "
-        "rankings with a reference: top-k overlap and Kendall's tau.",
+        "rankings with a reference: top-k overlap and Kendall's tau. With --job, "
+        "compare a job's ranking from the audit log instead.",
     )
     evaluate.add_argument(
         "pool",
@@ -263,15 +269,40 @@ def main(argv: list[str] | None = None) -> int:
     evaluate.add_argument(
         "--reference",
         type=Path,
+        action="append",
         help="YAML ranking to compare with (see docs), by default the pool's "
-        "intended ranking.",
+        "intended ranking. Give it more than once, such as one per person who "
+        "hires, to compare with each, and to see how much the references agree "
+        "with each other: the ceiling.",
     )
     evaluate.add_argument(
         "--scorer",
         nargs="+",
         choices=["baseline", "llm"],
-        default=["baseline", "llm"],
         help="Scorers to evaluate, by default both. llm replays recorded answers.",
+    )
+    evaluate.add_argument(
+        "--job",
+        help="Instead of a pool: a job's name in the database. Its latest ranking "
+        "in the audit log, as its employer saw it, is compared with --reference, "
+        "which names candidates as in the database. Nothing is scored again.",
+    )
+    evaluate.add_argument(
+        "--ranking",
+        type=int,
+        help="With --job: the ranking's id in the audit log (see unapply audit), "
+        "by default the latest.",
+    )
+    evaluate.add_argument(
+        "--url",
+        help="With --job: SQLAlchemy URL, by default $UNAPPLY_DATABASE_URL or SQLite.",
+    )
+    evaluate.add_argument(
+        "--sheet",
+        type=Path,
+        help="Instead of evaluating: write a blank reference sheet to this new file, "
+        "for a person who hires to rank by hand, listing the pool's candidates (with "
+        "--job, the stored ranking's) alphabetically. Then pass it as --reference.",
     )
     evaluate.add_argument(
         "--k",
@@ -673,14 +704,23 @@ def _mcp(args: argparse.Namespace) -> int:
 def _evaluate(args: argparse.Namespace) -> int:
     from unapply.evaluation import (
         DEFAULT_POOL,
+        compare_ranking,
         evaluate_pool,
         load_pool,
         load_reference,
+        rater_agreement,
     )
     from unapply.evaluation.pool import LLMFor
 
+    if args.sheet is not None:
+        return _evaluate_sheet(args)
     if any(k < 1 for k in args.k):
         print("--k must be 1 or more", file=sys.stderr)
+        return 2
+    if args.job is not None:
+        return _evaluate_job(args)
+    if args.ranking is not None or args.url is not None:
+        print("--ranking and --url need --job", file=sys.stderr)
         return 2
     llm_for: LLMFor = ReplayLLM
     if args.record:
@@ -691,52 +731,223 @@ def _evaluate(args: argparse.Namespace) -> int:
             return RecordingLLM(llm, path)
 
     folder = args.pool or DEFAULT_POOL
+    paths: list[Path] = args.reference or []
+    ks = tuple(args.k)
     try:
         pool = load_pool(folder, llm_for)
-        reference = load_reference(args.reference) if args.reference else None
+        references = [load_reference(p) for p in paths] or [pool.intended]
+        agreement = rater_agreement(references, ks) if len(references) > 1 else None
     except (FileNotFoundError, ValueError) as e:
         print(f"Can't evaluate: {e}", file=sys.stderr)
         return 2
-    reference = reference or pool.intended
     job = pool.job
     print(
         f"{job.title} at {job.company}, rubric version {job.rubric.version}: "
         f"{len(pool.candidates)} candidates in {folder}, roles counted to "
         f"{pool.today:%Y-%m-%d}"
     )
-    print(
-        "Reference: "
-        + (str(args.reference) if args.reference else "the pool's intended ranking")
-    )
+    if not paths:
+        print("Reference: the pool's intended ranking")
+    _print_references(paths, agreement)
     for name, candidate in pool.candidates.items():
         for p in candidate.problems:
             print(f"  problem: {name}: {p}")
-    wanted = {e.candidate: e.rank for e in reference}
-    for kind in dict.fromkeys(args.scorer):
+    for kind in dict.fromkeys(args.scorer or ["baseline", "llm"]):
         try:
-            evaluation = evaluate_pool(pool, kind, reference, tuple(args.k), llm_for)
+            evaluation = evaluate_pool(pool, kind, references[0], ks, llm_for)
+            ranks = {n: r.rank for n, r in evaluation.ranking}
+            order = [n for n, _ in evaluation.ranking]
+            comparisons = [(evaluation.top_k, evaluation.tau)] + [
+                compare_ranking(ranks, order, r, ks) for r in references[1:]
+            ]
         except ValueError as e:
             print(f"Can't evaluate {kind}: {e}", file=sys.stderr)
             return 2
         print()
         print(f"{kind} ({evaluation.model})")
-        print("  rank  total  reference  candidate")
-        for name, ranked in evaluation.ranking:
-            status = (
-                "" if ranked.match.passed_hard_filters else "  (failed hard filters)"
-            )
-            ref = str(wanted.get(name, "-"))
-            print(f"  {ranked.rank:>4}  {ranked.total:5.2f}  {ref:>9}  {name}{status}")
-        overlaps = "  ".join(
-            f"top-{k} overlap {v:.2f}" for k, v in evaluation.top_k.items()
-        )
-        tau = "-" if evaluation.tau is None else f"{evaluation.tau:.2f}"
-        print(f"  {overlaps}  Kendall's tau {tau}")
+        _print_evaluated(evaluation.ranking, references, comparisons)
         if args.verbose:
             for name, result in evaluation.results.items():
                 for p in result.problems:
                     print(f"  problem: {name}: {p}")
     return 0
+
+
+def _evaluate_sheet(args: argparse.Namespace) -> int:
+    """`unapply evaluate --sheet`: write a blank reference sheet. Nothing is scored."""
+    from unapply.db.engine import init_db
+    from unapply.db.repository import NotFound, Repository
+    from unapply.evaluation import (
+        DEFAULT_POOL,
+        load_pool,
+        reference_sheet,
+        stored_ranking,
+    )
+
+    given = [
+        option
+        for option, value in (
+            ("--reference", args.reference),
+            ("--scorer", args.scorer),
+            ("--record", args.record),
+            ("--verbose", args.verbose),
+            ("a pool", args.pool if args.job is not None else None),
+            ("--ranking", args.ranking if args.job is None else None),
+            ("--url", args.url if args.job is None else None),
+        )
+        if value
+    ]
+    if given:
+        print(f"--sheet takes no {', '.join(given)}", file=sys.stderr)
+        return 2
+    path: Path = args.sheet
+    if path.exists():
+        print(f"{path} already exists; give a new file", file=sys.stderr)
+        return 2
+    try:
+        if args.job is None:
+            pool = load_pool(args.pool or DEFAULT_POOL)
+            title = f"{pool.job.title} at {pool.job.company}"
+            names = list(pool.candidates)
+        else:
+            init_db(args.url)
+            repo = Repository.from_url(args.url)
+            try:
+                job = repo.job(args.job)
+                stored = stored_ranking(repo, args.job, args.ranking)
+            finally:
+                repo.engine.dispose()
+            assert job is not None  # stored_ranking refuses a job without a rubric.
+            title = f"{job.title} at {job.company}"
+            names = [n for n, _ in stored.ranking]
+        text = reference_sheet(names, title)
+    except (FileNotFoundError, NotFound, ValueError) as e:
+        print(f"Can't write a reference sheet: {e}", file=sys.stderr)
+        return 2
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    print(f"Wrote a reference sheet of {len(names)} candidates for {title} to {path}")
+    return 0
+
+
+def _evaluate_job(args: argparse.Namespace) -> int:
+    """`unapply evaluate --job`: compare a job's ranking from the audit log."""
+    from unapply.db.engine import init_db
+    from unapply.db.repository import NotFound, Repository
+    from unapply.evaluation import (
+        compare_ranking,
+        load_reference,
+        rater_agreement,
+        stored_ranking,
+    )
+
+    given = [
+        option
+        for option, value in (
+            ("a pool", args.pool),
+            ("--scorer", args.scorer),
+            ("--record", args.record),
+            ("--verbose", args.verbose),
+        )
+        if value
+    ]
+    if given:
+        print(
+            f"--job compares a stored ranking; it takes no {', '.join(given)}",
+            file=sys.stderr,
+        )
+        return 2
+    paths: list[Path] = args.reference or []
+    if not paths:
+        print("--job needs at least one --reference", file=sys.stderr)
+        return 2
+    ks = tuple(args.k)
+    try:
+        references = [load_reference(p) for p in paths]
+        agreement = rater_agreement(references, ks) if len(references) > 1 else None
+    except (FileNotFoundError, ValueError) as e:
+        print(f"Can't evaluate: {e}", file=sys.stderr)
+        return 2
+    init_db(args.url)
+    repo = Repository.from_url(args.url)
+    try:
+        job = repo.job(args.job)
+        stored = stored_ranking(repo, args.job, args.ranking)
+    except (NotFound, ValueError) as e:
+        print(f"Can't evaluate: {e}", file=sys.stderr)
+        return 2
+    finally:
+        repo.engine.dispose()
+    assert job is not None  # stored_ranking refuses a job without a rubric.
+    ranks = {n: r.rank for n, r in stored.ranking}
+    order = [n for n, _ in stored.ranking]
+    try:
+        comparisons = [compare_ranking(ranks, order, r, ks) for r in references]
+    except ValueError as e:
+        print(f"Can't evaluate: {e}", file=sys.stderr)
+        return 2
+    print(
+        f"{job.title} at {job.company}: ranking #{stored.entry_id} of "
+        f"{stored.recorded_at:%Y-%m-%d %H:%M:%S}, rubric version "
+        f"{stored.rubric_version}, {len(stored.ranking)} candidates"
+    )
+    _print_references(paths, agreement)
+    print()
+    print(f"{stored.scorer} ({stored.model})")
+    _print_evaluated(stored.ranking, references, comparisons)
+    return 0
+
+
+def _print_references(paths: list[Path], agreement: Agreement | None) -> None:
+    """Print the reference files and, for several, how much they agree."""
+    if len(paths) == 1:
+        print(f"Reference: {paths[0]}")
+    elif paths:
+        print("References:")
+        for i, p in enumerate(paths, 1):
+            print(f"  {i}: {p}")
+    if agreement is not None:
+        print(
+            "Agreement between the references (the ceiling, "
+            f"{agreement.pairs} pair{'s' if agreement.pairs > 1 else ''}): "
+            f"{_comparison(agreement.top_k, agreement.tau)}"
+        )
+
+
+def _print_evaluated(
+    ranking: list[tuple[str, Ranked]],
+    references: list[list[ReferenceEntry]],
+    comparisons: list[tuple[dict[int, float], float | None]],
+) -> None:
+    """Print a ranking beside each reference's ranks, and how it compares."""
+    from unapply.evaluation import mean_comparison
+
+    wanted = [{e.candidate: e.rank for e in r} for r in references]
+    headers = (
+        ["reference"]
+        if len(references) == 1
+        else [f"ref {i}" for i in range(1, len(references) + 1)]
+    )
+    print("  rank  total  " + "  ".join(headers) + "  candidate")
+    for name, ranked in ranking:
+        status = "" if ranked.match.passed_hard_filters else "  (failed hard filters)"
+        refs = "  ".join(
+            f"{w.get(name, '-')!s:>{len(h)}}"
+            for w, h in zip(wanted, headers, strict=True)
+        )
+        print(f"  {ranked.rank:>4}  {ranked.total:5.2f}  {refs}  {name}{status}")
+    if len(comparisons) == 1:
+        print(f"  {_comparison(*comparisons[0])}")
+    else:
+        for i, c in enumerate(comparisons, 1):
+            print(f"  ref {i}: {_comparison(*c)}")
+        print(f"  mean: {_comparison(*mean_comparison(comparisons))}")
+
+
+def _comparison(top_k: dict[int, float], tau: float | None) -> str:
+    """Format top-k overlaps and Kendall's tau on one line."""
+    overlaps = "  ".join(f"top-{k} overlap {v:.2f}" for k, v in top_k.items())
+    return f"{overlaps}  Kendall's tau {'-' if tau is None else f'{tau:.2f}'}"
 
 
 def _ask(args: argparse.Namespace) -> int:

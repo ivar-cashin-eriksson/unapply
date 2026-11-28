@@ -93,6 +93,11 @@ def parse_reference(entries: object, where: str = "reference") -> list[Reference
         if not isinstance(e, dict) or "candidate" not in e or "rank" not in e:
             raise ValueError(f"{where}: each entry needs `candidate` and `rank`: {e!r}")
         rank = e["rank"]
+        if rank is None:
+            raise ValueError(
+                f"{where}: {e['candidate']!r} has no rank yet: give every candidate "
+                "one (those outside the shortlist can share the last)"
+            )
         if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
             raise ValueError(f"{where}: rank of {e['candidate']!r} must be 1 or more")
         parsed.append(
@@ -103,6 +108,52 @@ def parse_reference(entries: object, where: str = "reference") -> list[Reference
     if twice:
         raise ValueError(f"{where}: listed more than once: {', '.join(twice)}")
     return sorted(parsed, key=lambda e: e.rank)
+
+
+def reference_sheet(candidates: list[str], job: str) -> str:
+    """Write a blank reference ranking for a person who hires to fill in.
+
+    The candidates are listed in alphabetical order, not in any ranking's, so the
+    sheet doesn't suggest an order. Each has an empty `rank` and `reason`; the
+    sheet is refused by `load_reference` until every rank is filled in.
+
+    Parameters
+    ----------
+    candidates : list of str
+        The candidates' names, as in the ranking the sheet will be compared with.
+    job : str
+        The job, such as "Senior Data Scientist at Fjord Grocery", for the header.
+
+    Returns
+    -------
+    str
+        The sheet as YAML, with a header saying how to fill it in.
+
+    Raises
+    ------
+    ValueError
+        If there are no candidates or a name is listed twice.
+    """
+    if not candidates:
+        raise ValueError("no candidates to list on a reference sheet")
+    twice = sorted({n for n in candidates if candidates.count(n) > 1})
+    if twice:
+        raise ValueError(f"listed more than once: {', '.join(twice)}")
+    job = " ".join(job.split())  # On one line, so it stays a comment.
+    header = (
+        f"# A reference ranking for {job}, to fill in by hand.\n"
+        "#\n"
+        "# Rank each candidate from their material: 1 for the best. Candidates may\n"
+        "# share a rank, so those outside your shortlist can all share the last.\n"
+        "# Every candidate needs a rank; a reason is optional. Leave the names as\n"
+        "# they are: they are listed alphabetically, not in any ranking's order.\n"
+        "# Compare with: unapply evaluate --reference <this file>\n"
+    )
+    entries = [{"candidate": n, "rank": None, "reason": ""} for n in sorted(candidates)]
+    body = yaml.safe_dump(
+        {"ranking": entries}, sort_keys=False, allow_unicode=True, width=88
+    )
+    return header + body
 
 
 def top_k_overlap(ranking: list[str], reference: list[str], k: int) -> float:
@@ -181,3 +232,132 @@ def kendall_tau(ranks: dict[str, int], reference: dict[str, int]) -> float | Non
     if denominator == 0:
         return None
     return (concordant - discordant) / denominator
+
+
+def compare_ranking(
+    ranks: dict[str, int],
+    order: list[str],
+    reference: list[ReferenceEntry],
+    ks: tuple[int, ...],
+) -> tuple[dict[int, float], float | None]:
+    """Compare one ranking with a reference: top-k overlaps and Kendall's tau.
+
+    Parameters
+    ----------
+    ranks : dict of str to int
+        Rank by candidate name, 1 for the best.
+    order : list of str
+        The same candidates, best first (ties in any order).
+    reference : list of ReferenceEntry
+        The reference ranking, best first.
+    ks : tuple of int
+        The top-k overlaps to compute.
+
+    Returns
+    -------
+    tuple of (dict of int to float, float or None)
+        Top-k overlap by k, and Kendall's tau-b (None if it can't be computed).
+
+    Raises
+    ------
+    ValueError
+        If a k is below 1 or the two have no candidate in common.
+    """
+    reference_order = [e.candidate for e in reference]
+    top_k = {k: top_k_overlap(order, reference_order, k) for k in ks}
+    tau = kendall_tau(ranks, {e.candidate: e.rank for e in reference})
+    return top_k, tau
+
+
+@dataclass(frozen=True)
+class Agreement:
+    """How much several reference rankings agree with each other.
+
+    The mean over every pair of references. With human shortlists as references,
+    this is the ceiling a scorer is measured against: a ranking that agrees with
+    each person about as much as they agree with each other is as good as one of
+    them.
+
+    Parameters
+    ----------
+    pairs : int
+        The number of pairs of references compared.
+    top_k : dict of int to float
+        Mean top-k overlap, by k.
+    tau : float or None
+        Mean Kendall's tau-b over the pairs where it can be computed; None if it
+        can't for any.
+    """
+
+    pairs: int
+    top_k: dict[int, float]
+    tau: float | None
+
+
+def mean_comparison(
+    comparisons: list[tuple[dict[int, float], float | None]],
+) -> tuple[dict[int, float], float | None]:
+    """Average several comparisons from `compare_ranking`.
+
+    Parameters
+    ----------
+    comparisons : list of tuple of (dict of int to float, float or None)
+        Top-k overlaps by k and tau, each for the same ks.
+
+    Returns
+    -------
+    tuple of (dict of int to float, float or None)
+        Mean top-k overlap by k, and the mean of the taus that aren't None (None
+        if all are).
+
+    Raises
+    ------
+    ValueError
+        If `comparisons` is empty.
+    """
+    if not comparisons:
+        raise ValueError("nothing to average")
+    ks = comparisons[0][0]
+    top_k = {k: sum(c[0][k] for c in comparisons) / len(comparisons) for k in ks}
+    taus = [c[1] for c in comparisons if c[1] is not None]
+    return top_k, (sum(taus) / len(taus) if taus else None)
+
+
+def rater_agreement(
+    references: list[list[ReferenceEntry]], ks: tuple[int, ...]
+) -> Agreement:
+    """Mean top-k overlap and Kendall's tau between every pair of references.
+
+    Both metrics are symmetric, so each pair is compared once. As elsewhere, only
+    candidates in both references of a pair count.
+
+    Parameters
+    ----------
+    references : list of list of ReferenceEntry
+        Two or more reference rankings, each best first.
+    ks : tuple of int
+        The top-k overlaps to compute.
+
+    Returns
+    -------
+    Agreement
+        The mean agreement over the pairs.
+
+    Raises
+    ------
+    ValueError
+        If there are fewer than two references, a k is below 1, or two references
+        have no candidate in common.
+    """
+    if len(references) < 2:
+        raise ValueError("agreement needs two or more references")
+    comparisons = []
+    for i, a in enumerate(references):
+        for b in references[i + 1 :]:
+            comparisons.append(
+                compare_ranking(
+                    {e.candidate: e.rank for e in a}, [e.candidate for e in a], b, ks
+                )
+            )
+    top_k, tau = mean_comparison(comparisons)
+    return Agreement(pairs=len(comparisons), top_k=top_k, tau=tau)

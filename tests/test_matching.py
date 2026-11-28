@@ -49,8 +49,10 @@ from unapply.matching.audit import (
 )
 from unapply.matching.baseline import RELATED_FACTOR, level
 from unapply.matching.filters import (
+    ExperienceKind,
     Outcome,
     counts_as_work,
+    experience_kind,
     permit_covers,
     same_place,
     years_of_experience,
@@ -61,6 +63,7 @@ from unapply.matching.llm_scorer import (
     apply_scores,
     render_match_prompt,
 )
+from unapply.matching.places import place_ids
 from unapply.matching.run import match_job
 from unapply.schemas import (
     Criterion,
@@ -194,12 +197,40 @@ def test_work_mode(wanted, offered, outcome):
         ("Copenhagen, Denmark", "Copenhagen", True),
         ("Greater Copenhagen", "Copenhagen", True),
         ("Aarhus", "Copenhagen", False),
-        ("Denmark", "Copenhagen", False),  # No geography: a known limit.
+        ("København", "Copenhagen", True),
+        ("Greater København", "Copenhagen, Denmark", True),
+        # A city matches its country, either way round, by any of their names.
+        ("Denmark", "Copenhagen", True),
+        ("Copenhagen", "Danmark", True),
+        ("Sverige", "Malmö", True),
+        ("New Delhi", "India", True),
+        ("Denmark", "Malmö", False),
+        ("Aarhus", "Copenhagen, Denmark", False),
+        ("Sweden", "Denmark", False),
+        # Places the gazetteer doesn't know are compared by their words.
+        ("Skagen", "Skagen, Denmark", True),
+        ("Skagen", "Denmark", False),
         ("", "Copenhagen", False),
     ],
 )
 def test_same_place(a, b, same):
     assert same_place(a, b) is same
+
+
+def test_place_ids():
+    # The longest known name wins, and every name of a place gives the same ids.
+    assert (
+        place_ids("New Delhi") == place_ids("Delhi") == {"city:in:delhi", "country:in"}
+    )
+    assert place_ids("Den Haag, Nederland") == place_ids("The Hague")
+    assert place_ids("United States of America") == {"country:us"}
+    # Unknown words stay as they are; no words, no ids.
+    assert place_ids("Remote (Copenhagen)") == {
+        "remote",
+        "city:dk:copenhagen",
+        "country:dk",
+    }
+    assert place_ids(" , ") == set()
 
 
 def test_location():
@@ -211,6 +242,8 @@ def test_location():
 
     assert outcome(Preferences(locations=["Copenhagen, Denmark"])) == Outcome.PASS
     assert outcome(Preferences(locations=["Aarhus", "Odense"])) == Outcome.FAIL
+    assert outcome(Preferences(locations=["Denmark"])) == Outcome.PASS
+    assert outcome(Preferences(locations=["Sweden"])) == Outcome.FAIL
     # No locations given: not excluded, but reported.
     assert outcome(Preferences()) == Outcome.UNKNOWN
     # Remote work, if both accept it, makes the location irrelevant.
@@ -280,6 +313,22 @@ def test_years_skip_education_projects_and_undated_roles():
     assert counts_as_work(_role(None, None, "Data Analyst (student job)"))
     assert not counts_as_work(_role(None, None, "PhD in Physics"))
     assert years_of_experience(_profile(), TODAY) is None
+
+
+def test_experience_kind_tells_work_education_and_projects_apart():
+    assert experience_kind(_role(None, None, "MSc in Statistics", "DTU")) == (
+        ExperienceKind.EDUCATION
+    )
+    assert experience_kind(_role(None, None, "App", "Personal project")) == (
+        ExperienceKind.PROJECT
+    )
+    assert experience_kind(_role(None, None, "Side project: a recipe site")) == (
+        ExperienceKind.PROJECT
+    )
+    assert experience_kind(_role(None, None, "Data Analyst (student job)")) == (
+        ExperienceKind.WORK
+    )
+    assert experience_kind(_role(None, None, "Project Manager")) == ExperienceKind.WORK
 
 
 def test_a_current_role_runs_to_today():

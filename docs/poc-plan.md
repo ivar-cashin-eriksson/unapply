@@ -111,8 +111,10 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   stand-in answer until it is recorded). Both put forecasting, Python and A/B
   testing high and SQL, Spark and deep learning low.
 - Known limits: the baseline can't score criteria without a skill (Fjord's "retail or
-  e-commerce"); places are matched by name, without geography ("Denmark" doesn't
-  match "Copenhagen"); hard filter outcomes are kept in the audit log, not with the
+  e-commerce"); places know only a little geography: a small
+  gazetteer (`matching/places.py`) matches a city to its country and native names
+  ("Denmark" and "København" match "Copenhagen"), and other places are matched by
+  name; hard filter outcomes are kept in the audit log, not with the
   match.
 - The MCP server (`src/unapply/mcp_server/`, `unapply mcp <job>`): one per job, with
   read-only tools scoped to the candidates who opted in to it and to the sections
@@ -249,8 +251,14 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   with an intended ranking (`tests/fixtures/pool/`). On it the baseline scores
   top-3 1.00, top-5 0.80, tau 0.82; it ranks an overclaimer 4th instead of 8th,
   because unsure estimates leave room for the candidate's own levels. The LLM
-  scorer's answers are hand-written stand-ins until recorded. Still to do: rankings
-  from the database (real matches) and agreement between human rankers.
+  scorer's answers are hand-written stand-ins until recorded. `--reference` can be
+  repeated, one file per person who hires: each scorer is compared with each and
+  with the mean, beside the mean agreement between the people over every pair (the
+  ceiling; `rater_agreement` in `evaluation/metrics.py`). `--job` compares a real
+  job's ranking from the audit log, as its employer saw it, with the references
+  instead (`evaluation/stored.py`), without scoring anyone again. `--sheet` writes
+  a blank reference for a person who hires to fill in: the candidates in
+  alphabetical order with empty ranks, refused until every rank is filled in.
 
 ## Out of scope for the POC
 
