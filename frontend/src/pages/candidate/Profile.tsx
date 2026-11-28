@@ -8,7 +8,7 @@ import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { categoryBorder } from '@/lib/categoryColour'
 import { byKind, EXPERIENCE_KINDS } from '@/lib/experienceKind'
 import { api } from '@/lib/api'
@@ -88,6 +88,9 @@ export function Profile() {
             <CardTitle className="flex items-center gap-2 text-base">
               <History className="size-4 text-primary" aria-hidden /> Experience
             </CardTitle>
+            <CardAction>
+              <EditLink tab="experience" label="Edit your experience" />
+            </CardAction>
           </CardHeader>
           <CardContent>
             {profile.experiences.length ? (
@@ -108,13 +111,36 @@ export function Profile() {
       </div>
 
       <section aria-labelledby="skills-title" className="mt-8 space-y-4">
-        <h2 id="skills-title" className="text-lg font-semibold">
-          Skills
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="skills-title" className="text-lg font-semibold">
+            Skills
+          </h2>
+          <EditLink tab="skills" label="Edit your skills" />
+        </div>
         <SkillGroups skills={profile.skills} />
       </section>
       <p className="mt-8 text-sm text-muted-foreground">{TRANSPARENCY}</p>
     </>
+  )
+}
+
+type ReviewTab = 'skills' | 'experience' | 'preferences'
+
+/** The Review page on one tab, with its skill filter set to `skill` if given. */
+function reviewLink(tab: ReviewTab, skill?: string) {
+  const params = new URLSearchParams({ tab })
+  if (skill) params.set('skill', skill)
+  return `../review?${params}`
+}
+
+/** A small Edit button that opens the Review tab where a section is changed. */
+function EditLink({ tab, label }: { tab: ReviewTab; label: string }) {
+  return (
+    <Button variant="ghost" size="sm" asChild>
+      <Link to={reviewLink(tab)} aria-label={label} title={label}>
+        <Pencil aria-hidden /> Edit
+      </Link>
+    </Button>
   )
 }
 
@@ -167,6 +193,9 @@ function LookingFor({ profile }: { profile: CandidateProfile }) {
         <CardTitle className="flex items-center gap-2 text-base">
           <MapPin className="size-4 text-primary" aria-hidden /> Looking for
         </CardTitle>
+        <CardAction>
+          <EditLink tab="preferences" label="Edit what you're looking for" />
+        </CardAction>
       </CardHeader>
       <CardContent>
         <dl className="space-y-3 text-sm">
@@ -212,7 +241,13 @@ function SkillGroups({ skills }: { skills: CandidateSkill[] }) {
             <ul className="space-y-2">
               {g.skills.map((s) => (
                 <li key={s.name} className="flex items-center justify-between gap-3">
-                  <span>{s.name}</span>
+                  <Link
+                    to={reviewLink('skills', s.name)}
+                    title={`Rate or change ${s.name} in Review`}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {s.name}
+                  </Link>
                   {s.self_level ? <LevelChip level={s.self_level} /> : <Badge variant="outline">Not rated</Badge>}
                 </li>
               ))}

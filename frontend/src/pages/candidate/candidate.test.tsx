@@ -102,11 +102,11 @@ describe('material', () => {
 })
 
 describe('review', () => {
-  function openReview(form = reviewForm()) {
+  function openReview(form = reviewForm(), query = '') {
     const summary = candidate({ has_profile: true, history: ['extracted'] })
     vi.spyOn(api, 'candidate').mockResolvedValue(summary)
     vi.spyOn(api, 'review').mockResolvedValue(form)
-    return renderApp('/candidates/john-doe/review')
+    return renderApp(`/candidates/john-doe/review${query}`)
   }
 
   it('rates and removes skills, approves, and saves the whole form', async () => {
@@ -142,6 +142,23 @@ describe('review', () => {
     await user.clear(screen.getByLabelText('Filter skills'))
     await user.type(screen.getByLabelText('Filter skills'), 'rust')
     expect(screen.getByText('No skill matches “rust”.')).toBeInTheDocument()
+  })
+
+  it('opens the tab and the skill the profile page links to', async () => {
+    openReview(reviewForm(), '?tab=skills&skill=forecasting')
+    expect(await screen.findByLabelText('Filter skills')).toHaveValue('forecasting')
+    expect(screen.getByRole('checkbox', { name: 'Keep forecasting' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Keep python' })).toBeNull()
+  })
+
+  it('opens the experience tab from the URL', async () => {
+    openReview(reviewForm(), '?tab=experience')
+    expect(await screen.findByRole('tab', { name: /Experience/ })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('starts on the skills tab for an unknown tab', async () => {
+    openReview(reviewForm(), '?tab=nonsense')
+    expect(await screen.findByRole('tab', { name: /Skills/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('groups skills by category, in a fixed order, and folds a group away', async () => {
@@ -332,6 +349,27 @@ describe('profile', () => {
     expect(screen.getByText('Not rated')).toBeInTheDocument()
     expect(screen.getByText('Copenhagen')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
+  })
+
+  it('links each section and each skill to where it is edited', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    renderApp('/candidates/john-doe/profile')
+
+    const review = '/candidates/john-doe/review'
+    expect(await screen.findByRole('link', { name: 'Edit your experience' })).toHaveAttribute(
+      'href',
+      `${review}?tab=experience`,
+    )
+    expect(screen.getByRole('link', { name: "Edit what you're looking for" })).toHaveAttribute(
+      'href',
+      `${review}?tab=preferences`,
+    )
+    expect(screen.getByRole('link', { name: 'Edit your skills' })).toHaveAttribute('href', `${review}?tab=skills`)
+    expect(screen.getByRole('link', { name: 'forecasting' })).toHaveAttribute(
+      'href',
+      `${review}?tab=skills&skill=forecasting`,
+    )
   })
 
   it('shows work, education and projects apart, each on its own timeline', async () => {
