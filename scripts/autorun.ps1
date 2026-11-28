@@ -70,7 +70,11 @@ labelled `review`; `claude` issues into `user/claude`, labelled `review`). Comme
 the log on the issue, then close it if it was merged into `dev`. Then stop: the next
 task starts in a fresh session.
 
-If nothing is left that docs/autonomous.md allows, reply with exactly: ALL DONE
+While you work, open `claude` issues for ideas of your own (features and
+improvements, not only bugs), as "Claude's own issues" says. If no issue is left to
+take, think of the next thing worth doing, open it as a `claude` issue and do it.
+Only if you can't come up with anything you'd stand behind, reply with exactly:
+ALL DONE
 '@
 
 $failures = 0
