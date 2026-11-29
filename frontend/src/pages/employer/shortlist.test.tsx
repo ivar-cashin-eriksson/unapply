@@ -190,14 +190,16 @@ describe('shortlist', () => {
     // The table has every value, including where a level comes from a related skill.
     const table = screen.getByRole('table')
     const sql = within(table).getByRole('row', { name: /^sql/ })
-    expect(sql).toHaveTextContent('4 Advanced/4 Advanced')
-    expect(sql).toHaveTextContent('3 Working/3 Working via dbt')
-    expect(within(table).getByRole('row', { name: /^spark/ })).toHaveTextContent('None/None')
+    expect(sql).toHaveTextContent('4/4')
+    expect(sql).toHaveTextContent(/3\/3\s*via dbt/)
+    expect(within(table).getByRole('row', { name: /^spark/ })).toHaveTextContent('–/–')
 
-    // Only own levels.
+    // Only own levels, in the chart and the table.
     await user.click(screen.getByRole('radio', { name: 'Own' }))
     expect(screen.queryByTestId('shape-estimated-0')).toBeNull()
     expect(screen.getByTestId('shape-own-0')).toBeInTheDocument()
+    expect(screen.getByRole('table')).toHaveTextContent('Levels (own)')
+    expect(within(screen.getByRole('table')).getByRole('row', { name: /^sql/ })).not.toHaveTextContent('/')
 
     // Taking the first out leaves the second in its own colour slot.
     await user.click(screen.getByRole('checkbox', { name: 'Compare Candidate A1A1' }))
