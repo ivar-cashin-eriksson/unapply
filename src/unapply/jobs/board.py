@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from unapply.consent import Consent
 from unapply.matching.filters import permit_covers, same_place
-from unapply.schemas import Job, WorkMode
+from unapply.schemas import Job, SkillCategory, WorkMode
 from unapply.taxonomy import Taxonomy, default_taxonomy
 
 if TYPE_CHECKING:
@@ -90,6 +90,33 @@ def _alias_pattern(alias: str) -> re.Pattern[str]:
     # "+" and "#" are part of names such as "c++"; "&" keeps "R&D" from naming R.
     pattern = rf"(?<![\w+#&]){body}(?![\w+#&])"
     return re.compile(pattern) if short else re.compile(pattern, re.IGNORECASE)
+
+
+def skill_categories(
+    skills: list[str], taxonomy: Taxonomy | None = None
+) -> dict[str, SkillCategory]:
+    """Look up the taxonomy's category of each skill that has one.
+
+    Parameters
+    ----------
+    skills : list of str
+        Canonical skill names.
+    taxonomy : Taxonomy or None, optional
+        Where to look, by default `default_taxonomy()`.
+
+    Returns
+    -------
+    dict of str to SkillCategory
+        Each skill's category; skills the taxonomy doesn't know, or that have no
+        category, are left out.
+    """
+    tax = taxonomy or default_taxonomy()
+    found = {}
+    for s in skills:
+        known = tax.get(s)
+        if known is not None and known.category is not None:
+            found[s] = known.category
+    return found
 
 
 def ad_skills(text: str, taxonomy: Taxonomy | None = None) -> list[str]:
@@ -171,6 +198,9 @@ class Listing(BaseModel):
     skills : list of str
         The taxonomy's skills the ad names (see `ad_skills`), canonical names in
         the order the ad names them.
+    skill_categories : dict of str to SkillCategory
+        The taxonomy's category of each of `skills` that has one, so skills can be
+        coloured by category as everywhere else.
     posted_at : datetime
         When the job was posted, local time.
     closes_on : date or None
@@ -193,6 +223,7 @@ class Listing(BaseModel):
     work_permits: list[str] = []
     seniority: Seniority
     skills: list[str] = []
+    skill_categories: dict[str, SkillCategory] = {}
     posted_at: datetime
     closes_on: date | None = None
     demo: bool = False
@@ -220,6 +251,8 @@ class Board(BaseModel):
         Every number of vacancies on the board, smallest first.
     skills : list of str
         Every skill a listing names, sorted.
+    skill_categories : dict of str to SkillCategory
+        The category of each of `skills` that has one.
     """
 
     listings: list[Listing]
@@ -230,6 +263,7 @@ class Board(BaseModel):
     work_permits: list[str] = []
     vacancies: list[int] = []
     skills: list[str] = []
+    skill_categories: dict[str, SkillCategory] = {}
 
 
 class ConnectError(ValueError):
@@ -265,6 +299,7 @@ def listing(
         The listing, without the rubric.
     """
     filters = job.rubric.hard_filters
+    skills = ad_skills(job.ad_text)
     return Listing(
         name=name,
         company=job.company,
@@ -275,7 +310,8 @@ def listing(
         work_modes=filters.work_modes,
         work_permits=filters.required_work_permits,
         seniority=seniority(job.title),
-        skills=ad_skills(job.ad_text),
+        skills=skills,
+        skill_categories=skill_categories(skills),
         posted_at=job.created_at,
         closes_on=closes_on,
         demo=demo,
@@ -438,6 +474,7 @@ def search(
         work_permits=sorted({p for x in found for p in x.work_permits}),
         vacancies=sorted({x.vacancies for x in found}),
         skills=sorted({s for x in found for s in x.skills}),
+        skill_categories={k: v for x in found for k, v in x.skill_categories.items()},
     )
 
 

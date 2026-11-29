@@ -1,9 +1,12 @@
 import { Plus, Search } from 'lucide-react'
 import { useId, useState, type KeyboardEvent } from 'react'
 
+import { CategoryDot } from '@/components/CategoryColour'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { categoryLabel } from '@/lib/format'
 import { matchSkills } from '@/lib/skillSearch'
+import type { SkillCategory } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 /**
@@ -14,11 +17,14 @@ import { cn } from '@/lib/utils'
 export function SkillSearch({
   label,
   skills,
+  categories,
   onPick,
   placeholder = 'Type a skill',
 }: {
   label: string
   skills: string[]
+  /** Skills' categories by name; when given, each match shows its category's colour and name. */
+  categories?: Partial<Record<string, SkillCategory>>
   onPick: (skill: string) => void
   placeholder?: string
 }) {
@@ -101,6 +107,7 @@ export function SkillSearch({
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === current}
+              aria-description={categories && categoryLabel(categories[s] ?? null)}
               className={cn(
                 'flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5',
                 i === current && 'bg-accent text-accent-foreground',
@@ -111,7 +118,13 @@ export function SkillSearch({
               onClick={() => pick(s)}
             >
               <Plus className="size-3.5 text-muted-foreground" aria-hidden />
+              {categories && <CategoryDot category={categories[s] ?? null} />}
               {s}
+              {categories && (
+                <span aria-hidden className="ml-auto pl-2 text-xs text-muted-foreground">
+                  {categoryLabel(categories[s] ?? null)}
+                </span>
+              )}
             </li>
           ))}
         </ul>

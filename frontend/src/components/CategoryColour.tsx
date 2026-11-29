@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge'
 import { categoryColour } from '@/lib/categoryColour'
 import { categoryLabel } from '@/lib/format'
 import type { SkillCategory } from '@/lib/types'
@@ -11,6 +12,16 @@ export function CategoryDot({ category, className }: { category: SkillCategory |
       data-category={category ?? 'other'}
       className={cn('inline-block size-2.5 shrink-0 rounded-full', categoryColour(category).dot, className)}
     />
+  )
+}
+
+/** A skill's name as a badge with its category's dot; the category is named on hover. */
+export function SkillBadge({ skill, category }: { skill: string; category: SkillCategory | null }) {
+  return (
+    <Badge variant="secondary" title={categoryLabel(category)}>
+      <CategoryDot category={category} />
+      {skill}
+    </Badge>
   )
 }
 

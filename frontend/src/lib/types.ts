@@ -176,12 +176,15 @@ export interface Question {
   skill: string
   why: string
   text: string
+  /** The skill's category in the candidate's profile. */
+  category: SkillCategory | null
 }
 
 export interface AnsweredQuestion {
   skill: string
   text: string
   answer: string
+  category: SkillCategory | null
 }
 
 export interface Questions {
@@ -475,6 +478,8 @@ export interface Listing {
   seniority: Seniority
   /** The taxonomy's skills the ad names, never the rubric's. */
   skills: string[]
+  /** The category of each of `skills` that has one; the others count as "Other". */
+  skill_categories: Partial<Record<string, SkillCategory>>
   posted_at: string
   /** The day the job closes, as an ISO date; null if the employer set none. */
   closes_on: string | null
@@ -493,6 +498,8 @@ export interface Board {
   /** Every number of vacancies on the board, smallest first. */
   vacancies: number[]
   skills: string[]
+  /** The category of each of `skills` that has one. */
+  skill_categories: Partial<Record<string, SkillCategory>>
 }
 
 export interface BoardQuery {

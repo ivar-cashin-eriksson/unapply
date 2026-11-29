@@ -55,6 +55,29 @@ describe('the job board', () => {
     expect(document.querySelector('main')?.textContent).not.toMatch(HIDDEN)
   })
 
+  it('colours skills by category on the cards, in the skill search and on the chips', async () => {
+    approved()
+    vi.spyOn(api, 'board').mockResolvedValue(board())
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    const { user } = renderApp('/candidates/john-doe/jobs')
+    const jobs = await screen.findByRole('list', { name: 'Jobs' })
+    const pills = within(within(jobs).getAllByRole('listitem')[0]).getByRole('group', { name: 'Named in the ad' })
+    const python = within(pills).getByRole('link', { name: 'python' })
+    expect(python.querySelector('[data-category]')).toHaveAttribute('data-category', 'technology')
+    expect(python).toHaveAttribute('title', 'Technology: show the jobs with this')
+    const forecasting = within(pills).getByRole('link', { name: 'time series forecasting' })
+    expect(forecasting.querySelector('[data-category]')).toHaveAttribute('data-category', 'method')
+
+    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    await user.type(screen.getByRole('combobox', { name: 'Skills in the ad' }), 'forec')
+    const option = screen.getByRole('option', { name: 'demand forecasting' })
+    expect(option).toHaveAccessibleDescription('Method')
+    expect(option.querySelector('[data-category]')).toHaveAttribute('data-category', 'method')
+    await user.click(option)
+    const chips = await screen.findByRole('list', { name: 'Active filters' })
+    expect(chips.querySelector('[data-category]')).toHaveAttribute('data-category', 'method')
+  })
+
   it('shows the requests to apply on top, and each stage on its card', async () => {
     approved()
     vi.spyOn(api, 'board').mockResolvedValue(board())

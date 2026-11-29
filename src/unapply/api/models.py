@@ -395,11 +395,15 @@ class Question(BaseModel):
         Why it is asked, in neutral words.
     text : str
         The question.
+    category : SkillCategory or None
+        The skill's category in the candidate's profile, to colour it as
+        everywhere else; None if it has none.
     """
 
     skill: str
     why: str
     text: str
+    category: SkillCategory | None = None
 
 
 class AnsweredQuestion(BaseModel):
@@ -413,11 +417,14 @@ class AnsweredQuestion(BaseModel):
         The question.
     answer : str
         The candidate's answer.
+    category : SkillCategory or None
+        The skill's category in the candidate's profile; None if it has none.
     """
 
     skill: str
     text: str
     answer: str
+    category: SkillCategory | None = None
 
 
 class Questions(BaseModel):

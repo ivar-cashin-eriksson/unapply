@@ -407,6 +407,10 @@ def test_john_doe_demo_journey(client, fake):
     assert len(questions["waiting"]) == 8
     assert questions["answered"] == []
     assert all(q["why"] and q["text"] for q in questions["waiting"])
+    # Each skill carries its category from the profile, to colour it.
+    category = {s["name"]: s["category"] for s in reviewed["skills"]}
+    assert all(q["category"] == category[q["skill"]] for q in questions["waiting"])
+    assert any(q["category"] for q in questions["waiting"])
     assert_no_assessment(questions)
     assert ok(client.get(f"/candidates/{name}"))["questions_waiting"] == 8
     # Prepared once; answer or discard them before asking again.
@@ -427,6 +431,7 @@ def test_john_doe_demo_journey(client, fake):
     assert [q["skill"] for q in after["answered"]] == [
         q["skill"] for q in questions["waiting"] if q["skill"] in answers["answers"]
     ]
+    assert all(q["category"] == category[q["skill"]] for q in after["answered"])
     assert_no_assessment(after)
 
     shown = ok(client.get(f"/candidates/{name}/profile"))

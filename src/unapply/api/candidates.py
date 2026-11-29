@@ -428,13 +428,25 @@ def questions(ctx: Context, name: str) -> Questions:
         Waiting questions say why they are asked as the candidate is told
         (`unapply.interview.questions.WHY`), never the finding behind it.
     """
+    profile = ctx.repo.profile(name)
+    category = {s.name: s.category for s in profile.skills} if profile else {}
     return Questions(
         waiting=[
-            Question(skill=q["skill"], why=WHY[Reason(q["reason"])], text=q["text"])
+            Question(
+                skill=q["skill"],
+                why=WHY[Reason(q["reason"])],
+                text=q["text"],
+                category=category.get(q["skill"]),
+            )
             for q in ctx.repo.pending_questions(name) or []
         ],
         answered=[
-            AnsweredQuestion(skill=q["skill"], text=q["text"], answer=q["answer"])
+            AnsweredQuestion(
+                skill=q["skill"],
+                text=q["text"],
+                answer=q["answer"],
+                category=category.get(q["skill"]),
+            )
             for q in ctx.repo.answered_questions(name)
         ],
     )
