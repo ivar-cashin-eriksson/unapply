@@ -209,3 +209,51 @@ def test_only_chosen_skills_are_estimated_and_others_kept(profile):
     assert result.profile.skill("spark").estimate.level == SkillLevel.AWARE
     assert result.profile.skill("sql").estimate == old
     assert result.problems == ["sql: not asked for; ignored"]
+
+
+def test_a_skill_is_estimated_with_its_subskills_evidence():
+    cv = Source(kind=SourceKind.CV)
+    said = Source(kind=SourceKind.INTERVIEW)
+    torch = Evidence(source_id=cv.id, quote="Trained detection models in PyTorch")
+    sklearn = Evidence(source_id=cv.id, quote="Churn models in scikit-learn")
+    py = Evidence(source_id=said.id, quote="I write Python every day.")
+    profile = Profile(
+        sources=[cv, said],
+        evidence=[torch, sklearn, py],
+        skills=[
+            Skill(name="python", evidence_ids=[py.id]),
+            Skill(name="pytorch", evidence_ids=[torch.id]),
+            Skill(name="scikit-learn", evidence_ids=[sklearn.id]),
+            Skill(name="sql"),
+        ],
+    )
+    prompt, by_label = render_estimation_prompt(profile)
+    label = {v: k for k, v in by_label.items()}
+    python = prompt.split('<skill name="python"')[1].split("</skill>")[0]
+    assert (
+        f'<evidence id="{label[torch.id]}" source="cv" subskill="pytorch">'
+        "Trained detection models in PyTorch</evidence>"
+    ) in python
+    assert 'subskill="scikit-learn">Churn models' in python
+    # Nothing builds on pytorch or sql in this profile.
+    assert "subskill" not in prompt.split('<skill name="pytorch"')[1]
+
+    answer = SkillEstimates(
+        skills=[
+            _est("python", 3, 0.9, [label[py.id], label[torch.id]]),
+            _est("pytorch", 3, 0.9, [label[torch.id], label[py.id]]),
+            _est("scikit-learn", 2, 0.5, [label[sklearn.id]]),
+            _est("sql", 1, 0.2, []),
+        ]
+    )
+    result = estimate_skills(profile, FakeLLM(answer))
+    python, pytorch, *_ = result.profile.skills
+    # A subskill's quote counts for the skill, and lifts the cap on confidence
+    # that applies to estimates resting only on the candidate's statements.
+    assert python.estimate.evidence_ids == [py.id, torch.id]
+    assert python.estimate.confidence == 0.9
+    # Not the other way round: python's evidence isn't pytorch's.
+    assert pytorch.estimate.evidence_ids == [torch.id]
+    assert result.problems == [
+        f"pytorch: cited ['{label[py.id]}'], which aren't its evidence"
+    ]
