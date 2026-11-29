@@ -237,12 +237,20 @@ export interface JobAd {
 
 export interface JobSummary {
   name: string
+  /** The employer account it belongs to, a company; null if none is known yet. */
+  employer: string | null
   demo: boolean
   ad: JobAd
   has_rubric: boolean
   rubric_version: number | null
   approved: boolean
   history: string[]
+}
+
+/** An employer account: a company and its jobs. */
+export interface Employer {
+  name: string
+  jobs: string[]
 }
 
 export interface HardFilters {

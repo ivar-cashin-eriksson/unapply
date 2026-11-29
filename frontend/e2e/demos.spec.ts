@@ -872,3 +872,33 @@ test('the keyboard reaches the main actions', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/candidates$/)
 })
+
+test('accounts: each side signs in on its own, and an employer sees only its jobs', async ({ page }) => {
+  await page.goto('/jobs')
+  await expect(page.getByRole('heading', { name: 'Sign in as an employer' })).toBeVisible()
+  // The demo opens the demo company's account.
+  await page.getByRole('button', { name: 'Try the Fjord Grocery demo' }).click()
+  await expect(page).toHaveURL(/\/jobs\/fjord-grocery-demo[-\d]*\/ad$/)
+  const job = page.url().split('/jobs/')[1].split('/')[0]
+  const header = page.getByRole('banner')
+  await expect(header.getByRole('link', { name: 'Signed in as Fjord Grocery ApS' })).toBeVisible()
+  await expect(header.getByRole('link', { name: 'Candidates' })).toHaveCount(0)
+
+  await header.getByRole('link', { name: 'Signed in as Fjord Grocery ApS' }).click()
+  await expect(page.getByRole('heading', { name: 'Your jobs' })).toBeVisible()
+  await expect(page.getByRole('link', { name: job, exact: true })).toBeVisible()
+  await shot(page, '11-employer-jobs')
+
+  // Another company sees none of Fjord Grocery's jobs.
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('textbox', { name: 'Company' }).fill('Example Analytics')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Your jobs' })).toBeVisible()
+  await expect(page.getByText('No jobs yet')).toBeVisible()
+  await expect(page.getByRole('link', { name: job, exact: true })).toHaveCount(0)
+
+  // The candidate side keeps its own account, apart from the employer's.
+  await page.goto('/candidates')
+  await expect(page.getByRole('heading', { name: 'Sign in as a candidate' })).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+})

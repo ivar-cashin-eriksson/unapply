@@ -87,6 +87,14 @@ npm install                   # once
 npm run dev                   # http://localhost:5173
 ```
 
+- **Accounts:** each side is its own app with its own header, candidates under
+  `/candidates` and employers under `/jobs`, with no way across but the start page.
+  You sign in by picking your account (a candidate, or a company) or creating one;
+  there are no passwords yet. The browser remembers who is signed in on each side,
+  and opening a candidate's or a job's page signs it in as that account. An
+  employer sees only their company's jobs: a job belongs to the account that
+  created it, or else to the company in its ad. The demos sign in as Fjord Grocery
+  ApS, or make the demo job for the company signed in.
 - **Candidates:** upload and download material (drag and drop), review the draft
   profile (edit experience, rate skills with level chips and add missing ones with a
   level and where they were used, in the same Skills tab, list awards and
@@ -232,7 +240,9 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   `personal_notes` leaves them as they are), prepare and answer questions, and
   read the profile. Candidate routes never return the assessment.
 - **Jobs** (`/jobs`): create with the ad, extract a rubric, read any version and
-  save the recruiter's edit (any change raises the version).
+  save the recruiter's edit (any change raises the version). `/jobs?employer=<company>`
+  lists one company's jobs, and `/employers` the companies with their jobs (the
+  employer accounts, `jobs/employers.py`).
 - **Job board** (`/board`, `/board/<job>`, `/candidates/<name>/connections`):
   search the listings (jobs with an approved rubric) by words, location, work mode
   and seniority, by work permit (`work_permit=`, jobs asking for none or only for

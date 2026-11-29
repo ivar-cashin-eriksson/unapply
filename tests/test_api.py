@@ -1061,3 +1061,32 @@ def test_matching_needs_an_approved_rubric(client):
     assert "isn't approved" in response.json()["detail"]
     assert client.post("/jobs/nothing/match").status_code == 404
     assert client.get("/jobs/nothing/ranking").status_code == 404
+
+
+def test_employer_accounts_group_jobs_by_company(client):
+    # Created by an account: it belongs to that account, whatever the ad says.
+    ok(client.post("/jobs", json={"name": "acme-analyst", "employer": "Acme"}), 201)
+    # Created before accounts, with a company: it belongs to that company.
+    body = {"name": "acme-engineer", "company": " acme ", "title": None}
+    ok(client.post("/jobs", json=body), 201)
+    # Only a name: no employer yet, so in no account.
+    ok(client.post("/jobs", json={"name": "unnamed"}), 201)
+    # The demos open the demo company's account, or the signed-in one's.
+    demo = ok(client.post("/demos/job"), 201)
+    assert demo["employer"] == "Fjord Grocery ApS"
+    mine = ok(client.post("/demos/job", params={"employer": "Acme"}), 201)
+    shortlist = ok(client.post("/demos/shortlist"), 201)["name"]
+
+    assert ok(client.get(f"/jobs/{shortlist}"))["employer"] == "Fjord Grocery ApS"
+    assert ok(client.get("/jobs/unnamed"))["employer"] is None
+    assert ok(client.get("/employers")) == [
+        {"name": "Acme", "jobs": ["acme-analyst", "acme-engineer", mine["name"]]},
+        {"name": "Fjord Grocery ApS", "jobs": [demo["name"], shortlist]},
+    ]
+    assert ok(client.get("/jobs", params={"employer": "ACME"})) == [
+        "acme-analyst",
+        "acme-engineer",
+        mine["name"],
+    ]
+    assert ok(client.get("/jobs", params={"employer": "Nobody"})) == []
+    assert "unnamed" in ok(client.get("/jobs"))

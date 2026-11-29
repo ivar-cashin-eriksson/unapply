@@ -18,6 +18,7 @@ import type {
   Connection,
   Contact,
   Dashboard,
+  Employer,
   EmployerProgress,
   Extraction,
   Fit,
@@ -117,6 +118,8 @@ function json<T>(method: string, path: string, body?: unknown): Promise<T> {
   })
 }
 
+const forEmployer = (employer?: string) =>
+  employer === undefined ? '' : `?${new URLSearchParams({ employer })}`
 const c = (name: string) => `/candidates/${encodeURIComponent(name)}`
 const j = (name: string) => `/jobs/${encodeURIComponent(name)}`
 
@@ -154,10 +157,15 @@ export const api = {
   candidateJobs: (name: string) => json<CandidateJobs>('GET', `${c(name)}/jobs`),
 
   // Jobs
-  jobs: () => json<string[]>('GET', '/jobs'),
-  createJob: (name: string, ad: string) =>
-    json<JobSummary>('POST', '/jobs', { name, ad }),
-  createDemoJob: () => json<JobSummary>('POST', '/demos/job'),
+  /** All jobs, or one employer's (a company, compared without case). */
+  jobs: (employer?: string) =>
+    json<string[]>('GET', employer === undefined ? '/jobs' : `/jobs?${new URLSearchParams({ employer })}`),
+  /** The employer accounts: each company with a job, and its jobs. */
+  employers: () => json<Employer[]>('GET', '/employers'),
+  createJob: (name: string, ad: string, employer: string | null = null) =>
+    json<JobSummary>('POST', '/jobs', { name, ad, employer }),
+  /** The Fjord Grocery demo job, for the signed-in company or else for Fjord Grocery. */
+  createDemoJob: (employer?: string) => json<JobSummary>('POST', `/demos/job${forEmployer(employer)}`),
   job: (name: string) => json<JobSummary>('GET', j(name)),
   setAd: (name: string, ad: JobAd) => json<JobSummary>('PUT', `${j(name)}/ad`, ad),
   extractRubric: (name: string) =>
@@ -167,7 +175,8 @@ export const api = {
     json<Rubric>('PUT', `${j(name)}/rubric`, form),
 
   // Matching and the shortlist
-  createShortlistDemo: () => json<ShortlistDemo>('POST', '/demos/shortlist'),
+  createShortlistDemo: (employer?: string) =>
+    json<ShortlistDemo>('POST', `/demos/shortlist${forEmployer(employer)}`),
   match: (name: string, scorer: Scorer) =>
     json<Ranking>('POST', `${j(name)}/match?scorer=${scorer}`),
   shortlist: (name: string, scorer: Scorer) =>

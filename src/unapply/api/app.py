@@ -98,6 +98,7 @@ def create_app(
         candidates.router,
         candidates.demos,
         jobs.router,
+        jobs.accounts,
         matching.router,
         board.router,
         hiring.router,

@@ -25,11 +25,16 @@ interface Props {
   placeholder: string
   empty: string
   demo: ReactNode
+  /** Heading over the list; "Open a <noun>" if left out. */
+  listTitle?: string
+  /** Heading over the form; "New <noun>" if left out. */
+  newTitle?: string
 }
 
 /** A side's start page: what exists, a form to create one, and the demo. */
 export function StartPage(props: Props) {
   const { title, intro, list, create, to, icon: Icon, noun, placeholder, empty, demo } = props
+  const { listTitle = `Open a ${noun}`, newTitle = `New ${noun}` } = props
   const names = useResource(list, title)
   const navigate = useNavigate()
   const [name, setName] = useState('')
@@ -59,7 +64,7 @@ export function StartPage(props: Props) {
       <div className="grid gap-8 md:grid-cols-[1fr_20rem]">
         <section aria-labelledby="existing" className="space-y-3">
           <h2 id="existing" className="text-sm font-medium text-muted-foreground">
-            Open a {noun}
+            {listTitle}
           </h2>
           {names.loading && !names.data ? (
             <Loading />
@@ -94,7 +99,7 @@ export function StartPage(props: Props) {
 
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle className="text-base">New {noun}</CardTitle>
+            <CardTitle className="text-base">{newTitle}</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={submit} className="space-y-4">

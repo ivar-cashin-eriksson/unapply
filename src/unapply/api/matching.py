@@ -228,18 +228,22 @@ def list_intents(name: str, ctx: Ctx) -> list[Intent]:
 
 
 @demos.post("/shortlist", status_code=status.HTTP_201_CREATED, tags=["demos"])
-def create_shortlist_demo(ctx: Ctx) -> ShortlistDemo:
+def create_shortlist_demo(ctx: Ctx, employer: str | None = None) -> ShortlistDemo:
     """Create a Fjord Grocery demo job with its rubric approved, and its pool.
 
     The job is named "fjord-grocery-shortlist", or with a number if taken. The 12
     synthetic candidates of `tests/fixtures/pool` are stored once, as demo
     candidates with approved profiles, so the job can be matched right away; both
-    scorers replay recordings and cost nothing.
+    scorers replay recordings and cost nothing. It belongs to `employer`, the
+    signed-in company, or else to the company in its rubric (Fjord Grocery ApS).
     """
     if not demo.available():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't installed.")
     name = free_name(ctx.repo.job_names(), "fjord-grocery-shortlist")
     candidates = store_pool(ctx.repo, load_pool(), name)
+    if employer:
+        settings = ctx.repo.job_settings(name)
+        ctx.repo.save_job_settings(name, {**settings, "employer": employer})
     return ShortlistDemo(name=name, candidates=len(candidates))
 
 

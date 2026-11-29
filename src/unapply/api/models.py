@@ -527,12 +527,16 @@ class NewJob(BaseModel):
         Company name; read from the ad if None.
     title : str or None
         Job title; read from the ad if None.
+    employer : str or None
+        The employer account creating it, a company; the job then belongs to it
+        whatever company the ad names. None leaves it to the ad's company.
     """
 
     name: str = Field(pattern=NAME_PATTERN)
     ad: str = ""
     company: str | None = None
     title: str | None = None
+    employer: str | None = Field(default=None, max_length=200)
 
 
 class JobAd(BaseModel):
@@ -566,6 +570,9 @@ class JobSummary(BaseModel):
     ----------
     name : str
         The job.
+    employer : str or None
+        The employer account it belongs to, a company; None if none is known
+        yet (see `unapply.jobs.employers`).
     demo : bool
         Whether model answers are replayed from recordings (free).
     ad : JobAd
@@ -581,6 +588,7 @@ class JobSummary(BaseModel):
     """
 
     name: str
+    employer: str | None
     demo: bool
     ad: JobAd
     has_rubric: bool
