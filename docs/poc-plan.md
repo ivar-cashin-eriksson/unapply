@@ -225,6 +225,13 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   first, ties newest first (`GET /board?candidate=&fit=&sort=fit`, worked out in
   `jobs/fit.py`, nothing stored). The board keeps the last results on screen while
   the next search loads.
+- Done (issue #62): more **sorts** on the board, each one way or reversed: newest,
+  closing soonest, best fit, fewest connected and most vacancies first
+  (`GET /board?sort=&reverse=`, `arrange` in `jobs/fit.py`). Ties are newest first,
+  and jobs with nothing to sort by go last. Employers set an optional **closing
+  date** with the ad (kept in the job's settings); cards and listings show it, and
+  connecting stays open after it. The demo board's jobs close some days after
+  they are stored (`closes_in` in `board.yaml`).
 - Done (task 24): an **Advanced** section on the board with filters for work permit
   (a member state's permit covers "EU"), vacancies (at least so many) and the
   skills an ad names, found in the ad text through the taxonomy so synonyms match

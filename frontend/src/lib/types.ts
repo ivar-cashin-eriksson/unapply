@@ -199,6 +199,8 @@ export interface JobAd {
   title: string | null
   /** How many people the job hires, 1 or more; shown to candidates. */
   vacancies: number
+  /** The day the job closes, as an ISO date, shown to candidates; null for none. */
+  closes_on?: string | null
 }
 
 export interface JobSummary {
@@ -474,6 +476,8 @@ export interface Listing {
   /** The taxonomy's skills the ad names, never the rubric's. */
   skills: string[]
   posted_at: string
+  /** The day the job closes, as an ISO date; null if the employer set none. */
+  closes_on: string | null
   demo: boolean
   counts: ListingCounts | null
 }
@@ -506,13 +510,19 @@ export interface BoardQuery {
   candidate?: string
   fit?: FitFilter
   sort?: BoardSort
+  /** Sort the other way; ties stay newest first. */
+  reverse?: boolean
 }
 
 /** The board's fit filter: one band, or the jobs with a requirement the candidate doesn't meet. */
 export type FitFilter = FitBand | 'not_met'
 
-/** The board's order: newest first, or best fit first (ties newest first). */
-export type BoardSort = 'newest' | 'fit'
+/**
+ * The board's order, each in its natural direction: newest first, closing soonest
+ * first, best fit first, fewest connected first, most vacancies first. Ties are
+ * newest first; jobs with nothing to sort by go last.
+ */
+export type BoardSort = 'newest' | 'closing' | 'fit' | 'applicants' | 'vacancies'
 
 /** A job the candidate connected their profile to: their consent for it. */
 export interface Connection {
