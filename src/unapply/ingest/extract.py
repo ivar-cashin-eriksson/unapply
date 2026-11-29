@@ -20,6 +20,8 @@ from unapply.dates import parse_partial_date
 from unapply.ingest.documents import SourceDocument
 from unapply.llm import StructuredLLM
 from unapply.schemas import (
+    Achievement,
+    AchievementKind,
     DatePrecision,
     Evidence,
     Experience,
@@ -80,6 +82,31 @@ class ExtractedSkill(BaseModel):
     evidence: list[ExtractedQuote]
 
 
+class ExtractedAchievement(BaseModel):
+    """An award or a certification as the model extracted it."""
+
+    kind: Literal["award", "certification"] = Field(
+        description=(
+            "'award' for prizes, scholarships, honours and competition results; "
+            "'certification' for certificates and licences from an issuer."
+        )
+    )
+    name: str = Field(
+        description="What it is called, such as 'AWS Certified Solutions Architect'."
+    )
+    issuer: str = Field(
+        description="Who gave it: an organisation, competition or institution. "
+        "Empty if not stated."
+    )
+    received: str | None = Field(
+        description="'YYYY-MM' or 'YYYY' when it was received, or null if unknown."
+    )
+    description: str = Field(
+        description="What it was for, in one sentence. Empty if not stated."
+    )
+    evidence: list[ExtractedQuote]
+
+
 class ExtractedPreferences(BaseModel):
     """Job preferences stated in the material."""
 
@@ -97,6 +124,11 @@ class ExtractedProfile(BaseModel):
     )
     experiences: list[ExtractedExperience]
     skills: list[ExtractedSkill]
+    # A default, so answers recorded before achievements were extracted still replay.
+    achievements: list[ExtractedAchievement] = Field(
+        default_factory=list,
+        description="Awards and certifications the material names.",
+    )
     preferences: ExtractedPreferences
 
 
@@ -111,7 +143,8 @@ class ExtractionResult:
     rejected_quotes : list of ExtractedQuote
         Quotes that were not found in the source they cite.
     unsupported : list of str
-        Experiences and skills dropped because none of their quotes were found.
+        Experiences, skills and achievements dropped because none of their quotes
+        were found.
     """
 
     profile: Profile
@@ -187,8 +220,9 @@ def build_profile(
     Returns
     -------
     ExtractionResult
-        The profile and what was dropped. Experiences and skills with no verified
-        quote are dropped; skills with the same canonical name are merged.
+        The profile and what was dropped. Experiences, skills and achievements
+        with no verified quote are dropped; skills with the same canonical name are
+        merged.
     """
     by_id = {f"S{i}": d for i, d in enumerate(documents, start=1)}
     normalised = {sid: normalise_quote(d.text) for sid, d in by_id.items()}
@@ -259,6 +293,25 @@ def build_profile(
                 evidence_ids=[e.id for e in ev],
             )
 
+    achievements: list[Achievement] = []
+    for a in extracted.achievements:
+        ev = verified(a.evidence)
+        if not a.name.strip() or not ev:
+            result.unsupported.append(f"achievement: {a.name}")
+            continue
+        received, received_precision = _parse_date(a.received)
+        achievements.append(
+            Achievement(
+                kind=AchievementKind(a.kind),
+                name=a.name.strip(),
+                issuer=a.issuer.strip(),
+                received=received,
+                received_precision=received_precision,
+                description=a.description.strip(),
+                evidence_ids=[e.id for e in ev],
+            )
+        )
+
     p = extracted.preferences
     result.profile = Profile(
         headline=extracted.headline,
@@ -266,6 +319,7 @@ def build_profile(
         evidence=list(evidence.values()),
         experiences=experiences,
         skills=sorted(skills.values(), key=lambda s: s.name),
+        achievements=achievements,
         preferences=Preferences(
             locations=p.locations,
             work_modes=[WorkMode(m) for m in p.work_modes],

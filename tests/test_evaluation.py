@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 import shutil
+from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
@@ -300,6 +301,15 @@ def test_the_overclaimer_is_flagged(pool):
     assert {"python", "spark", "deep learning", "statistics"} <= set(
         support.overclaims + support.unverified
     )
+
+
+def test_a_certificate_in_the_cv_reaches_the_approved_profile(pool):
+    jonas = pool.candidates["jonas-friis"].profile
+    [cert] = jonas.achievements
+    assert cert.name == "Deep Learning Specialization"
+    assert cert.received == date(2022, 1, 1)
+    quotes = {e.quote for e in jonas.evidence if e.id in cert.evidence_ids}
+    assert quotes == {"Deep Learning Specialization (online course), 2022"}
 
 
 def test_the_llm_scorer_never_sees_a_candidates_name(pool):

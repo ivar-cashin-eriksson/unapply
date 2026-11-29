@@ -218,6 +218,21 @@
         ]
       }
     ],
+    "achievements": [
+      {
+        "kind": "certification",
+        "name": "Deep Learning Specialization",
+        "issuer": "",
+        "received": "2022",
+        "description": "An online course.",
+        "evidence": [
+          {
+            "source": "S1",
+            "quote": "Deep Learning Specialization (online course), 2022"
+          }
+        ]
+      }
+    ],
     "preferences": {
       "locations": [
         "Copenhagen"
