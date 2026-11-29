@@ -11,6 +11,7 @@ import pytest
 
 from unapply.ingest.documents import SourceDocument, load_path
 from unapply.ingest.extract import (
+    ExtractedAchievement,
     ExtractedExperience,
     ExtractedPreferences,
     ExtractedProfile,
@@ -21,13 +22,22 @@ from unapply.ingest.extract import (
     render_sources,
 )
 from unapply.ingest.github import _fetch, cached_fetcher, fetch_github
-from unapply.schemas import SkillCategory, SkillLevel, Source, SourceKind
+from unapply.schemas import (
+    AchievementKind,
+    DatePrecision,
+    SkillCategory,
+    SkillLevel,
+    Source,
+    SourceKind,
+)
 
 CV = """Alex Example - alex@example.com
 Senior Data Engineer, Acme Corp 2021–now
 • Built Kafka pipelines processing 5M events/day.
 • Mentored two junior engineers.
-Skills: Python, Kafka, SQL. Languages: Danish (fluent)."""
+Skills: Python, Kafka, SQL. Languages: Danish (fluent).
+Certifications: Confluent Certified Developer for Apache Kafka, Confluent, 2022-05.
+Awards: Best Paper, NordData Conference 2019."""
 
 
 class FakeLLM:
@@ -51,11 +61,12 @@ def _q(quote, source="S1"):
     return ExtractedQuote(source=source, quote=quote)
 
 
-def _answer(experiences=(), skills=()):
+def _answer(experiences=(), skills=(), achievements=()):
     return ExtractedProfile(
         headline="Data engineer",
         experiences=list(experiences),
         skills=list(skills),
+        achievements=list(achievements),
         preferences=ExtractedPreferences(
             locations=["Copenhagen"],
             work_modes=["hybrid"],
@@ -120,6 +131,62 @@ def test_self_level_outside_scale_is_ignored():
     skills = [_skill("Danish", _q("Danish (fluent)"), level=9)]
     result = build_profile(_answer(skills=skills), [_doc()])
     assert result.profile.skill("danish").self_level is None
+
+
+def _achievement(kind, name, *quotes, issuer="", received=None):
+    return ExtractedAchievement(
+        kind=kind,
+        name=name,
+        issuer=issuer,
+        received=received,
+        description="",
+        evidence=list(quotes),
+    )
+
+
+def test_achievements_are_extracted_with_evidence_and_dates():
+    achievements = [
+        _achievement(
+            "certification",
+            "Confluent Certified Developer for Apache Kafka",
+            _q("Confluent Certified Developer for Apache Kafka, Confluent, 2022-05"),
+            issuer="Confluent",
+            received="2022-05",
+        ),
+        _achievement(
+            "award",
+            "Best Paper",
+            _q("Awards: Best Paper, NordData Conference 2019."),
+            issuer="NordData Conference",
+            received="2019",
+        ),
+    ]
+    result = build_profile(_answer(achievements=achievements), [_doc()])
+    cert, award = result.profile.achievements
+    assert cert.kind is AchievementKind.CERTIFICATION and cert.issuer == "Confluent"
+    assert cert.received == date(2022, 5, 1)
+    assert cert.received_precision is DatePrecision.MONTH
+    assert award.kind is AchievementKind.AWARD
+    assert award.received_precision is DatePrecision.YEAR
+    [evidence] = [e for e in result.profile.evidence if e.id in award.evidence_ids]
+    assert evidence.quote == "Awards: Best Paper, NordData Conference 2019."
+    assert result.unsupported == []
+
+
+def test_achievements_without_a_found_quote_are_dropped():
+    achievements = [
+        _achievement("award", "Turing Award", _q("Won the Turing Award in 2020")),
+        _achievement("certification", "AWS", _q("Kafka, SQL", source="S9")),
+    ]
+    result = build_profile(_answer(achievements=achievements), [_doc()])
+    assert result.profile.achievements == []
+    assert result.unsupported == ["achievement: Turing Award", "achievement: AWS"]
+
+
+def test_answers_recorded_before_achievements_still_replay():
+    answer = _answer().model_dump(mode="json")
+    del answer["achievements"]
+    assert ExtractedProfile.model_validate(answer).achievements == []
 
 
 def test_extract_profile_sends_sources_and_prompt():
