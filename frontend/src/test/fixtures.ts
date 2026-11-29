@@ -79,6 +79,7 @@ export function reviewForm(patch: Partial<ReviewForm> = {}): ReviewForm {
     ],
     add_skills: [],
     achievements: [],
+    personal_notes: [],
     ...patch,
   }
 }
@@ -112,6 +113,7 @@ export function profile(patch: Partial<CandidateProfile> = {}): CandidateProfile
       { name: 'git', category: 'technology', self_level: null, evidence_ids: [] },
     ],
     achievements: [],
+    personal_notes: [],
     preferences: reviewForm().preferences,
     approved_by_candidate_at: '2026-11-02T10:00:00Z',
     years_of_experience: 6.75,
@@ -222,6 +224,7 @@ function person(id: string, levels: [SkillLevel | null, SkillLevel | null][]): S
       via: skill === 'sql' && id === 'b0b0' ? 'dbt' : null,
     })),
     achievements: [],
+    personal_notes: [],
     progress: {
       profile_id: id,
       stage: 'connected',

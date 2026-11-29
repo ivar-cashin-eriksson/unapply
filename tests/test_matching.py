@@ -76,6 +76,8 @@ from unapply.schemas import (
     HardFilters,
     Job,
     Match,
+    PersonalKind,
+    PersonalNote,
     Preferences,
     Profile,
     Rubric,
@@ -387,6 +389,31 @@ def test_baseline_scores_john_against_fjord_grocery(john, fjord):
     for s in result.match.criterion_scores:
         assert s.evidence_ids and set(s.evidence_ids) <= evidence
         assert s.rationale
+
+
+def test_personal_notes_never_reach_scoring_or_a_model(john, fjord):
+    from unapply.estimation.skills import render_estimation_prompt
+    from unapply.interview.questions import render_topics
+    from unapply.jobs.ask import render_ask_prompt
+
+    notes = [
+        PersonalNote(kind=PersonalKind.TRAIT, text="Endlessly curious zebra fan"),
+        PersonalNote(kind=PersonalKind.FAMILY, text="Two kids and a zebra named Ola"),
+    ]
+    noted = john.model_copy(update={"personal_notes": notes})
+    for scorer in (BaselineScorer(), BaselineScorer(levels="own")):
+        plain = match_candidate(john, fjord, scorer, TODAY).match
+        with_notes = match_candidate(noted, fjord, scorer, TODAY).match
+        assert with_notes.criterion_scores == plain.criterion_scores
+        assert with_notes.passed_hard_filters == plain.passed_hard_filters
+    prompts = [
+        render_match_prompt(noted, fjord.rubric)[0],
+        render_ask_prompt(noted, "What is she like?", [])[0],
+        render_estimation_prompt(noted)[0],
+        render_topics(noted, select_topics(noted)),
+    ]
+    for prompt in prompts:
+        assert "zebra" not in prompt.lower()
 
 
 def test_baseline_is_deterministic(john, fjord):

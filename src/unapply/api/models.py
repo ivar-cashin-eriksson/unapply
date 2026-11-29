@@ -30,6 +30,8 @@ from unapply.schemas import (
     Evidence,
     Experience,
     Job,
+    PersonalKind,
+    PersonalNote,
     Preferences,
     Profile,
     Rubric,
@@ -171,6 +173,9 @@ class CandidateProfile(BaseModel):
         Skills with the candidate's own levels.
     achievements : list of Achievement
         Awards and certifications.
+    personal_notes : list of PersonalNote
+        About the candidate as a person, in their own words. Never used to rank;
+        employers see them only once they reveal the candidate.
     preferences : Preferences
         What the candidate wants from a job.
     approved_by_candidate_at : datetime or None
@@ -189,6 +194,7 @@ class CandidateProfile(BaseModel):
     experiences: list[CandidateExperience]
     skills: list[CandidateSkill]
     achievements: list[Achievement] = Field(default_factory=list)
+    personal_notes: list[PersonalNote] = Field(default_factory=list)
     preferences: Preferences
     approved_by_candidate_at: datetime | None
     years_of_experience: float | None = None
@@ -368,6 +374,27 @@ class AchievementEdit(BaseModel):
     documents: list[str] = Field(default_factory=list)
 
 
+class PersonalNoteEdit(BaseModel):
+    """A note about the candidate as a person in the review form.
+
+    Parameters
+    ----------
+    id : str or None
+        The note's id, as given by the form; None for one the candidate adds.
+    keep : bool
+        False removes it.
+    kind : PersonalKind
+        What it is about: a trait, an interest, family, or something else.
+    text : str
+        The note, in the candidate's words. A note left empty is dropped.
+    """
+
+    id: str | None = None
+    keep: bool = True
+    kind: PersonalKind = PersonalKind.OTHER
+    text: str = ""
+
+
 class ReviewForm(BaseModel):
     """The candidate's review of their profile, as read and as sent back.
 
@@ -389,6 +416,9 @@ class ReviewForm(BaseModel):
         Skills to add.
     achievements : list of AchievementEdit
         Every award and certification to keep, edit or remove, and new ones.
+    personal_notes : list of PersonalNoteEdit or None
+        Every note about the candidate as a person to keep, edit or remove, and
+        new ones. None (left out) leaves the notes as they are.
     """
 
     approve: bool = False
@@ -398,6 +428,7 @@ class ReviewForm(BaseModel):
     skills: list[SkillEdit] = Field(default_factory=list)
     add_skills: list[NewSkill] = Field(default_factory=list)
     achievements: list[AchievementEdit] = Field(default_factory=list)
+    personal_notes: list[PersonalNoteEdit] | None = None
 
 
 class Question(BaseModel):

@@ -268,6 +268,38 @@ class Achievement(BaseModel):
     evidence_ids: list[UUID] = Field(default_factory=list)
 
 
+class PersonalKind(StrEnum):
+    """What a personal note is about."""
+
+    TRAIT = "trait"  # Personality: curious, funny, calm under pressure
+    INTEREST = "interest"  # Hobbies and interests outside work
+    FAMILY = "family"  # Family and life outside work
+    OTHER = "other"  # Anything else the candidate wants to share
+
+
+class PersonalNote(BaseModel):
+    """Something about the candidate as a person, in their own words.
+
+    Notes help an employer get a feeling for who the candidate is. They are never
+    used to match, rank, score or estimate anything, are never sent to a model,
+    and employers see them only once they reveal the candidate: things like family
+    can reveal who someone is and invite bias.
+
+    Parameters
+    ----------
+    id : UUID
+        Generated if not given.
+    kind : PersonalKind
+        What the note is about.
+    text : str
+        The note, in the candidate's words, such as "I bake sourdough".
+    """
+
+    id: UUID = Field(default_factory=uuid4)
+    kind: PersonalKind = PersonalKind.OTHER
+    text: str = Field(min_length=1)
+
+
 class WorkMode(StrEnum):
     """Where the work happens."""
 
@@ -362,6 +394,8 @@ class Profile(BaseModel):
         Skills with self-reported and estimated levels.
     achievements : list of Achievement
         Awards and certifications.
+    personal_notes : list of PersonalNote
+        About the candidate as a person, in their own words; never used to rank.
     preferences : Preferences
         What the candidate wants from a job.
     claim_support : ClaimSupport or None
@@ -383,6 +417,7 @@ class Profile(BaseModel):
     experiences: list[Experience] = Field(default_factory=list)
     skills: list[Skill] = Field(default_factory=list)
     achievements: list[Achievement] = Field(default_factory=list)
+    personal_notes: list[PersonalNote] = Field(default_factory=list)
     preferences: Preferences = Field(default_factory=Preferences)
     claim_support: ClaimSupport | None = None
     approved_by_candidate_at: datetime | None = None

@@ -1,4 +1,4 @@
-import { Award, BadgeCheck, ChartPie, CircleAlert, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
+import { Award, BadgeCheck, ChartPie, CircleAlert, Download, FileUp, History, MapPin, Pencil, Smile } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { AchievementList } from '@/components/AchievementList'
@@ -6,6 +6,7 @@ import { AreaSpider } from '@/components/AreaSpider'
 import { CategoryHeading } from '@/components/CategoryColour'
 import { ContactCard } from '@/components/ContactCard'
 import { EditableLevel, PendingLevels } from '@/components/LevelEdits'
+import { PersonalNoteList } from '@/components/PersonalNoteList'
 import { Stat } from '@/components/Stat'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -121,6 +122,7 @@ export function Profile() {
         <div className="space-y-6">
           <LookingFor profile={profile} />
           <Achievements profile={profile} />
+          <AboutYou profile={profile} />
           <ContactCard candidate={name} demo={summary.demo} />
         </div>
       </div>
@@ -159,7 +161,7 @@ export function Profile() {
   )
 }
 
-type ReviewTab = 'skills' | 'experience' | 'achievements' | 'preferences'
+type ReviewTab = 'skills' | 'experience' | 'achievements' | 'about' | 'preferences'
 
 /** The Review page on one tab, with its skill filter set to `skill` if given. */
 function reviewLink(tab: ReviewTab, skill?: string) {
@@ -287,6 +289,32 @@ function Achievements({ profile }: { profile: CandidateProfile }) {
           <p className="text-sm text-muted-foreground">None listed.</p>
         )}
         <p className="text-xs text-muted-foreground">Employers see these once they reveal you.</p>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The candidate as a person, in their own words: for people to read, never used to rank. */
+function AboutYou({ profile }: { profile: CandidateProfile }) {
+  return (
+    <Card className="h-fit">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Smile className="size-4 text-primary" aria-hidden /> About you
+        </CardTitle>
+        <CardAction>
+          <EditLink tab="about" label="Edit what you say about yourself" />
+        </CardAction>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {profile.personal_notes.length ? (
+          <PersonalNoteList notes={profile.personal_notes} />
+        ) : (
+          <p className="text-sm text-muted-foreground">Nothing here yet.</p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Employers see this once they reveal you. It's never used to match or rank you.
+        </p>
       </CardContent>
     </Card>
   )

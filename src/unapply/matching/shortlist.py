@@ -10,7 +10,8 @@ the scorer saw: the headline, the roles, the quotes (once the employer reveals t
 candidate) and, for each skill the rubric asks for, the candidate's own level and
 the estimated level, so candidates can be compared on both. Awards and
 certifications are shown only once the employer reveals the candidate: their names
-are specific enough to identify someone.
+are specific enough to identify someone. So are the candidate's notes about
+themselves as a person, which are never used to rank.
 
 From the shortlist, the employer reveals a candidate and then asks them to apply
 (see `unapply.jobs.hiring`). Before that existed, both only recorded an `Intent`;
@@ -33,6 +34,7 @@ from unapply.matching.filters import ExperienceKind, experience_kind
 from unapply.schemas import (
     AchievementKind,
     DatePrecision,
+    PersonalKind,
     Profile,
     Rubric,
     SkillLevel,
@@ -182,6 +184,21 @@ class AnonymousAchievement(BaseModel):
     description: str = ""
 
 
+class AnonymousPersonalNote(BaseModel):
+    """A note about the candidate as a person, with names and contacts removed.
+
+    Parameters
+    ----------
+    kind : PersonalKind
+        What it is about: a trait, an interest, family, or something else.
+    text : str
+        The note, in the candidate's words.
+    """
+
+    kind: PersonalKind
+    text: str
+
+
 class AnonymousCandidate(BaseModel):
     """A candidate as an employer sees them on a shortlist, before any reveal.
 
@@ -206,6 +223,9 @@ class AnonymousCandidate(BaseModel):
     achievements : list of AnonymousAchievement
         Their awards and certifications; empty where quotes are hidden, like the
         role summaries.
+    personal_notes : list of AnonymousPersonalNote
+        What they wrote about themselves as a person; empty where quotes are
+        hidden. Shown to people only, never used to rank.
     """
 
     profile_id: UUID
@@ -216,6 +236,7 @@ class AnonymousCandidate(BaseModel):
     evidence: list[AnonymousEvidence]
     skills: list[SkillLevels]
     achievements: list[AnonymousAchievement] = Field(default_factory=list)
+    personal_notes: list[AnonymousPersonalNote] = Field(default_factory=list)
 
 
 # Words for aliases: neutral colours, textures, weather and patterns, then animals and
@@ -432,8 +453,9 @@ def anonymous_candidate(
         Their alias and avatar on this job (see `identities`).
     quotes : bool, optional
         Whether to include their quotes, the summaries of their roles, which
-        often repeat the material word for word, and their awards and
-        certifications, which can identify them; by default True. The shortlist
+        often repeat the material word for word, their awards and
+        certifications, which can identify them, and their notes about themselves
+        as a person, which can identify them and invite bias; by default True. The shortlist
         leaves them out until the employer reveals the candidate.
 
     Returns
@@ -490,6 +512,12 @@ def anonymous_candidate(
                 description=text(a.description),
             )
             for a in profile.achievements
+        ]
+        if quotes
+        else [],
+        personal_notes=[
+            AnonymousPersonalNote(kind=n.kind, text=text(n.text))
+            for n in profile.personal_notes
         ]
         if quotes
         else [],

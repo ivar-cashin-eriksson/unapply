@@ -636,6 +636,44 @@ def test_review_adds_edits_and_removes_achievements(client):
     assert "name" in response.json()["detail"]
 
 
+def test_review_adds_edits_and_removes_personal_notes(client):
+    name = demo_candidate(client)
+    ok(client.post(f"/candidates/{name}/extract"))
+    review = ok(client.get(f"/candidates/{name}/review"))
+    assert review["personal_notes"] == []
+    review["personal_notes"] = [
+        {"kind": "trait", "text": "Curious about everything."},
+        {"kind": "interest", "text": "Bouldering on weekends."},
+    ]
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    assert [n["text"] for n in saved["personal_notes"]] == [
+        "Curious about everything.",
+        "Bouldering on weekends.",
+    ]
+    # Read back from the database, with ids, in the profile and in the form.
+    assert ok(client.get(f"/candidates/{name}/profile"))["personal_notes"][1][
+        "kind"
+    ] == ("interest")
+    review = ok(client.get(f"/candidates/{name}/review"))
+    trait, interest = review["personal_notes"]
+    assert trait["id"] and trait["keep"]
+
+    # A form without notes leaves them as they are.
+    del review["personal_notes"]
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    assert len(saved["personal_notes"]) == 2
+
+    review = ok(client.get(f"/candidates/{name}/review"))
+    review["personal_notes"][0]["keep"] = False
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    assert [n["id"] for n in saved["personal_notes"]] == [interest["id"]]
+
+    review["personal_notes"] = [{"kind": "other", "text": "x" * 501}]
+    response = client.put(f"/candidates/{name}/review", json=review)
+    assert response.status_code == 422
+    assert "500 characters" in response.json()["detail"]
+
+
 def test_answer_errors(client):
     name = approved_demo(client)
     assert (

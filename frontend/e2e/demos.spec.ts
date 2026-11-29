@@ -75,6 +75,11 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await page.getByLabel('Issued by').fill('Tableau')
   await page.getByLabel('Received').fill('2022-09')
   await shot(page, '04c-candidate-review-awards', { fullPage: false })
+  // Notes about John as a person have their own tab, never used to rank (issue #77).
+  await page.getByRole('tab', { name: /About you/ }).click()
+  await page.getByRole('button', { name: 'Add something about you' }).click()
+  await page.getByLabel('Text of the personality note you added').fill('Curious, and the first to laugh in a meeting.')
+  await shot(page, '04d-candidate-review-about', { fullPage: false })
   await page.getByRole('button', { name: 'Save and approve' }).click()
 
   // Step 3: questions about skills the material says little about.
@@ -95,6 +100,7 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(page.getByRole('heading', { name: 'Skills' })).toBeVisible()
   await expect(page.getByText('looker', { exact: true })).toBeVisible()
   await expect(page.getByText('Tableau Desktop Specialist')).toBeVisible()
+  await expect(page.getByText('Curious, and the first to laugh in a meeting.')).toBeVisible()
   await expect(steps.getByRole('link', { name: /Questions/ })).toContainText('(done)')
   // The profile in numbers, with a chart of the skills by area (issue #43).
   await expect(page.getByLabel('Your profile in numbers')).toContainText(/Years of work\d+(\.\d)? years/)

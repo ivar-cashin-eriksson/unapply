@@ -21,12 +21,15 @@ import { categoryBorder } from '@/lib/categoryColour'
 import { byKind, EXPERIENCE_KINDS } from '@/lib/experienceKind'
 import { api, describeError } from '@/lib/api'
 import { CATEGORIES, categoryLabel, LEVELS } from '@/lib/format'
+import { PERSONAL_KINDS, PERSONAL_ORDER } from '@/lib/personalKind'
 import { type SkillNode, skillTree, treeSkills } from '@/lib/skillTree'
 import type {
   AchievementEdit,
   AchievementKind,
   ExperienceEdit,
   NewSkill,
+  PersonalKind,
+  PersonalNoteEdit,
   ReviewForm,
   SkillCategory,
   SkillEdit,
@@ -133,6 +136,9 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
             <TabsTrigger value="achievements">
               Awards and certifications ({form.achievements.filter((a) => a.keep).length})
             </TabsTrigger>
+            <TabsTrigger value="about">
+              About you ({(form.personal_notes ?? []).filter((n) => n.keep && n.text.trim()).length})
+            </TabsTrigger>
             <TabsTrigger value="preferences">Preferences</TabsTrigger>
           </TabsList>
           <TabsContent value="skills" className="space-y-8 pt-4">
@@ -152,6 +158,12 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
           </TabsContent>
           <TabsContent value="achievements" className="pt-4">
             <Achievements achievements={form.achievements} onChange={(achievements) => update({ achievements })} />
+          </TabsContent>
+          <TabsContent value="about" className="pt-4">
+            <PersonalNotes
+              notes={form.personal_notes ?? []}
+              onChange={(personal_notes) => update({ personal_notes })}
+            />
           </TabsContent>
           <TabsContent value="preferences" className="pt-4">
             <PreferencesForm form={form} onChange={(preferences) => update({ preferences })} />
@@ -188,7 +200,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
 }
 
 /** The Review page's tabs, which a `?tab=` in the URL can open. */
-const TABS = ['skills', 'experience', 'achievements', 'preferences'] as const
+const TABS = ['skills', 'experience', 'achievements', 'about', 'preferences'] as const
 
 /** The categories in the app's fixed order, with "Other" (no category) last. */
 const SKILL_GROUPS: (SkillCategory | null)[] = [...CATEGORIES.map((c) => c.value), null]
@@ -645,6 +657,95 @@ function Achievements({
     </section>
   )
 }
+
+/** The candidate as a person: traits, interests, family. Shown to people only, never used to rank. */
+function PersonalNotes({ notes, onChange }: { notes: PersonalNoteEdit[]; onChange: (n: PersonalNoteEdit[]) => void }) {
+  const set = (i: number, patch: Partial<PersonalNoteEdit>) =>
+    onChange(notes.map((n, j) => (j === i ? { ...n, ...patch } : n)))
+  return (
+    <section aria-labelledby="about-title" className="space-y-4">
+      <div className="space-y-1">
+        <h2 id="about-title" className="font-medium">
+          About you
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          What you're like as a person, in your own words: your personality, what you do outside work, your
+          family, or anything else. It helps an employer get a feeling for who you are. It's never used to
+          match or rank you, and employers see it only once they reveal you. Share only what you're happy to.
+        </p>
+      </div>
+      {notes.length === 0 && <p className="text-sm text-muted-foreground">Nothing here yet.</p>}
+      <ul className="space-y-3">
+        {notes.map((n, i) => {
+          const look = PERSONAL_KINDS[n.kind]
+          const what = `the ${look.label.toLowerCase()} note${n.id === null ? ' you added' : ''}`
+          return (
+            <li key={n.id ?? `new-${i}`}>
+              <Card className={cn('py-0', !n.keep && 'opacity-55')}>
+                <CardContent className="space-y-3 p-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {n.id !== null && (
+                      <Checkbox
+                        checked={n.keep}
+                        aria-label={`Keep ${what}`}
+                        onCheckedChange={(v) => set(i, { keep: v === true })}
+                      />
+                    )}
+                    <Select
+                      value={n.kind}
+                      onValueChange={(v) => set(i, { kind: v as PersonalKind })}
+                      disabled={!n.keep}
+                    >
+                      <SelectTrigger size="sm" aria-label={`Kind of ${what}`} className="w-44">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PERSONAL_ORDER.map((k) => (
+                          <SelectItem key={k} value={k}>
+                            {PERSONAL_KINDS[k].label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {n.id === null && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="ml-auto"
+                        aria-label={`Remove ${what}`}
+                        onClick={() => onChange(notes.filter((_, j) => j !== i))}
+                      >
+                        <Trash2 aria-hidden /> Remove
+                      </Button>
+                    )}
+                  </div>
+                  <Textarea
+                    rows={2}
+                    maxLength={MAX_PERSONAL_NOTE_CHARS}
+                    aria-label={`Text of ${what}`}
+                    value={n.text}
+                    placeholder={look.placeholder}
+                    disabled={!n.keep}
+                    onChange={(e) => set(i, { text: e.target.value })}
+                  />
+                </CardContent>
+              </Card>
+            </li>
+          )
+        })}
+      </ul>
+      <Button
+        variant="outline"
+        onClick={() => onChange([...notes, { id: null, keep: true, kind: 'trait', text: '' }])}
+      >
+        <Plus aria-hidden /> Add something about you
+      </Button>
+    </section>
+  )
+}
+
+/** The longest note, as `unapply.review.MAX_PERSONAL_NOTE_CHARS`. */
+const MAX_PERSONAL_NOTE_CHARS = 500
 
 function PreferencesForm({
   form,

@@ -43,6 +43,7 @@ from unapply.db.models import (
     JobRow,
     MatchRow,
     MessageRow,
+    PersonalNoteRow,
     ProgressRow,
     RubricVersionRow,
     SkillRelationRow,
@@ -1420,6 +1421,7 @@ def _store_profile(s: Session, row: CandidateRow, profile: Profile) -> None:
         SourceRow,
         ExperienceRow,
         AchievementRow,
+        PersonalNoteRow,
         CandidateSkillRow,
         ClaimSupportRow,
     ):
@@ -1492,6 +1494,12 @@ def _store_profile(s: Session, row: CandidateRow, profile: Profile) -> None:
             evidence_ids=_ids(a.evidence_ids),
         )
         for i, a in enumerate(profile.achievements)
+    )
+    s.add_all(
+        PersonalNoteRow(
+            candidate_id=cid, id=n.id, position=i, kind=n.kind.value, text=n.text
+        )
+        for i, n in enumerate(profile.personal_notes)
     )
     for i, k in enumerate(profile.skills):
         est = k.estimate
@@ -1604,6 +1612,10 @@ def _load_profile(s: Session, row: CandidateRow) -> Profile | None:
                     "evidence_ids": a.evidence_ids,
                 }
                 for a in _rows(s, AchievementRow, row.id)
+            ],
+            "personal_notes": [
+                {"id": n.id, "kind": n.kind, "text": n.text}
+                for n in _rows(s, PersonalNoteRow, row.id)
             ],
             "preferences": {
                 "locations": row.locations,
