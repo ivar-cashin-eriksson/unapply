@@ -5,7 +5,12 @@ from datetime import date
 import pytest
 import yaml
 
-from unapply.review import ReviewError, apply_review_sheet, export_review_sheet
+from unapply.review import (
+    ATTACHED,
+    ReviewError,
+    apply_review_sheet,
+    export_review_sheet,
+)
 from unapply.schemas import (
     DatePrecision,
     Evidence,
@@ -263,3 +268,50 @@ def test_skill_categories_are_not_the_candidates_to_change(profile):
         "fortran": SkillCategory.TECHNOLOGY,
         "cobol": None,
     }
+
+
+def test_attached_documents_become_evidence_once(profile):
+    def add(d):
+        d["add_skills"] = [
+            {"name": "matlab", "note": "Thesis, 2019.", "documents": ["thesis.pdf"]}
+        ]
+        d["achievements"] = [
+            {
+                "kind": "certification",
+                "name": "AWS Certified Solutions Architect",
+                "documents": ["aws.pdf", "aws.pdf", "thesis.pdf"],
+            }
+        ]
+
+    added = apply_review_sheet(profile, _edit(export_review_sheet(profile), add))
+    quotes = {e.id: e for e in added.evidence}
+    matlab = next(s for s in added.skills if s.name == "matlab")
+    note, thesis = (quotes[i] for i in matlab.evidence_ids)
+    assert note.quote == "Thesis, 2019."
+    assert thesis.quote == "Attached document: thesis.pdf"
+    assert thesis.locator == ATTACHED
+    [cert] = added.achievements
+    assert [quotes[i].quote for i in cert.evidence_ids] == [
+        "Attached document: aws.pdf",
+        "Attached document: thesis.pdf",
+    ]
+    # One source per file, shared by the entries it backs; the profile's own
+    # sources are kept.
+    uris = [s.uri for s in added.sources]
+    assert uris.count("thesis.pdf") == 1 and uris.count("aws.pdf") == 1
+    assert {s.id for s in profile.sources} <= {s.id for s in added.sources}
+
+    # Attaching a file again to the same entry adds nothing; to an entry without
+    # it, it adds evidence from the same source.
+    def again(d):
+        d["achievements"][0]["documents"] = ["aws.pdf"]
+        d["achievements"].append(
+            {"kind": "award", "name": "Best thesis award", "documents": ["thesis.pdf"]}
+        )
+
+    twice = apply_review_sheet(added, _edit(export_review_sheet(added), again))
+    cert, award = twice.achievements
+    assert cert.evidence_ids == added.achievements[0].evidence_ids
+    [award_evidence] = [e for e in twice.evidence if e.id in award.evidence_ids]
+    assert award_evidence.source_id == thesis.source_id
+    assert [s.uri for s in twice.sources].count("thesis.pdf") == 1

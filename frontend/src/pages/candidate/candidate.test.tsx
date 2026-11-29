@@ -368,6 +368,53 @@ describe('review', () => {
     ])
   })
 
+  it('attaches documents to an added award and skill, uploading them to the material', async () => {
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
+    const upload = vi.spyOn(api, 'upload').mockResolvedValue([{ name: 'diploma.pdf', size: 9 }])
+    const summary = candidate({ demo: false, has_profile: true, history: ['extracted'] })
+    vi.spyOn(api, 'candidate').mockResolvedValue(summary)
+    vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+    const { user } = renderApp('/candidates/john-doe/review?tab=achievements')
+
+    await user.click(await screen.findByRole('button', { name: 'Add an award' }))
+    await user.type(screen.getByLabelText('Name'), 'Best thesis award')
+    const diploma = new File(['%PDF'], 'diploma.pdf', { type: 'application/pdf' })
+    await user.upload(screen.getByLabelText('Attach documents to Best thesis award'), diploma)
+    expect(upload).toHaveBeenCalledWith('john-doe', [diploma])
+    const attached = await screen.findByRole('list', { name: 'Documents for Best thesis award' })
+    expect(within(attached).getByText('diploma.pdf')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /Skills/ }))
+    await user.click(screen.getByRole('button', { name: 'Add a skill' }))
+    await user.type(screen.getByLabelText('Skill'), 'matlab')
+    await user.type(screen.getByLabelText(/Where you used it/), 'Thesis, 2019.')
+    await user.upload(screen.getByLabelText('Attach documents to matlab'), diploma)
+    await screen.findByRole('list', { name: 'Documents for matlab' })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.achievements.map((a) => a.documents)).toEqual([['diploma.pdf']])
+    expect(sent.add_skills.map((s) => s.documents)).toEqual([['diploma.pdf']])
+  })
+
+  it('detaches a document', async () => {
+    vi.spyOn(api, 'upload').mockResolvedValue([{ name: 'cert.pdf', size: 4 }])
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ demo: false, has_profile: true, history: ['extracted'] }))
+    vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+    const { user } = renderApp('/candidates/john-doe/review?tab=achievements')
+    await user.click(await screen.findByRole('button', { name: 'Add a certification' }))
+    const input = screen.getByLabelText('Attach documents to the new certification')
+    await user.upload(input, new File(['%PDF'], 'cert.pdf'))
+    await user.click(await screen.findByRole('button', { name: 'Detach cert.pdf' }))
+    expect(screen.queryByText('cert.pdf')).not.toBeInTheDocument()
+  })
+
+  it('offers no attaching in the demo, whose material is fixed', async () => {
+    const { user } = openReview(reviewForm(), '?tab=achievements')
+    await user.click(await screen.findByRole('button', { name: 'Add an award' }))
+    expect(screen.queryByRole('button', { name: 'Attach a document' })).not.toBeInTheDocument()
+  })
+
   it('shows no assessment', async () => {
     openReview()
     await screen.findByRole('heading', { name: 'Review your profile' })
