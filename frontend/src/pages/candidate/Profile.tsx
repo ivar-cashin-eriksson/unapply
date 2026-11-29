@@ -1,4 +1,4 @@
-import { Award, BadgeCheck, ChartPie, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
+import { Award, BadgeCheck, ChartPie, CircleAlert, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { AchievementList } from '@/components/AchievementList'
@@ -17,7 +17,7 @@ import { api } from '@/lib/api'
 import { type LevelEdits, useLevelEdits } from '@/lib/levelEdits'
 import { CATEGORIES, period, WORK_MODES } from '@/lib/format'
 import { skillsByArea, yearsText } from '@/lib/profileStats'
-import type { CandidateProfile, CandidateSkill, Experience, ExperienceKind } from '@/lib/types'
+import type { CandidateProfile, CandidateSkill, Experience, ExperienceKind, Question } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { TRANSPARENCY, useCandidate } from '@/pages/candidate/context'
@@ -27,6 +27,12 @@ export function Profile() {
   const { name, summary, refresh } = useCandidate()
   const loaded = useResource(() => api.profile(name), `${name}:${summary.history.length}`)
   const edits = useLevelEdits()
+  // Only the skills already asked about are marked, in the question's own neutral words.
+  const asked = useResource(
+    () => (summary.questions_waiting ? api.questions(name) : Promise.resolve(null)),
+    `${name}:${summary.history.length}:${summary.questions_waiting}`,
+  )
+  const waiting = new Map((asked.data?.waiting ?? []).map((q) => [q.skill, q]))
 
   if (!summary.has_profile) {
     return (
@@ -47,6 +53,7 @@ export function Profile() {
     return loaded.error ? <ErrorAlert error={loaded.error} /> : <Loading label="Loading your profile" />
   }
   const profile = loaded.data
+  const marked = profile.skills.filter((s) => waiting.has(s.name)).length
 
   return (
     <>
@@ -128,7 +135,16 @@ export function Profile() {
         <p className="text-sm text-muted-foreground">
           Change a level here and save them all at once, or rate and change skills in Review.
         </p>
-        <SkillGroups skills={profile.skills} edits={edits} />
+        {marked > 0 && (
+          <p className="flex items-center gap-1.5 text-sm">
+            <CircleAlert className="size-4 shrink-0 text-amber-600" aria-hidden />
+            <span>
+              {marked === 1 ? 'One skill has a question' : `${marked} skills have a question`} waiting
+              for you. <Link to="../questions" className="underline">{marked === 1 ? 'Answer it' : 'Answer them'}</Link> to show what you've done.
+            </span>
+          </p>
+        )}
+        <SkillGroups skills={profile.skills} edits={edits} waiting={waiting} />
         <PendingLevels
           edits={edits}
           candidate={name}
@@ -321,7 +337,15 @@ function LookingFor({ profile }: { profile: CandidateProfile }) {
   )
 }
 
-function SkillGroups({ skills, edits }: { skills: CandidateSkill[]; edits: LevelEdits }) {
+function SkillGroups({
+  skills,
+  edits,
+  waiting,
+}: {
+  skills: CandidateSkill[]
+  edits: LevelEdits
+  waiting: Map<string, Question>
+}) {
   const groups = [...CATEGORIES.map((c) => c.value), null]
     .map((category) => ({
       category,
@@ -339,13 +363,16 @@ function SkillGroups({ skills, edits }: { skills: CandidateSkill[]; edits: Level
             <ul className="space-y-2">
               {g.skills.map((s) => (
                 <li key={s.name} className="flex items-center justify-between gap-3">
-                  <Link
-                    to={reviewLink('skills', s.name)}
-                    title={`Rate or change ${s.name} in Review`}
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {s.name}
-                  </Link>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Link
+                      to={reviewLink('skills', s.name)}
+                      title={`Rate or change ${s.name} in Review`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {s.name}
+                    </Link>
+                    {waiting.has(s.name) && <QuestionLink question={waiting.get(s.name)!} />}
+                  </span>
                   <EditableLevel edits={edits} skill={s.name} saved={s.self_level} />
                 </li>
               ))}
@@ -354,6 +381,21 @@ function SkillGroups({ skills, edits }: { skills: CandidateSkill[]; edits: Level
         </Card>
       ))}
     </div>
+  )
+}
+
+/** A small warning sign by a skill with a waiting question; it opens that question. */
+function QuestionLink({ question }: { question: Question }) {
+  const label = `Answer the question about ${question.skill}`
+  return (
+    <Link
+      to={`../questions?${new URLSearchParams({ skill: question.skill })}`}
+      aria-label={label}
+      title={`${question.why} ${label}.`}
+      className="rounded-full text-amber-600 hover:text-amber-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-400"
+    >
+      <CircleAlert className="size-4" aria-hidden />
+    </Link>
   )
 }
 
