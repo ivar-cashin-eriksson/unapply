@@ -117,6 +117,89 @@ def test_a_skill_is_placed_under_its_nearest_parents_the_candidate_has(taxonomy)
     assert taxonomy.nearest_parents("python", held) == []
 
 
+def chart_taxonomy() -> Taxonomy:
+    """The issue's example, plus a shared child and a cross-category parent."""
+    tech, lang, method = (
+        SkillCategory.TECHNOLOGY,
+        SkillCategory.LANGUAGE,
+        SkillCategory.METHOD,
+    )
+    return Taxonomy(
+        skills=[
+            TaxonomySkill(name="coding", category=tech),
+            TaxonomySkill(name="c++", category=tech, broader=["coding"]),
+            TaxonomySkill(name="python", category=tech, broader=["coding"]),
+            TaxonomySkill(name="pandas", category=tech, implies=["python"]),
+            TaxonomySkill(name="pytorch", category=tech, implies=["python"]),
+            TaxonomySkill(name="danish", category=lang),
+            TaxonomySkill(name="english", category=lang),
+            TaxonomySkill(name="swedish", category=lang),
+            TaxonomySkill(name="statistics", category=method),
+            TaxonomySkill(name="r", category=tech, implies=["statistics"]),
+            TaxonomySkill(name="sql", category=tech),
+            TaxonomySkill(name="dbt", category=tech, implies=["python", "sql"]),
+        ]
+    )
+
+
+def test_chart_order_follows_the_issues_example():
+    skills = ["swedish", "pytorch", "english", "coding", "danish", "python"]
+    skills += ["c++", "pandas"]
+    assert chart_taxonomy().chart_order(skills) == [
+        "c++",
+        "coding",
+        "pandas",
+        "python",
+        "pytorch",
+        "danish",
+        "english",
+        "swedish",
+    ]
+
+
+def test_chart_order_is_the_same_for_any_input_order():
+    skills = ["swedish", "pytorch", "english", "coding", "danish", "python", "c++"]
+    tax = chart_taxonomy()
+    assert tax.chart_order(skills) == tax.chart_order(sorted(skills))
+    assert tax.chart_order(skills) == tax.chart_order(skills[::-1])
+
+
+def test_chart_order_puts_the_extra_child_after_the_parent():
+    tax = chart_taxonomy()
+    # Python has three children: one before it, two after.
+    assert tax.chart_order(["python", "pytorch", "dbt", "pandas"]) == [
+        "dbt",
+        "python",
+        "pandas",
+        "pytorch",
+    ]
+    # With one child, it goes after the parent.
+    assert tax.chart_order(["pytorch", "python"]) == ["python", "pytorch"]
+
+
+def test_chart_order_places_a_shared_child_once_at_its_first_parent():
+    # dbt is under both python and sql; python's tree comes first.
+    order = chart_taxonomy().chart_order(["sql", "dbt", "python", "pandas"])
+    assert order == ["dbt", "python", "pandas", "sql"]
+
+
+def test_chart_order_groups_by_category_before_relations():
+    # R implies statistics, a method: R stays with the technologies.
+    order = chart_taxonomy().chart_order(["statistics", "english", "r", "sql"])
+    assert order == ["r", "sql", "statistics", "english"]
+
+
+def test_chart_order_uses_the_nearest_parent_on_the_chart():
+    # Without python, pandas goes under coding.
+    order = chart_taxonomy().chart_order(["pandas", "coding", "c++"])
+    assert order == ["c++", "coding", "pandas"]
+
+
+def test_chart_order_puts_unknown_skills_last_by_name():
+    order = chart_taxonomy().chart_order(["zig", "english", "awk", "python"])
+    assert order == ["python", "english", "awk", "zig"]
+
+
 def test_skills_are_found_by_any_name(taxonomy):
     skill = taxonomy.get("radiation therapy planning")
     assert skill.name == "radiotherapy planning"

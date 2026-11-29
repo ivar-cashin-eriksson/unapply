@@ -35,6 +35,7 @@ from unapply.matching.shortlist import (
     IntentKind,
     alias,
     anonymous_candidate,
+    chart_skills,
     identities,
     identity,
     rubric_skills,
@@ -397,11 +398,11 @@ def test_the_shortlist_demo_ranks_the_pool_as_the_evaluation_does(client, repo, 
             if not c["passed_hard_filters"]
         }
         assert failed == FAILING
-        # In ranking order, each with the rubric's skills.
+        # In ranking order, each with the rubric's skills in chart order.
         assert [c["profile_id"] for c in shortlist["candidates"]] == [
             c["profile_id"] for c in ranking
         ]
-        assert shortlist["skills"] == rubric_skills(pool.job.rubric)
+        assert shortlist["skills"] == chart_skills(pool.job.rubric)
         assert shortlist["rubric"]["version"] == shortlist["ranking"]["rubric_version"]
         assert [c["id"] for c in shortlist["rubric"]["criteria"]] == [
             str(c.id) for c in repo.job(job).rubric.criteria

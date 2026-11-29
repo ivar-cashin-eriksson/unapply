@@ -353,6 +353,74 @@ class Taxonomy(BaseModel):
                 todo += self._up.get(skill, [])
         return sorted(found)
 
+    def chart_order(self, skills: list[str]) -> list[str]:
+        """Order skills around a spider chart, so related skills sit together.
+
+        Skills are grouped by category, in `SkillCategory`'s order, with skills
+        without one ("Other") last. Within a category, each skill goes under its
+        nearest parents in the same category among `skills`
+        (`nearest_parents`), and the trees are walked from their roots, by name.
+        A skill is placed between its children: first half of its children (by
+        name), then the skill, then the rest, the extra child going after the
+        skill when there is an odd number. A skill with several parents is placed
+        at the first of them reached.
+
+        Parameters
+        ----------
+        skills : list of str
+            Canonical skill names, once each, in any order.
+
+        Returns
+        -------
+        list of str
+            The same skills, reordered; the same input always gives the same
+            order. For c++, coding, pandas, python and pytorch (the last two
+            under python, python and c++ under coding): ["c++", "coding",
+            "pandas", "python", "pytorch"].
+        """
+        order = list(SkillCategory)
+
+        def category(skill: str) -> int:
+            known = self.get(skill)
+            if known is None or known.category is None:
+                return len(order)
+            return order.index(known.category)
+
+        def by_name(names: list[str]) -> list[str]:
+            return sorted(names, key=lambda s: (s.casefold(), s))
+
+        result: list[str] = []
+        placed: set[str] = set()
+
+        def visit(skill: str, children: dict[str, list[str]]) -> None:
+            if skill in placed:
+                return
+            placed.add(skill)
+            below = by_name(children.get(skill, []))
+            half = len(below) // 2
+            for child in below[:half]:
+                visit(child, children)
+            result.append(skill)
+            for child in below[half:]:
+                visit(child, children)
+
+        groups: dict[int, list[str]] = {}
+        for s in dict.fromkeys(skills):
+            groups.setdefault(category(s), []).append(s)
+        for _, group in sorted(groups.items()):
+            among = set(group)
+            children: dict[str, list[str]] = {}
+            roots = []
+            for s in group:
+                parents = self.nearest_parents(s, among)
+                for p in parents:
+                    children.setdefault(p, []).append(s)
+                if not parents:
+                    roots.append(s)
+            for root in by_name(roots):
+                visit(root, children)
+        return result
+
     def supporting(self, name: str) -> set[str]:
         """Find every skill whose evidence also counts for a skill.
 

@@ -246,8 +246,8 @@ def test_johns_comparison_matches_a_calculation_by_hand(client, repo, pool):
 
     axes = [s["skill"] for s in found["skills"]]
     assert 3 <= len(axes) <= MAX_AXES and set(axes) <= medians.keys()
-    # The most listed of the rated skills, drawn by name.
-    assert axes == sorted(axes, key=str.casefold)
+    # The most listed of the rated skills, in chart order.
+    assert axes == taxonomy.chart_order(sorted(axes))
     left_out = medians.keys() - set(axes)
     assert all(count[s] >= count[o] for s in axes for o in left_out)
     for s in found["skills"]:
@@ -357,7 +357,8 @@ def test_the_chart_keeps_its_order_across_groups():
     second = [own_levels({"python": 3, "dbt": 3, "sql": 3, "kafka": 3})] * 5
     second += [own_levels({"python": 3, "dbt": 3})] * 2
     axes = [[s.skill for s in compared(me, g).skills] for g in (first, second)]
-    assert axes[0] == axes[1] == ["dbt", "kafka", "python", "sql"]
+    # By name, but dbt after sql, which it implies.
+    assert axes[0] == axes[1] == ["kafka", "python", "sql", "dbt"]
 
 
 # Nothing hidden, nothing about one other candidate

@@ -53,8 +53,8 @@ from unapply.matching.run import MatchingError, match_job, record_ranking
 from unapply.matching.shortlist import (
     Intent,
     anonymous_candidate,
+    chart_skills,
     identities,
-    rubric_skills,
 )
 from unapply.schemas import Job
 
@@ -191,7 +191,7 @@ def shortlist(
     return Shortlist(
         ranking=ranking,
         rubric=job.rubric,
-        skills=rubric_skills(job.rubric),
+        skills=chart_skills(job.rubric),
         candidates=candidates,
         intents=ctx.repo.intents(job.id),
         reveal_quota=job.reveal_quota,
