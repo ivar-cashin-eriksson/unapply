@@ -223,6 +223,51 @@ class Experience(BaseModel):
         return self
 
 
+class AchievementKind(StrEnum):
+    """What kind of achievement it is."""
+
+    AWARD = "award"  # Prizes, scholarships, honours, competition results
+    CERTIFICATION = "certification"  # Certificates and licences from an issuer
+
+
+class Achievement(BaseModel):
+    """An award or a certification the candidate has.
+
+    Kept apart from skills: a certification can also be listed as a skill of
+    category `certification`, with a level; this entry records the award or
+    certificate itself, who gave it and when.
+
+    Parameters
+    ----------
+    id : UUID
+        Generated if not given.
+    kind : AchievementKind
+        An award or a certification.
+    name : str
+        What it is called, such as "AWS Certified Solutions Architect".
+    issuer : str
+        Who gave it: an organisation, competition or institution. Empty if not
+        given.
+    received : date or None
+        When it was received, if known.
+    received_precision : DatePrecision
+        Whether `received` is known to the month (the default) or only to the year.
+    description : str
+        What it was for, in the candidate's words.
+    evidence_ids : list of UUID
+        `Evidence` for the entry. Empty for entries the candidate added themselves.
+    """
+
+    id: UUID = Field(default_factory=uuid4)
+    kind: AchievementKind
+    name: str = Field(min_length=1)
+    issuer: str = ""
+    received: date | None = None
+    received_precision: DatePrecision = DatePrecision.MONTH
+    description: str = ""
+    evidence_ids: list[UUID] = Field(default_factory=list)
+
+
 class WorkMode(StrEnum):
     """Where the work happens."""
 
@@ -315,6 +360,8 @@ class Profile(BaseModel):
         Jobs, projects and education.
     skills : list of Skill
         Skills with self-reported and estimated levels.
+    achievements : list of Achievement
+        Awards and certifications.
     preferences : Preferences
         What the candidate wants from a job.
     claim_support : ClaimSupport or None
@@ -335,6 +382,7 @@ class Profile(BaseModel):
     evidence: list[Evidence] = Field(default_factory=list)
     experiences: list[Experience] = Field(default_factory=list)
     skills: list[Skill] = Field(default_factory=list)
+    achievements: list[Achievement] = Field(default_factory=list)
     preferences: Preferences = Field(default_factory=Preferences)
     claim_support: ClaimSupport | None = None
     approved_by_candidate_at: datetime | None = None
@@ -350,6 +398,7 @@ class Profile(BaseModel):
                 )
         referenced = [i for x in self.experiences for i in x.evidence_ids]
         referenced += [i for s in self.skills for i in s.evidence_ids]
+        referenced += [i for a in self.achievements for i in a.evidence_ids]
         referenced += [
             i for s in self.skills if s.estimate for i in s.estimate.evidence_ids
         ]

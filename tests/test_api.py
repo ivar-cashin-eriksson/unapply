@@ -487,6 +487,48 @@ def test_review_merges_synonyms_and_keeps_added_skills(client):
     assert review["skills"][0]["name"] not in names
 
 
+def test_review_adds_edits_and_removes_achievements(client):
+    name = demo_candidate(client)
+    ok(client.post(f"/candidates/{name}/extract"))
+    review = ok(client.get(f"/candidates/{name}/review"))
+    assert review["achievements"] == []
+    review["achievements"] = [
+        {
+            "kind": "certification",
+            "name": "Certified Kubernetes Administrator",
+            "issuer": "CNCF",
+            "received": "2022-03",
+        },
+        {"kind": "award", "name": "Hackathon winner", "received": "2019"},
+    ]
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    assert [a["name"] for a in saved["achievements"]] == [
+        "Certified Kubernetes Administrator",
+        "Hackathon winner",
+    ]
+    # Read back from the database, with ids, in the profile and in the form.
+    profile = ok(client.get(f"/candidates/{name}/profile"))
+    assert profile["achievements"][0]["received"] == "2022-03-01"
+    assert profile["achievements"][1]["received_precision"] == "year"
+    review = ok(client.get(f"/candidates/{name}/review"))
+    cert, award = review["achievements"]
+    assert cert["id"] and cert["received"] == "2022-03"
+    assert award["received"] == "2019"
+
+    cert["keep"] = False
+    award["description"] = "First prize, student hackathon."
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    [left] = saved["achievements"]
+    assert left["id"] == award["id"]
+    assert left["description"] == "First prize, student hackathon."
+
+    review = ok(client.get(f"/candidates/{name}/review"))
+    review["achievements"].append({"kind": "award", "name": " "})
+    response = client.put(f"/candidates/{name}/review", json=review)
+    assert response.status_code == 422
+    assert "name" in response.json()["detail"]
+
+
 def test_answer_errors(client):
     name = approved_demo(client)
     assert (

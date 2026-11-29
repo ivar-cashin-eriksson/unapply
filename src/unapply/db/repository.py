@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from unapply.consent import Consent, ConsentSection
 from unapply.db.engine import make_engine
 from unapply.db.models import (
+    AchievementRow,
     ApplicationFileRow,
     AuditEntryRow,
     CandidateHistoryRow,
@@ -1418,6 +1419,7 @@ def _store_profile(s: Session, row: CandidateRow, profile: Profile) -> None:
         EvidenceRow,
         SourceRow,
         ExperienceRow,
+        AchievementRow,
         CandidateSkillRow,
         ClaimSupportRow,
     ):
@@ -1475,6 +1477,21 @@ def _store_profile(s: Session, row: CandidateRow, profile: Profile) -> None:
             evidence_ids=_ids(x.evidence_ids),
         )
         for i, x in enumerate(profile.experiences)
+    )
+    s.add_all(
+        AchievementRow(
+            candidate_id=cid,
+            id=a.id,
+            position=i,
+            kind=a.kind.value,
+            name=a.name,
+            issuer=a.issuer,
+            received=a.received,
+            received_precision=a.received_precision.value,
+            description=a.description,
+            evidence_ids=_ids(a.evidence_ids),
+        )
+        for i, a in enumerate(profile.achievements)
     )
     for i, k in enumerate(profile.skills):
         est = k.estimate
@@ -1575,6 +1592,19 @@ def _load_profile(s: Session, row: CandidateRow) -> Profile | None:
                 for x in _rows(s, ExperienceRow, row.id)
             ],
             "skills": skills,
+            "achievements": [
+                {
+                    "id": a.id,
+                    "kind": a.kind,
+                    "name": a.name,
+                    "issuer": a.issuer,
+                    "received": a.received,
+                    "received_precision": a.received_precision,
+                    "description": a.description,
+                    "evidence_ids": a.evidence_ids,
+                }
+                for a in _rows(s, AchievementRow, row.id)
+            ],
             "preferences": {
                 "locations": row.locations,
                 "work_modes": row.work_modes,

@@ -67,6 +67,21 @@ export interface Experience {
   kind: ExperienceKind
 }
 
+/** An award or a certification (`unapply.schemas.AchievementKind`). */
+export type AchievementKind = 'award' | 'certification'
+
+export interface Achievement {
+  id: string
+  kind: AchievementKind
+  name: string
+  issuer: string
+  /** ISO date, "YYYY-MM-DD": the first day of the month, or of the year. */
+  received: string | null
+  received_precision: DatePrecision
+  description: string
+  evidence_ids: string[]
+}
+
 export interface Preferences {
   locations: string[]
   work_modes: WorkMode[]
@@ -90,6 +105,7 @@ export interface CandidateProfile {
   evidence: Evidence[]
   experiences: Experience[]
   skills: CandidateSkill[]
+  achievements: Achievement[]
   preferences: Preferences
   approved_by_candidate_at: string | null
 }
@@ -130,6 +146,20 @@ export interface NewSkill {
   note: string
 }
 
+export interface AchievementEdit {
+  /** Null for one the candidate adds. */
+  id: string | null
+  keep: boolean
+  kind: AchievementKind
+  name: string
+  issuer: string
+  /** "YYYY" or "YYYY-MM", or null if not given. */
+  received: string | null
+  description: string
+  /** "source: quote" lines; shown only. */
+  evidence: string[]
+}
+
 export interface ReviewForm {
   approve: boolean
   headline: string
@@ -137,6 +167,7 @@ export interface ReviewForm {
   experiences: ExperienceEdit[]
   skills: SkillEdit[]
   add_skills: NewSkill[]
+  achievements: AchievementEdit[]
 }
 
 export interface Question {
@@ -311,6 +342,15 @@ export interface AnonymousExperience {
   kind: ExperienceKind
 }
 
+export interface AnonymousAchievement {
+  kind: AchievementKind
+  name: string
+  issuer: string
+  received: string | null
+  received_precision: DatePrecision
+  description: string
+}
+
 export interface AnonymousCandidate {
   profile_id: string
   /** Such as "Cobalt Otter": from the profile id, unique on the job. */
@@ -324,6 +364,8 @@ export interface AnonymousCandidate {
   evidence: AnonymousEvidence[]
   /** One per rubric skill, in `Shortlist.skills` order. */
   skills: SkillLevels[]
+  /** Awards and certifications; empty until revealed. */
+  achievements: AnonymousAchievement[]
 }
 
 /** How far a connected candidate got on a job, in order. */

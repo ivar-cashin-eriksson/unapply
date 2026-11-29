@@ -163,3 +163,74 @@ def test_invalid_sheets_are_rejected_with_a_reason(profile, change, message):
 def test_broken_yaml_is_rejected(profile):
     with pytest.raises(ReviewError, match="valid YAML"):
         apply_review_sheet(profile, "skills: [unclosed")
+
+
+def test_achievements_are_added_edited_removed_and_round_trip(profile):
+    def add(d):
+        d["achievements"] = [
+            {
+                "kind": "certification",
+                "name": " AWS Certified Solutions Architect ",
+                "issuer": "Amazon Web Services",
+                "received": "2021-05",
+            },
+            {"kind": "award", "name": "Best thesis award", "received": 2019},
+        ]
+
+    added = apply_review_sheet(profile, _edit(export_review_sheet(profile), add))
+    cert, award = added.achievements
+    assert cert.name == "AWS Certified Solutions Architect"
+    assert cert.received == date(2021, 5, 1)
+    assert cert.evidence_ids == []
+    assert award.received_precision == DatePrecision.YEAR
+
+    sheet = export_review_sheet(added)
+    assert "    received: 2019\n" in sheet
+    again = apply_review_sheet(added, sheet)
+    assert again.achievements == added.achievements
+
+    def edit(d):
+        d["achievements"][0]["keep"] = False
+        d["achievements"][1]["description"] = "For the best master's thesis, 2019."
+
+    edited = apply_review_sheet(added, _edit(sheet, edit))
+    assert [a.id for a in edited.achievements] == [award.id]
+    assert edited.achievements[0].description.startswith("For the best")
+
+
+def test_a_sheet_without_achievements_keeps_them(profile):
+    def add(d):
+        d["achievements"] = [{"kind": "award", "name": "Hackathon winner"}]
+
+    added = apply_review_sheet(profile, _edit(export_review_sheet(profile), add))
+
+    def drop(d):
+        del d["achievements"]
+
+    kept = apply_review_sheet(added, _edit(export_review_sheet(added), drop))
+    assert kept.achievements == added.achievements
+
+    def empty(d):
+        d["achievements"] = None
+
+    assert (
+        apply_review_sheet(added, _edit(export_review_sheet(added), empty)).achievements
+        == []
+    )
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ([{"kind": "award", "name": " "}], "give each award a name"),
+        ([{"id": "nope", "kind": "award", "name": "x"}], "unknown achievement ids"),
+        ([{"kind": "medal", "name": "x"}], "achievements"),
+        ([{"kind": "award", "name": "x", "received": "May 2019"}], "date of x"),
+    ],
+)
+def test_invalid_achievements_are_refused(profile, rows, message):
+    def change(d):
+        d["achievements"] = rows
+
+    with pytest.raises(ReviewError, match=message):
+        apply_review_sheet(profile, _edit(export_review_sheet(profile), change))

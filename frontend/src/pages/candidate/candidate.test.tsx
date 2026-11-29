@@ -271,6 +271,51 @@ describe('review', () => {
     expect(await screen.findByText('No profile to review yet')).toBeInTheDocument()
   })
 
+  it('adds, edits and removes awards and certifications in their own tab', async () => {
+    const listed = {
+      id: 'ach-1',
+      keep: true,
+      kind: 'certification' as const,
+      name: 'Certified Scrum Master',
+      issuer: 'Scrum Alliance',
+      received: '2020',
+      description: '',
+      evidence: [],
+    }
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
+    const { user } = openReview(reviewForm({ achievements: [listed] }), '?tab=achievements')
+
+    expect(await screen.findByRole('tab', { name: 'Awards and certifications (1)' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await user.click(screen.getByRole('checkbox', { name: 'Keep Certified Scrum Master' }))
+    await user.click(screen.getByRole('button', { name: 'Add an award' }))
+    const names = screen.getAllByLabelText('Name')
+    await user.type(names[1], 'Best thesis award')
+    await user.type(screen.getAllByLabelText('Issued by')[1], 'DTU')
+    await user.type(screen.getAllByLabelText('Received')[1], '2019-06')
+    // A new one is removed with its button; a listed one is unticked instead.
+    await user.click(screen.getByRole('button', { name: 'Add a certification' }))
+    await user.click(screen.getByRole('button', { name: 'Remove the new certification' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.achievements).toEqual([
+      { ...listed, keep: false },
+      {
+        id: null,
+        keep: true,
+        kind: 'award',
+        name: 'Best thesis award',
+        issuer: 'DTU',
+        received: '2019-06',
+        description: '',
+        evidence: [],
+      },
+    ])
+  })
+
   it('shows no assessment', async () => {
     openReview()
     await screen.findByRole('heading', { name: 'Review your profile' })
@@ -349,6 +394,42 @@ describe('profile', () => {
     expect(screen.getByText('Not rated')).toBeInTheDocument()
     expect(screen.getByText('Copenhagen')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
+  })
+
+  it('lists awards and certifications, newest first, and links to where they are edited', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    const achievement = {
+      id: 'a-1',
+      kind: 'certification' as const,
+      name: 'Certified Scrum Master',
+      issuer: 'Scrum Alliance',
+      received: '2020-01-01',
+      received_precision: 'year' as const,
+      description: '',
+      evidence_ids: [],
+    }
+    const award = {
+      ...achievement,
+      id: 'a-2',
+      kind: 'award' as const,
+      name: 'Best thesis award',
+      issuer: 'DTU',
+      received: '2021-06-01',
+      received_precision: 'month' as const,
+      description: 'For the best master’s thesis in statistics.',
+    }
+    vi.spyOn(api, 'profile').mockResolvedValue(profile({ achievements: [achievement, award] }))
+    renderApp('/candidates/john-doe/profile')
+
+    expect(await screen.findByRole('link', { name: 'Edit your awards and certifications' })).toHaveAttribute(
+      'href',
+      '/candidates/john-doe/review?tab=achievements',
+    )
+    const items = document.querySelectorAll('li[data-kind="award"], li[data-kind="certification"]')
+    expect([...items].map((li) => li.textContent)).toEqual([
+      'AwardBest thesis award · DTU · Jun 2021For the best master’s thesis in statistics.',
+      'CertificationCertified Scrum Master · Scrum Alliance · 2020',
+    ])
   })
 
   it('links each section and each skill to where it is edited', async () => {

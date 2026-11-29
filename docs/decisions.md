@@ -31,3 +31,9 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   there is no thread before the reveal, and no email or push notifications. A
   revealed candidate can't withdraw from the job (task 14), so the thread stays.
   Messages are the candidate's personal data and part of their export.
+- **Awards and certifications** (2026-11-29, issue #41): candidates list them in
+  their own Review tab; employers see them only once they reveal the candidate,
+  like role summaries, since their names can identify someone. They don't count in
+  matching yet, and extraction doesn't find them in material yet: the candidate
+  enters them. A certification can still also be a skill (category
+  `certification`) with a level.

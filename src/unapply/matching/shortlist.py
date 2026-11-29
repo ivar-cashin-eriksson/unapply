@@ -8,7 +8,9 @@ employers can't link them. Every text from the profile goes through
 `anonymise.redact`, as it does on the way to the LLM scorer. The employer sees what
 the scorer saw: the headline, the roles, the quotes (once the employer reveals the
 candidate) and, for each skill the rubric asks for, the candidate's own level and
-the estimated level, so candidates can be compared on both.
+the estimated level, so candidates can be compared on both. Awards and
+certifications are shown only once the employer reveals the candidate: their names
+are specific enough to identify someone.
 
 From the shortlist, the employer reveals a candidate and then asks them to apply
 (see `unapply.jobs.hiring`). Before that existed, both only recorded an `Intent`;
@@ -28,7 +30,14 @@ from pydantic import BaseModel, Field
 from unapply.matching.anonymise import redact
 from unapply.matching.baseline import level
 from unapply.matching.filters import ExperienceKind, experience_kind
-from unapply.schemas import DatePrecision, Profile, Rubric, SkillLevel, SourceKind
+from unapply.schemas import (
+    AchievementKind,
+    DatePrecision,
+    Profile,
+    Rubric,
+    SkillLevel,
+    SourceKind,
+)
 from unapply.taxonomy import Taxonomy, default_taxonomy
 
 
@@ -146,6 +155,33 @@ class AnonymousExperience(BaseModel):
     kind: ExperienceKind = ExperienceKind.WORK
 
 
+class AnonymousAchievement(BaseModel):
+    """An award or a certification, with names and contacts removed.
+
+    Parameters
+    ----------
+    kind : AchievementKind
+        An award or a certification.
+    name : str
+        What it is called.
+    issuer : str
+        Who gave it.
+    received : date or None
+        When, if known.
+    received_precision : DatePrecision
+        Whether `received` is known to the month or only to the year.
+    description : str
+        What it was for.
+    """
+
+    kind: AchievementKind
+    name: str
+    issuer: str = ""
+    received: date | None = None
+    received_precision: DatePrecision = DatePrecision.MONTH
+    description: str = ""
+
+
 class AnonymousCandidate(BaseModel):
     """A candidate as an employer sees them on a shortlist, before any reveal.
 
@@ -167,6 +203,9 @@ class AnonymousCandidate(BaseModel):
         summaries are empty there too.
     skills : list of SkillLevels
         Levels in each skill the rubric asks for, in rubric order.
+    achievements : list of AnonymousAchievement
+        Their awards and certifications; empty where quotes are hidden, like the
+        role summaries.
     """
 
     profile_id: UUID
@@ -176,6 +215,7 @@ class AnonymousCandidate(BaseModel):
     experiences: list[AnonymousExperience]
     evidence: list[AnonymousEvidence]
     skills: list[SkillLevels]
+    achievements: list[AnonymousAchievement] = Field(default_factory=list)
 
 
 # Words for aliases: neutral colours, textures, weather and patterns, then animals and
@@ -391,9 +431,10 @@ def anonymous_candidate(
     known_as : Identity
         Their alias and avatar on this job (see `identities`).
     quotes : bool, optional
-        Whether to include their quotes and the summaries of their roles, which
-        often repeat the material word for word; by default True. The shortlist
-        leaves both out until the employer reveals the candidate.
+        Whether to include their quotes, the summaries of their roles, which
+        often repeat the material word for word, and their awards and
+        certifications, which can identify them; by default True. The shortlist
+        leaves them out until the employer reveals the candidate.
 
     Returns
     -------
@@ -439,4 +480,17 @@ def anonymous_candidate(
         skills=[
             skill_levels(profile, s, taxonomy) for s in rubric_skills(rubric, taxonomy)
         ],
+        achievements=[
+            AnonymousAchievement(
+                kind=a.kind,
+                name=text(a.name),
+                issuer=text(a.issuer),
+                received=a.received,
+                received_precision=a.received_precision,
+                description=text(a.description),
+            )
+            for a in profile.achievements
+        ]
+        if quotes
+        else [],
     )

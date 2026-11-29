@@ -1,8 +1,8 @@
 """The candidate's review of their draft profile.
 
 `export_review_sheet` writes a YAML sheet the candidate edits in any editor: their
-own level per skill, what to remove, corrections to experiences, skills to add and
-whether they approve. `apply_review_sheet` checks the sheet and returns the reviewed
+own level per skill, what to remove, corrections to experiences, skills to add,
+their awards and certifications, and whether they approve. `apply_review_sheet` checks the sheet and returns the reviewed
 profile. Skills the candidate adds are recorded as their own statements, in a source
 of kind `interview`, so they stay distinguishable from evidence found in documents.
 """
@@ -18,6 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from unapply.dates import format_partial_date, parse_partial_date
 from unapply.schemas import (
+    Achievement,
+    AchievementKind,
     DatePrecision,
     Evidence,
     Preferences,
@@ -75,6 +77,17 @@ class _NewSkill(_Strict):
         return v
 
 
+class _AchievementRow(_Strict):
+    # Empty for an award or certification the candidate adds.
+    id: str | None = None
+    keep: bool = True
+    kind: AchievementKind
+    name: str
+    issuer: str = ""
+    received: int | str | None = None
+    description: str = ""
+
+
 class _Sheet(_Strict):
     profile: str
     approve: bool = False
@@ -83,6 +96,7 @@ class _Sheet(_Strict):
     experiences: list[_ExperienceRow] = Field(default_factory=list)
     skills: list[_SkillRow] = Field(default_factory=list)
     add_skills: list[_NewSkill] | None = None
+    achievements: list[_AchievementRow] | None = None
 
 
 def export_review_sheet(profile: Profile) -> str:
@@ -106,6 +120,8 @@ def export_review_sheet(profile: Profile) -> str:
         "#   Set `keep: false` on anything that is wrong. Evidence is shown for",
         "#   reference: lines starting with # are ignored.",
         "# experiences: correct anything, dates as YYYY or YYYY-MM.",
+        "# achievements: your awards and certifications. Add one without an `id`;",
+        "#   `kind` is award or certification, `received` YYYY or YYYY-MM.",
         "# add_skills: skills that are missing. Give each a `note` saying where you",
         "#   used it; notes are kept as your own statements.",
         "# approve: set to true when the profile is right. Employers only see",
@@ -132,6 +148,7 @@ def export_review_sheet(profile: Profile) -> str:
             f"    summary: {_s(x.summary)}",
         ]
         out += [f"    # {q}" for q in _evidence_lines(x.evidence_ids, quotes)]
+    out += _achievement_lines(profile, quotes)
 
     out += ["", f"# Categories: {CATEGORIES}.", "skills:"]
     for s in profile.skills:
@@ -155,6 +172,30 @@ def export_review_sheet(profile: Profile) -> str:
     return "\n".join(out)
 
 
+def _achievement_lines(profile: Profile, quotes: dict) -> list[str]:
+    """Write the sheet's `achievements` section, with an example to copy."""
+    out = ["", "achievements:"]
+    for a in profile.achievements:
+        out += [
+            f"  - id: {a.id}",
+            "    keep: true",
+            f"    kind: {a.kind.value}",
+            f"    name: {_s(a.name)}",
+            f"    issuer: {_s(a.issuer)}",
+            f"    received: {_d(a.received, a.received_precision)}",
+            f"    description: {_s(a.description)}",
+        ]
+        out += [f"    # {q}" for q in _evidence_lines(a.evidence_ids, quotes)]
+    out += [
+        "  # - kind: certification",
+        '  #   name: "AWS Certified Solutions Architect - Associate"',
+        '  #   issuer: "Amazon Web Services"',
+        '  #   received: "2021-05"',
+        '  #   description: ""',
+    ]
+    return out
+
+
 def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     """Apply an edited review sheet to the profile it was exported from.
 
@@ -170,7 +211,9 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     Profile
         A new profile with the candidate's levels, removals, corrections and added
         skills. It is approved, with the current time, if the sheet says
-        `approve: true`; otherwise any earlier approval is cleared. Evidence no
+        `approve: true`; otherwise any earlier approval is cleared. A sheet
+        without `achievements` leaves the awards and certifications as they are;
+        with it, they are the ones listed and kept, in that order. Evidence no
         longer referenced is dropped; every source is kept. Skill names are
         canonical (see `unapply.taxonomy`): skills that turn out to be synonyms are
         merged, and an added skill that is a synonym of a kept one is refused.
@@ -179,7 +222,7 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     ------
     ReviewError
         If the sheet isn't valid YAML, is for another profile, or has invalid
-        values, unknown items or duplicate skills.
+        values, unknown items, duplicate skills or an award without a name.
     """
     sheet = _parse(sheet_text)
     if sheet.profile != str(profile.id):
@@ -263,6 +306,12 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
                 )
             )
 
+    achievements = (
+        _achievements(profile, sheet.achievements or [])
+        if "achievements" in sheet.model_fields_set
+        else list(profile.achievements)
+    )
+
     return _pruned(
         profile.model_copy(
             update={
@@ -270,12 +319,50 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
                 "preferences": sheet.preferences,
                 "experiences": new_experiences,
                 "skills": sorted(new_skills, key=lambda s: s.name),
+                "achievements": achievements,
                 "sources": sources,
                 "evidence": evidence,
                 "approved_by_candidate_at": datetime.now() if sheet.approve else None,
             }
         )
     )
+
+
+def _achievements(profile: Profile, rows: list[_AchievementRow]) -> list[Achievement]:
+    """Apply the sheet's awards and certifications: edits, removals and new ones.
+
+    A row with an `id` edits that entry and keeps its evidence; one without adds a
+    new entry, which has no evidence: it is the candidate's own statement.
+    """
+    known = {str(a.id): a for a in profile.achievements}
+    ids = [row.id for row in rows if row.id]
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        raise ReviewError(f"unknown achievement ids: {unknown}")
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    if duplicates:
+        raise ReviewError(f"achievements listed more than once: {duplicates}")
+    result = []
+    for row in rows:
+        if not row.keep:
+            continue
+        name = row.name.strip()
+        if not name:
+            raise ReviewError(f"give each {row.kind.value} a name")
+        received, precision = _parse_date(row.received, f"date of {name}")
+        fields = {
+            "kind": row.kind,
+            "name": name,
+            "issuer": row.issuer.strip(),
+            "received": received,
+            "received_precision": precision,
+            "description": row.description.strip(),
+        }
+        if row.id:
+            result.append(known[row.id].model_copy(update=fields))
+        else:
+            result.append(Achievement(**fields))
+    return result
 
 
 def _merged(skills: list[Skill]) -> list[Skill]:
@@ -344,6 +431,7 @@ def _pruned(profile: Profile) -> Profile:
     used = {i for x in profile.experiences for i in x.evidence_ids}
     used |= {i for s in profile.skills for i in s.evidence_ids}
     used |= {i for s in profile.skills if s.estimate for i in s.estimate.evidence_ids}
+    used |= {i for a in profile.achievements for i in a.evidence_ids}
     evidence = [e for e in profile.evidence if e.id in used]
     return Profile.model_validate(
         profile.model_copy(update={"evidence": evidence}).model_dump()

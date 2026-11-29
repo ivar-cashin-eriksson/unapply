@@ -23,6 +23,7 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
+import { AchievementList } from '@/components/AchievementList'
 import { AskPanel } from '@/components/AskPanel'
 import { CandidateAvatar } from '@/components/CandidateAvatar'
 import { Counts } from '@/components/Counts'
@@ -551,6 +552,12 @@ function CandidateCard({
             <Reasons ranked={ranked} candidate={candidate} criteria={criteria} scorer={scorer} revealed={revealed} />
             {ranked.hard_filters && ranked.hard_filters.length > 0 && <Filters checks={ranked.hard_filters} />}
             <Roles candidate={candidate} />
+            {candidate.achievements.length > 0 && (
+              <section className="space-y-2" aria-label="Awards and certifications">
+                <h4 className="text-sm font-medium">Awards and certifications</h4>
+                <AchievementList achievements={candidate.achievements} />
+              </section>
+            )}
           </div>
         )}
       </Card>

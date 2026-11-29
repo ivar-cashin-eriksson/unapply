@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Response, UploadFile, status
 
 from unapply.api.deps import AllowAPI, Context, Ctx, download, may_call
 from unapply.api.models import (
+    AchievementEdit,
     AnsweredQuestion,
     AnswerResult,
     Answers,
@@ -504,6 +505,7 @@ def review_sheet(profile: Profile, form: ReviewForm) -> str:
             exclude={
                 "experiences": {"__all__": {"evidence", "kind"}},
                 "skills": {"__all__": {"evidence"}},
+                "achievements": {"__all__": {"evidence"}},
             },
         ),
     }
@@ -536,6 +538,7 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
     """Read a parsed review sheet into a form, with each item's quotes."""
     experiences = {str(x.id): x for x in profile.experiences}
     skills = {s.name: s for s in profile.skills}
+    achievements = {str(a.id): a for a in profile.achievements}
     return ReviewForm(
         approve=bool(sheet.get("approve")),
         headline=sheet.get("headline") or "",
@@ -567,6 +570,23 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
             for s in sheet.get("skills") or []
         ],
         add_skills=sheet.get("add_skills") or [],
+        achievements=[
+            AchievementEdit(
+                id=a["id"],
+                keep=a["keep"],
+                kind=a["kind"],
+                name=a["name"] or "",
+                issuer=a["issuer"] or "",
+                received=_date(a["received"]),
+                description=a["description"] or "",
+                evidence=forms.evidence_lines(
+                    profile, achievements[a["id"]].evidence_ids
+                )
+                if a.get("id") in achievements
+                else [],
+            )
+            for a in sheet.get("achievements") or []
+        ],
     )
 
 
