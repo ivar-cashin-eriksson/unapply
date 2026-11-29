@@ -134,6 +134,48 @@ describe('review', () => {
     expect(location()).toBe('/candidates/john-doe/questions')
   })
 
+  it('lists a subskill under every skill it builds on, and edits it once', async () => {
+    const skill = (name: string, category: 'technology' | 'method', parents: string[] = []) => ({
+      name,
+      category,
+      level: null,
+      keep: true,
+      evidence: [],
+      parents,
+    })
+    const form = reviewForm({
+      skills: [
+        skill('deep learning', 'method'),
+        skill('python', 'technology'),
+        skill('pytorch', 'technology', ['deep learning', 'python']),
+      ],
+    })
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile())
+    const { user } = openReview(form)
+
+    const underPython = await screen.findByRole('list', { name: 'Skills that build on python' })
+    expect(within(underPython).getByText('pytorch')).toBeInTheDocument()
+    const underDl = screen.getByRole('list', { name: 'Skills that build on deep learning' })
+    expect(within(underDl).getByText('pytorch')).toBeInTheDocument()
+    // Not at the top of its own category as well; counted once there.
+    expect(screen.queryByRole('checkbox', { name: 'Keep pytorch' })).toBeNull()
+    expect(screen.getByRole('button', { name: /Method.*2 skills/ })).toBeInTheDocument()
+
+    // A level set under one parent shows under the other too.
+    await user.click(screen.getByRole('combobox', { name: 'Your level in pytorch, under python' }))
+    await user.click(screen.getByRole('option', { name: /^4 Advanced/ }))
+    expect(screen.getByRole('combobox', { name: 'Your level in pytorch, under deep learning' })).toHaveTextContent(
+      /4/,
+    )
+    // Filtering lists matches flat.
+    await user.type(screen.getByLabelText('Filter skills'), 'torch')
+    expect(screen.getByRole('checkbox', { name: 'Keep pytorch' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Save/ }))
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.skills.filter((s) => s.name === 'pytorch').map((s) => s.level)).toEqual([4])
+  })
+
   it('filters skills by name', async () => {
     const { user } = openReview()
     await user.type(await screen.findByLabelText('Filter skills'), 'fore')

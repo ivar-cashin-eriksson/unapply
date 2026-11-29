@@ -320,8 +320,15 @@ goes in `data/uploads/<name>/`.
 **broader** ("lightgbm" is a kind of "gradient boosting"). Skill names are mapped to
 their canonical name when a profile is extracted, when the candidate reviews it and
 when a rubric is extracted or edited, so synonyms merge into one skill. Names it
-doesn't know are kept as written, lowercased. Relations are for matching: evidence
-for a specific skill also counts for the general one. To use another file, set
+doesn't know are kept as written, lowercased. Relations point from the specific
+skill to the general one and form a graph without cycles (checked on load), not a
+tree: "pytorch" builds on both "python" and "deep learning". Evidence for a specific
+skill also counts for the general one, in matching and when a skill's level is
+estimated. The same relations arrange the skills elsewhere: the Review lists a
+subskill under every skill it builds on that the candidate has; the questions ask
+about skills theirs build on that they don't list (an answer adds the skill); a job
+board filter by a skill also finds ads naming only a subskill ("machine learning via
+lightgbm"); and the dashboard names each skill's subskills. To use another file, set
 `UNAPPLY_SKILLS` to its path.
 
 ## Matching

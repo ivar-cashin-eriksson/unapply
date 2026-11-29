@@ -300,6 +300,59 @@ class Taxonomy(BaseModel):
                 todo += self._up[skill]
         return found
 
+    def parents(self, name: str) -> list[str]:
+        """List the skills a skill directly implies or is a kind of.
+
+        Parameters
+        ----------
+        name : str
+            Canonical name or synonym, such as "pytorch".
+
+        Returns
+        -------
+        list of str
+            Canonical names, sorted, such as ["deep learning", "python"]. Empty for
+            skills the taxonomy doesn't know.
+        """
+        return list(self._up.get(self.canonical(name), []))
+
+    def nearest_parents(self, name: str, among: set[str]) -> list[str]:
+        """Find the nearest skills a skill builds on, among a set of skills.
+
+        The taxonomy is a graph, not a tree: a skill can have several parents. This
+        walks up from the skill along `implies` and `broader` and stops at each
+        skill in `among`, so a subskill is placed under every parent the candidate
+        has, and under a grandparent where they lack the parent in between.
+
+        Parameters
+        ----------
+        name : str
+            Canonical name or synonym, such as "pytorch".
+        among : set of str
+            Canonical names to look for, such as the candidate's skills.
+
+        Returns
+        -------
+        list of str
+            Canonical names from `among`, sorted. For "pytorch", among a candidate's
+            python and machine learning but not deep learning: ["machine learning",
+            "python"], machine learning being reached through deep learning. Never
+            includes the skill itself.
+        """
+        found: set[str] = set()
+        seen: set[str] = set()
+        todo = self.parents(name)
+        while todo:
+            skill = todo.pop()
+            if skill in seen:
+                continue
+            seen.add(skill)
+            if skill in among:
+                found.add(skill)
+            else:
+                todo += self._up.get(skill, [])
+        return sorted(found)
+
     def supporting(self, name: str) -> set[str]:
         """Find every skill whose evidence also counts for a skill.
 

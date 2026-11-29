@@ -68,7 +68,8 @@ def board(
         list[str] | None,
         Query(
             description="Jobs whose ad names this skill, by any name the taxonomy "
-            "knows. Repeat for several: the ad must name each."
+            "knows, or a skill that builds on it (`pytorch` for `python`, noted in "
+            "`skills_via`). Repeat for several: the ad must name each."
         ),
     ] = None,
     candidate: Annotated[

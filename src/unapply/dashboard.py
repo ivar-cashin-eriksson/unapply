@@ -71,6 +71,10 @@ class DashboardSkill(BaseModel):
     comparison : Comparison or None
         Other candidates' own levels in it; None when fewer than `MIN_GROUP` rated
         it.
+    subskills : list of str
+        The candidate's skills that build on it, nearest first by the taxonomy
+        (`Taxonomy.nearest_parents`), such as ["pytorch"] for "python". Counted
+        under it; their levels are their own, and don't change its level.
     """
 
     name: str
@@ -78,6 +82,7 @@ class DashboardSkill(BaseModel):
     documents: int = 0
     statements: int = 0
     comparison: Comparison | None = None
+    subskills: list[str] = Field(default_factory=list)
 
 
 class Area(BaseModel):
@@ -286,6 +291,11 @@ def dashboard(
 
     kinds = {s.id: s.kind for s in profile.sources}
     kind_of = {e.id: kinds[e.source_id] for e in profile.evidence}
+    held = {taxonomy.canonical(s.name): s.name for s in profile.skills}
+    subskills: dict[str, list[str]] = defaultdict(list)
+    for s in profile.skills:
+        for parent in taxonomy.nearest_parents(s.name, set(held)):
+            subskills[held[parent]].append(s.name)
     by_area: dict[SkillCategory | None, list[DashboardSkill]] = defaultdict(list)
     for s in profile.skills:
         known = taxonomy.get(s.name)
@@ -300,6 +310,7 @@ def dashboard(
                 comparison=compare(others[taxonomy.canonical(s.name)])
                 if compared
                 else None,
+                subskills=sorted(subskills[s.name]),
             )
         )
     areas = [

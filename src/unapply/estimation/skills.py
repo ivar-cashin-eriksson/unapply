@@ -1,7 +1,9 @@
 """Estimate the level of every skill in a profile from its evidence.
 
 The model sees each skill's quotes and the candidate's roles, but not the candidate's
-own levels, so it can't anchor on them. It answers in `SkillEstimates`; this module
+own levels, so it can't anchor on them. A skill also gets the quotes of its subskills
+in the profile, the skills that build on it by the taxonomy (pytorch for python), so
+evidence of using pytorch helps estimate python. It answers in `SkillEstimates`; this module
 checks the answer and records it as each skill's `SkillEstimate`.
 """
 
@@ -16,7 +18,8 @@ from pydantic import BaseModel, Field
 
 from unapply.dates import format_partial_date
 from unapply.llm import StructuredLLM
-from unapply.schemas import Profile, SkillEstimate, SkillLevel, SourceKind
+from unapply.schemas import Profile, Skill, SkillEstimate, SkillLevel, SourceKind
+from unapply.taxonomy import default_taxonomy
 
 # Estimates resting only on the candidate's own statements can't be confident.
 STATEMENT_ONLY_MAX_CONFIDENCE = 0.3
@@ -73,7 +76,9 @@ def render_estimation_prompt(
     Returns
     -------
     str
-        The prompt. It does not include the candidate's own levels.
+        The prompt. It does not include the candidate's own levels. Each skill's
+        evidence is followed by its subskills' (see `subskill_evidence`), marked
+        with the subskill's name.
     dict of str to UUID
         Evidence id in the prompt, such as "E3", to `Evidence.id`.
     """
@@ -101,9 +106,52 @@ def render_estimation_prompt(
                 f'  <evidence id="{ids[i]}" source="{label}"{asked}>'
                 f"{escape(quote)}</evidence>"
             )
+        for sub, i in subskill_evidence(profile, s):
+            source = kinds[evidence[i].source_id]
+            label = "candidate statement" if source == SourceKind.INTERVIEW else source
+            quote = " ".join(evidence[i].quote.split())
+            lines.append(
+                f'  <evidence id="{ids[i]}" source="{label}" '
+                f"subskill={quoteattr(sub)}>{escape(quote)}</evidence>"
+            )
         lines.append("</skill>")
     lines.append("</skills>")
     return "\n".join(lines), {v: k for k, v in ids.items()}
+
+
+def subskill_evidence(profile: Profile, skill: Skill) -> list[tuple[str, UUID]]:
+    """Find the evidence of a skill's subskills in the profile.
+
+    A subskill is a skill in the profile that implies the skill or is a kind of it,
+    directly or not, by the taxonomy (`Taxonomy.supporting`): evidence of using
+    pytorch is also evidence of using python.
+
+    Parameters
+    ----------
+    profile : Profile
+        The candidate's profile.
+    skill : Skill
+        One of its skills.
+
+    Returns
+    -------
+    list of (str, UUID)
+        Each subskill's name with one of its evidence ids, subskills by name.
+        Evidence the skill has itself, or that an earlier subskill already gave,
+        is left out.
+    """
+    taxonomy = default_taxonomy()
+    subskills = taxonomy.supporting(skill.name)
+    seen = set(skill.evidence_ids)
+    found = []
+    for sub in sorted(profile.skills, key=lambda s: s.name):
+        if taxonomy.canonical(sub.name) not in subskills:
+            continue
+        for i in sub.evidence_ids:
+            if i not in seen:
+                seen.add(i)
+                found.append((sub.name, i))
+    return found
 
 
 def render_roles(profile: Profile) -> str:
@@ -234,19 +282,19 @@ def apply_estimates(
             problems.append(f"{s.name}: level {est.level} is outside 1-5; not kept")
             skills.append(s.model_copy(update={"estimate": None}))
             continue
+        # Its own evidence and its subskills', as the prompt gave them.
+        allowed = s.evidence_ids + [i for _, i in subskill_evidence(profile, s)]
         cited = [by_label.get(label) for label in est.evidence]
         wrong = [
             label
             for label, i in zip(est.evidence, cited, strict=True)
-            if i not in s.evidence_ids
+            if i not in allowed
         ]
         if wrong:
             problems.append(f"{s.name}: cited {wrong}, which aren't its evidence")
-        evidence_ids = [i for i in cited if i in s.evidence_ids]
+        evidence_ids = [i for i in cited if i in allowed]
         confidence = min(max(est.confidence, 0.0), 1.0)
-        if s.evidence_ids and all(
-            source_of[i] == SourceKind.INTERVIEW for i in s.evidence_ids
-        ):
+        if allowed and all(source_of[i] == SourceKind.INTERVIEW for i in allowed):
             confidence = min(confidence, STATEMENT_ONLY_MAX_CONFIDENCE)
         estimate = SkillEstimate(
             level=SkillLevel(est.level),

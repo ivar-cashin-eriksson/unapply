@@ -8,6 +8,7 @@ from unapply.interview.questions import (
     Reason,
     WrittenQuestion,
     WrittenQuestions,
+    parent_questions,
     select_topics,
     write_questions,
 )
@@ -173,3 +174,47 @@ def test_invalid_sheets_are_rejected(profile, change, message):
     change(sheet)
     with pytest.raises(InterviewError, match=message):
         apply_interview_sheet(profile, yaml.safe_dump(sheet))
+
+
+def test_skills_theirs_build_on_are_asked_about_and_added_when_answered(profile):
+    # pandas builds on python, which the candidate lists: not asked about. Looker
+    # builds on data visualisation, which they don't list.
+    assert [q.skill for q in parent_questions(profile)] == ["data visualisation"]
+    cv = profile.sources[0]
+    skills = [
+        *profile.skills,
+        Skill(name="pytorch", self_level=SkillLevel(3)),
+        Skill(name="scikit-learn", self_level=SkillLevel(4)),
+        Skill(name="keras"),
+    ]
+    profile = profile.model_copy(update={"skills": skills})
+    questions = parent_questions(profile)
+    # Most subskills first, then by name; no model is called.
+    assert [(q.skill, q.reason) for q in questions] == [
+        ("deep learning", Reason.PARENT),
+        ("data visualisation", Reason.PARENT),
+        ("machine learning", Reason.PARENT),
+    ]
+    assert questions[0].text.startswith(
+        "You list keras and pytorch, which build on deep learning"
+    )
+    assert "scikit-learn, which builds on machine learning" in questions[2].text
+    assert parent_questions(profile, limit=1) == questions[:1]
+    assert parent_questions(profile, limit=0) == []
+
+    sheet = yaml.safe_load(export_interview_sheet(profile, questions))
+    sheet["questions"][0]["answer"] = "Trained image classifiers in PyTorch."
+    updated, n = apply_interview_sheet(profile, yaml.safe_dump(sheet))
+    assert n == 1
+    added = updated.skill("deep learning")
+    assert added.category == "method" and added.self_level is None
+    [answer] = [e for e in updated.evidence if e.id in added.evidence_ids]
+    assert answer.quote == "Trained image classifiers in PyTorch."
+    assert answer.source_id not in {cv.id}
+    # Unanswered: not added, and asked again next round. Machine learning comes
+    # first now: deep learning, just added, builds on it too.
+    assert updated.skill("machine learning") is None
+    assert [q.skill for q in parent_questions(updated)] == [
+        "machine learning",
+        "data visualisation",
+    ]
