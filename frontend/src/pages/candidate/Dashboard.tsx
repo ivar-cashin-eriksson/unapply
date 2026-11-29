@@ -5,9 +5,10 @@ import { Link, useSearchParams } from 'react-router'
 import { CategoryHeading } from '@/components/CategoryColour'
 import { FitBadge } from '@/components/FitBadge'
 import { GroupSpider } from '@/components/GroupSpider'
-import { LevelChip } from '@/components/LevelChips'
+import { EditableLevel, PendingLevels } from '@/components/LevelEdits'
 import { LevelDistribution } from '@/components/LevelDistribution'
 import { StageBadge } from '@/components/StageBadge'
+import { Stat } from '@/components/Stat'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { categoryBorder } from '@/lib/categoryColour'
 import { api } from '@/lib/api'
+import { type LevelEdits, useLevelEdits } from '@/lib/levelEdits'
 import { categoryLabel } from '@/lib/format'
 import type {
   CandidateJobs,
@@ -94,7 +96,7 @@ function DashboardPage() {
         </TabsList>
         <TabsContent value="profile" className="space-y-8 pt-4">
           {loaded.data ? (
-            <DashboardView data={loaded.data} />
+            <DashboardView data={loaded.data} onSaved={loaded.reload} />
           ) : loaded.error ? (
             <ErrorAlert error={loaded.error} title="Couldn't load your dashboard" />
           ) : (
@@ -117,7 +119,9 @@ function DashboardPage() {
   )
 }
 
-function DashboardView({ data }: { data: DashboardData }) {
+function DashboardView({ data, onSaved }: { data: DashboardData; onSaved: () => Promise<void> }) {
+  const { name, refresh } = useCandidate()
+  const edits = useLevelEdits()
   return (
     <>
       <dl aria-label="Your profile in numbers" className="grid gap-4 sm:grid-cols-4">
@@ -143,6 +147,7 @@ function DashboardView({ data }: { data: DashboardData }) {
         <h2 id="areas-title" className="text-lg font-semibold">
           Your skills by area
         </h2>
+        <p className="text-sm text-muted-foreground">Change a level here and save them all at once.</p>
         <div className="grid gap-4 lg:grid-cols-2">
           {data.areas.map((a) => (
             <Card key={a.category ?? 'other'} className={cn('py-0', categoryBorder(a.category))}>
@@ -150,13 +155,27 @@ function DashboardView({ data }: { data: DashboardData }) {
                 <CategoryHeading category={a.category} />
                 <ul aria-label={categoryLabel(a.category)} className="divide-y">
                   {a.skills.map((s) => (
-                    <SkillRow key={s.name} skill={s} compared={data.compared_with > 0} min={data.min_group} />
+                    <SkillRow
+                      key={s.name}
+                      skill={s}
+                      compared={data.compared_with > 0}
+                      min={data.min_group}
+                      edits={edits}
+                    />
                   ))}
                 </ul>
               </CardContent>
             </Card>
           ))}
         </div>
+        <PendingLevels
+          edits={edits}
+          candidate={name}
+          onSaved={async () => {
+            await refresh()
+            await onSaved()
+          }}
+        />
       </section>
 
       <Tips data={data} />
@@ -164,14 +183,26 @@ function DashboardView({ data }: { data: DashboardData }) {
   )
 }
 
-function SkillRow({ skill: s, compared, min }: { skill: DashboardSkill; compared: boolean; min: number }) {
+function SkillRow({
+  skill: s,
+  compared,
+  min,
+  edits,
+}: {
+  skill: DashboardSkill
+  compared: boolean
+  min: number
+  edits: LevelEdits
+}) {
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-2.5 sm:grid-cols-[1fr_auto_8rem]">
       <div className="min-w-0">
         <p className="truncate font-medium">{s.name}</p>
         <p className="text-xs text-muted-foreground">{mentions(s)}</p>
       </div>
-      <div>{s.self_level ? <LevelChip level={s.self_level} /> : <Badge variant="outline">Not rated</Badge>}</div>
+      <div>
+        <EditableLevel edits={edits} skill={s.name} saved={s.self_level} />
+      </div>
       <div className="col-span-2 sm:col-span-1">
         {s.comparison ? (
           <LevelDistribution comparison={s.comparison} own={s.self_level} skill={s.name} />
@@ -459,14 +490,4 @@ function SkillList({ label, skills }: { label: string; skills: string[] }) {
 /** A rate from 0 to 1 as a whole percentage; a dash when there is none. */
 function percent(rate: number | null): string {
   return rate === null ? '–' : `${Math.round(rate * 100)}%`
-}
-
-function Stat({ label, value, note }: { label: string; value: number | string; note?: string }) {
-  return (
-    <div className="rounded-xl border bg-card p-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-      {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
-    </div>
-  )
 }

@@ -137,6 +137,29 @@ describe('shortlist', () => {
     expect(screen.getByRole('region', { name: 'Experience' })).toHaveTextContent('Data Scientist · Example Retail · Mar 2019 – now')
   })
 
+  it('shows awards and certifications with the details of a revealed candidate', async () => {
+    const data = shortlist()
+    data.candidates[0] = {
+      ...revealed(data.candidates[0]),
+      achievements: [
+        {
+          kind: 'award',
+          name: 'Best thesis award',
+          issuer: 'DTU',
+          received: '2019-01-01',
+          received_precision: 'year',
+          description: '',
+        },
+      ],
+    }
+    const { user } = open(data)
+    const first = await screen.findByRole('heading', { name: /Candidate A1A1/ })
+    await user.click(within(first.closest('li') as HTMLElement).getByRole('button', { name: /Why/ }))
+    expect(screen.getByRole('region', { name: 'Awards and certifications' })).toHaveTextContent(
+      'AwardBest thesis award · DTU · 2019',
+    )
+  })
+
   it('compares up to three candidates, keeping each one’s colour', async () => {
     const { user } = open()
     await screen.findByRole('heading', { name: '3 ranked' })
@@ -153,9 +176,9 @@ describe('shortlist', () => {
     // The table has every value, including where a level comes from a related skill.
     const table = screen.getByRole('table')
     const sql = within(table).getByRole('row', { name: /^sql/ })
-    expect(sql).toHaveTextContent('4 / 4')
-    expect(sql).toHaveTextContent('3 / 3 via dbt')
-    expect(within(table).getByRole('row', { name: /^spark/ })).toHaveTextContent('– / –')
+    expect(sql).toHaveTextContent('4 Advanced/4 Advanced')
+    expect(sql).toHaveTextContent('3 Working/3 Working via dbt')
+    expect(within(table).getByRole('row', { name: /^spark/ })).toHaveTextContent('None/None')
 
     // Only own levels.
     await user.click(screen.getByRole('radio', { name: 'Own' }))

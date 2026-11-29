@@ -7,7 +7,7 @@ carry the assessment (estimates, claim support or why a question was chosen).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -16,9 +16,15 @@ from unapply.jobs.ask import MAX_HISTORY, MAX_QUESTION_CHARS, Turn
 from unapply.jobs.board import Listing, ListingCounts
 from unapply.jobs.hiring import ApplicationFile, Contact, Progress, Stage
 from unapply.jobs.messages import MAX_MESSAGE_CHARS, Message
-from unapply.matching.filters import ExperienceKind, experience_kind
+from unapply.matching.filters import (
+    ExperienceKind,
+    experience_kind,
+    years_of_experience,
+)
 from unapply.matching.shortlist import AnonymousCandidate, Intent
 from unapply.schemas import (
+    Achievement,
+    AchievementKind,
     CriterionKind,
     CriterionScore,
     Evidence,
@@ -163,10 +169,17 @@ class CandidateProfile(BaseModel):
         Jobs, projects and education, each with its kind.
     skills : list of CandidateSkill
         Skills with the candidate's own levels.
+    achievements : list of Achievement
+        Awards and certifications.
     preferences : Preferences
         What the candidate wants from a job.
     approved_by_candidate_at : datetime or None
         When the candidate approved it; None for a draft.
+    years_of_experience : float or None
+        Years of work, counted as the jobs' "years of experience" filter counts
+        them (`unapply.matching.filters.years_of_experience`): overlapping roles
+        once, education and projects not at all. None if no work entry has a
+        start date. Worked out from the candidate's own dates, not an assessment.
     """
 
     id: UUID
@@ -175,8 +188,10 @@ class CandidateProfile(BaseModel):
     evidence: list[Evidence]
     experiences: list[CandidateExperience]
     skills: list[CandidateSkill]
+    achievements: list[Achievement] = Field(default_factory=list)
     preferences: Preferences
     approved_by_candidate_at: datetime | None
+    years_of_experience: float | None = None
 
     @classmethod
     def of(cls, profile: Profile) -> CandidateProfile:
@@ -197,6 +212,7 @@ class CandidateProfile(BaseModel):
         )
         for x, entry in zip(profile.experiences, data["experiences"], strict=True):
             entry["kind"] = experience_kind(x)
+        data["years_of_experience"] = years_of_experience(profile)
         return cls.model_validate(data)
 
 
@@ -302,6 +318,40 @@ class NewSkill(BaseModel):
     note: str
 
 
+class AchievementEdit(BaseModel):
+    """An award or a certification in the review form.
+
+    Parameters
+    ----------
+    id : str or None
+        The entry's id, as given by the form; None for one the candidate adds.
+    keep : bool
+        False removes it.
+    kind : AchievementKind
+        An award or a certification.
+    name : str
+        What it is called. Required.
+    issuer : str
+        Who gave it.
+    received : str or None
+        "YYYY" or "YYYY-MM", or None if not given.
+    description : str
+        What it was for.
+    evidence : list of str
+        The quotes behind it, as "source: quote" lines. Shown only; ignored when
+        the form is sent back.
+    """
+
+    id: str | None = None
+    keep: bool = True
+    kind: AchievementKind
+    name: str
+    issuer: str = ""
+    received: str | None = None
+    description: str = ""
+    evidence: list[str] = Field(default_factory=list)
+
+
 class ReviewForm(BaseModel):
     """The candidate's review of their profile, as read and as sent back.
 
@@ -321,6 +371,8 @@ class ReviewForm(BaseModel):
         Every skill in the profile, with levels set, edited or removed.
     add_skills : list of NewSkill
         Skills to add.
+    achievements : list of AchievementEdit
+        Every award and certification to keep, edit or remove, and new ones.
     """
 
     approve: bool = False
@@ -329,6 +381,7 @@ class ReviewForm(BaseModel):
     experiences: list[ExperienceEdit] = Field(default_factory=list)
     skills: list[SkillEdit] = Field(default_factory=list)
     add_skills: list[NewSkill] = Field(default_factory=list)
+    achievements: list[AchievementEdit] = Field(default_factory=list)
 
 
 class Question(BaseModel):
@@ -342,11 +395,15 @@ class Question(BaseModel):
         Why it is asked, in neutral words.
     text : str
         The question.
+    category : SkillCategory or None
+        The skill's category in the candidate's profile, to colour it as
+        everywhere else; None if it has none.
     """
 
     skill: str
     why: str
     text: str
+    category: SkillCategory | None = None
 
 
 class AnsweredQuestion(BaseModel):
@@ -360,11 +417,14 @@ class AnsweredQuestion(BaseModel):
         The question.
     answer : str
         The candidate's answer.
+    category : SkillCategory or None
+        The skill's category in the candidate's profile; None if it has none.
     """
 
     skill: str
     text: str
     answer: str
+    category: SkillCategory | None = None
 
 
 class Questions(BaseModel):
@@ -441,12 +501,15 @@ class JobAd(BaseModel):
         Job title; read from the ad if None.
     vacancies : int
         How many people the job hires, 1 or more; shown to candidates.
+    closes_on : date or None
+        The day the job closes, shown to candidates; None for no closing date.
     """
 
     ad: str
     company: str | None = None
     title: str | None = None
     vacancies: int = Field(default=1, ge=1, le=1000)
+    closes_on: date | None = None
 
 
 class JobSummary(BaseModel):

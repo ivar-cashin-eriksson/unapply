@@ -26,7 +26,7 @@ describe('spider chart', () => {
     expect(screen.getAllByText('Candidate AAAA')).toHaveLength(2) // legend and table
     expect(screen.getByText('estimated')).toBeInTheDocument()
     expect(screen.queryByText('own')).toBeNull()
-    expect(screen.getByRole('row', { name: /^spark/ })).toHaveTextContent('– / –')
+    expect(screen.getByRole('row', { name: /^spark/ })).toHaveTextContent('None/None')
   })
 
   it('tells the values of a point on hover', () => {

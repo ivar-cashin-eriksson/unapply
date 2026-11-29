@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 
 import { api, ApiError } from '@/lib/api'
 import type { RubricForm } from '@/lib/types'
@@ -50,24 +50,37 @@ describe('job ad', () => {
     await user.type(screen.getByLabelText('Ad'), 'Analyst wanted in Oslo.')
     await user.type(screen.getByLabelText('Company'), 'Acme')
     await user.click(draft)
-    expect(setAd).toHaveBeenCalledWith('analyst', { ad: 'Analyst wanted in Oslo.', company: 'Acme', title: null, vacancies: 1 })
+    expect(setAd).toHaveBeenCalledWith('analyst', {
+      ad: 'Analyst wanted in Oslo.',
+      company: 'Acme',
+      title: null,
+      vacancies: 1,
+      closes_on: null,
+    })
     expect(await screen.findByText("Couldn't draft the rubric")).toBeInTheDocument()
     expect(screen.getByText(/paid calls are off on this server/)).toBeInTheDocument()
   })
 
-  it('saves the vacancies of a job that has a rubric, also for the demo', async () => {
+  it('saves the vacancies and closing date of a job that has a rubric, also for the demo', async () => {
     vi.spyOn(api, 'job').mockResolvedValue(job())
     const setAd = vi.spyOn(api, 'setAd').mockResolvedValue(job())
     const { user } = renderApp('/jobs/fjord-grocery/ad')
 
+    const save = { name: 'Save vacancies and closing date' }
     const field = await screen.findByLabelText('Vacancies')
     expect(field).toHaveValue(1)
     expect(field).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'Save vacancies' })).toBeNull()
+    expect(screen.queryByRole('button', save)).toBeNull()
     await user.clear(field)
     await user.type(field, '3')
-    await user.click(screen.getByRole('button', { name: 'Save vacancies' }))
-    expect(setAd).toHaveBeenCalledWith('fjord-grocery', { ...job().ad, vacancies: 3 })
+    await user.click(screen.getByRole('button', save))
+    expect(setAd).toHaveBeenCalledWith('fjord-grocery', { ...job().ad, vacancies: 3, closes_on: null })
+
+    const closes = screen.getByLabelText('Closing date')
+    expect(closes).toHaveValue('')
+    fireEvent.change(closes, { target: { value: '2026-12-24' } })
+    await user.click(screen.getByRole('button', save))
+    expect(setAd).toHaveBeenLastCalledWith('fjord-grocery', { ...job().ad, vacancies: 3, closes_on: '2026-12-24' })
 
     await user.clear(field)
     expect(field).toHaveAttribute('aria-invalid', 'true')

@@ -1,7 +1,9 @@
 import {
+  ArrowDownUp,
   ArrowLeft,
   Briefcase,
   Building2,
+  CalendarClock,
   Check,
   ChevronDown,
   Download,
@@ -26,9 +28,11 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { AdText } from '@/components/AdText'
+import { CategoryDot } from '@/components/CategoryColour'
 import { Counts } from '@/components/Counts'
 import { FitBadge, FitSummary, MissedFilters } from '@/components/FitBadge'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
+import { SkillSearch } from '@/components/SkillSearch'
 import { StageBadge } from '@/components/StageBadge'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
@@ -42,6 +46,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import {
   adSummary,
+  categoryLabel,
+  closing,
   day,
   FIT_FILTERS,
   minVacancies,
@@ -52,7 +58,7 @@ import {
   vacancies,
   workModeLabel,
 } from '@/lib/format'
-import type { Board, BoardQuery, BoardSort, Connection, Fit, FitFilter, Listing } from '@/lib/types'
+import type { Board, BoardQuery, BoardSort, Connection, Fit, FitFilter, Listing, SkillCategory } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import {
@@ -115,6 +121,7 @@ export function JobBoard() {
   const active = activeFilters(params)
   const fitFilter = (params.get('fit') as FitFilter | null) ?? ''
   const [sort, setSort] = useState<BoardSort>('newest')
+  const [reverse, setReverse] = useState(false)
   const [advanced, setAdvanced] = useState(() => active.some((f) => ADVANCED.includes(f.key)))
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -124,28 +131,29 @@ export function JobBoard() {
     return () => clearTimeout(timer)
   }, [text])
 
-  const query: BoardQuery = {
-    q: q || undefined,
-    ...filterQuery(params),
-    // The server works out the fit for these from the candidate's own levels.
-    ...(fitFilter || sort === 'fit'
-      ? { candidate: name, fit: fitFilter || undefined, sort: sort === 'fit' ? sort : undefined }
-      : {}),
-  }
-  const loaded = useResource(() => api.board(query), JSON.stringify(query))
   // Keep showing the last board while the next search loads, so the filters stay put
   // (and keep focus) instead of making way for a loading state on every change.
   const [last, setLast] = useState<Board | undefined>(undefined)
+  // How well you fit each job; the board works without it if it can't load.
+  const fits = useResource(() => api.fits(name), `${name}:${last?.total ?? 0}`)
+  // Without a profile there is no band, so nothing to filter or sort by.
+  const byFit = (fits.data ?? []).some((f) => f.band)
+  const order: BoardSort = sort === 'fit' && !byFit ? 'newest' : sort
+  const query: BoardQuery = {
+    q: q || undefined,
+    ...filterQuery(params),
+    sort: order === 'newest' ? undefined : order,
+    reverse: reverse || undefined,
+    // The server works out the fit for these from the candidate's own levels.
+    ...(fitFilter || order === 'fit' ? { candidate: name, fit: fitFilter || undefined } : {}),
+  }
+  const loaded = useResource(() => api.board(query), JSON.stringify(query))
   if (loaded.data && loaded.data !== last) setLast(loaded.data)
   const board = { ...loaded, data: loaded.data ?? (loaded.error ? undefined : last) }
   const connections = useResource(() => api.connections(name), name)
   const connectionOf = new Map((connections.data ?? []).map((c) => [c.job, c]))
   const requests = (connections.data ?? []).filter((c) => c.stage === 'requested' && c.listing)
-  // How well you fit each job; the board works without it if it can't load.
-  const fits = useResource(() => api.fits(name), `${name}:${board.data?.total ?? 0}`)
   const fitOf = new Map((fits.data ?? []).map((f) => [f.job, f]))
-  // Without a profile there is no band, so nothing to filter or sort by.
-  const byFit = (fits.data ?? []).some((f) => f.band)
   const filtered = Boolean(q || active.length)
   // The job whose connection is changing, and the error if that failed.
   const [changing, setChanging] = useState<string | null>(null)
@@ -361,26 +369,22 @@ export function JobBoard() {
                   </option>
                 ))}
             </Filter>
-            <Filter
+            <SkillSearch
               label="Skills in the ad"
-              value=""
-              onChange={(v) => v && setParams(withFilter(latest.current, 'skill', v))}
-              any="Add a skill"
-            >
-              {b.skills
-                .filter((s) => !params.getAll('skill').includes(s))
-                .map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-            </Filter>
+              skills={b.skills.filter((s) => !params.getAll('skill').includes(s))}
+              categories={b.skill_categories}
+              onPick={(s) => setParams(withFilter(latest.current, 'skill', s))}
+            />
           </div>
         )}
       </div>
 
       {active.length > 0 && (
-        <Chips filters={active} onRemove={(f) => setParams(withoutFilter(latest.current, f.key, f.value))} />
+        <Chips
+          filters={active}
+          categories={b.skill_categories}
+          onRemove={(f) => setParams(withoutFilter(latest.current, f.key, f.value))}
+        />
       )}
 
       <div className="mb-3 flex items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -394,7 +398,7 @@ export function JobBoard() {
               Clear filters
             </Button>
           )}
-          {byFit && <SortBy value={sort} onChange={setSort} />}
+          <SortBy value={order} reverse={reverse} byFit={byFit} onChange={setSort} onReverse={setReverse} />
         </div>
       </div>
 
@@ -473,7 +477,16 @@ function Filter({
 }
 
 /** The active filters as chips, each with a button to remove it. */
-function Chips({ filters, onRemove }: { filters: ActiveFilter[]; onRemove: (filter: ActiveFilter) => void }) {
+function Chips({
+  filters,
+  categories,
+  onRemove,
+}: {
+  filters: ActiveFilter[]
+  /** Skills' categories, to colour a skill's chip as the skill is coloured elsewhere. */
+  categories: SkillCategories
+  onRemove: (filter: ActiveFilter) => void
+}) {
   return (
     <ul aria-label="Active filters" className="mb-3 flex flex-wrap gap-1.5">
       {filters.map((f) => {
@@ -481,6 +494,7 @@ function Chips({ filters, onRemove }: { filters: ActiveFilter[]; onRemove: (filt
         return (
           <li key={`${f.key}=${f.value}`}>
             <span className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/40 bg-accent/40 pr-1 pl-2.5 text-xs font-medium">
+              {f.key === 'skill' && <SkillDot category={categories[f.value]} />}
               {label}
               <button
                 type="button"
@@ -506,16 +520,18 @@ function FilterPill({
   to,
   variant = 'outline',
   className,
+  title = 'Show the jobs with this',
   children,
 }: {
   to: string
   variant?: 'outline' | 'secondary'
   className?: string
+  title?: string
   children: ReactNode
 }) {
   return (
     <Badge variant={variant} className={cn('hover:border-primary/60', className)} asChild>
-      <Link to={to} title="Show the jobs with this">
+      <Link to={to} title={title}>
         {children}
       </Link>
     </Badge>
@@ -546,14 +562,45 @@ function Pills({ listing: x, filterTo }: { listing: Listing; filterTo: FilterTo 
   )
 }
 
-/** The skills an ad names, as pills; `limit` shows only the first few. */
-function SkillPills({ skills, filterTo, limit }: { skills: string[]; filterTo: FilterTo; limit?: number }) {
+/** Skills' categories by name, as the board and its listings carry them. */
+type SkillCategories = Partial<Record<string, SkillCategory>>
+
+/** A skill's category dot, its category named on hover; a skill without one is "Other". */
+function SkillDot({ category }: { category: SkillCategory | undefined }) {
+  return (
+    <span title={categoryLabel(category ?? null)} className="inline-flex">
+      <CategoryDot category={category ?? null} />
+    </span>
+  )
+}
+
+/**
+ * The skills an ad names, as pills in their category's colour like skills everywhere
+ * else; `limit` shows only the first few.
+ */
+function SkillPills({
+  skills,
+  categories,
+  filterTo,
+  limit,
+}: {
+  skills: string[]
+  categories: SkillCategories
+  filterTo: FilterTo
+  limit?: number
+}) {
   if (!skills.length) return null
   const shown = limit === undefined ? skills : skills.slice(0, limit)
   return (
     <div role="group" aria-label="Named in the ad" className="flex flex-wrap items-center gap-1.5">
       {shown.map((s) => (
-        <FilterPill key={s} to={filterTo('skill', s)} className="border-dashed">
+        <FilterPill
+          key={s}
+          to={filterTo('skill', s)}
+          className="border-dashed"
+          title={`${categoryLabel(categories[s] ?? null)}: show the jobs with this`}
+        >
+          <CategoryDot category={categories[s] ?? null} />
           {s}
         </FilterPill>
       ))}
@@ -564,9 +611,36 @@ function SkillPills({ skills, filterTo, limit }: { skills: string[]; filterTo: F
   )
 }
 
-/** The board's order: newest first, or best fit first with ties newest first. */
-function SortBy({ value, onChange }: { value: BoardSort; onChange: (value: BoardSort) => void }) {
+/** Each order's name, in its natural direction and reversed. */
+const SORTS: { value: BoardSort; label: string; reversed: string }[] = [
+  { value: 'newest', label: 'Newest first', reversed: 'Oldest first' },
+  { value: 'closing', label: 'Closing soonest', reversed: 'Closing latest' },
+  { value: 'fit', label: 'Best fit first', reversed: 'Weakest fit first' },
+  { value: 'applicants', label: 'Fewest connected', reversed: 'Most connected' },
+  { value: 'vacancies', label: 'Most vacancies', reversed: 'Fewest vacancies' },
+]
+
+/**
+ * The board's order, and a button that turns it the other way. Ties are newest
+ * first, and jobs with nothing to sort by (no closing date, no fit) go last either
+ * way. Best fit needs a profile.
+ */
+function SortBy({
+  value,
+  reverse,
+  byFit,
+  onChange,
+  onReverse,
+}: {
+  value: BoardSort
+  reverse: boolean
+  byFit: boolean
+  onChange: (value: BoardSort) => void
+  onReverse: (reverse: boolean) => void
+}) {
   const id = useId()
+  const sorts = SORTS.filter((s) => byFit || s.value !== 'fit')
+  const other = SORTS.find((s) => s.value === value)
   return (
     <div className="flex items-center gap-2">
       <Label htmlFor={id} className="text-muted-foreground">
@@ -578,9 +652,22 @@ function SortBy({ value, onChange }: { value: BoardSort; onChange: (value: Board
         onChange={(e) => onChange(e.target.value as BoardSort)}
         className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <option value="newest">Newest first</option>
-        <option value="fit">Best fit first</option>
+        {sorts.map((s) => (
+          <option key={s.value} value={s.value}>
+            {reverse ? s.reversed : s.label}
+          </option>
+        ))}
       </select>
+      <Button
+        variant="outline"
+        size="icon-sm"
+        aria-pressed={reverse}
+        aria-label="Reverse the order"
+        title={other && `Reverse: ${(reverse ? other.label : other.reversed).toLowerCase()}`}
+        onClick={() => onReverse(!reverse)}
+      >
+        <ArrowDownUp aria-hidden />
+      </Button>
     </div>
   )
 }
@@ -649,7 +736,7 @@ function ListingCard({
         <div className="flex flex-wrap gap-1.5">
           <Pills listing={x} filterTo={filterTo} />
         </div>
-        <SkillPills skills={x.skills} filterTo={filterTo} limit={CARD_SKILLS} />
+        <SkillPills skills={x.skills} categories={x.skill_categories} filterTo={filterTo} limit={CARD_SKILLS} />
         {fit && <FitSummary fit={fit} fitTo={(band) => filterTo('fit', band)} />}
         {x.counts && <Counts counts={x.counts} className="text-xs" />}
         {action}
@@ -730,6 +817,12 @@ function Meta({ listing: x, filterTo }: { listing: Listing; filterTo: FilterTo }
             ))
           : 'Anywhere'}
       </span>
+      {x.closes_on && (
+        <span className="inline-flex items-center gap-1.5">
+          <CalendarClock className="size-4" aria-hidden />
+          {closing(x.closes_on)}
+        </span>
+      )}
     </div>
   )
 }
@@ -829,11 +922,17 @@ export function JobListing() {
                 </dd>
                 <dt className="text-muted-foreground">Posted</dt>
                 <dd>{day(x.posted_at)}</dd>
+                {x.closes_on && (
+                  <>
+                    <dt className="text-muted-foreground">Closes</dt>
+                    <dd>{day(x.closes_on)}</dd>
+                  </>
+                )}
               </dl>
               {x.skills.length > 0 && (
                 <div className="mt-3 space-y-1.5">
                   <p className="text-sm text-muted-foreground">Skills the ad names</p>
-                  <SkillPills skills={x.skills} filterTo={boardFilteredBy} />
+                  <SkillPills skills={x.skills} categories={x.skill_categories} filterTo={boardFilteredBy} />
                 </div>
               )}
               {x.counts && <Counts counts={x.counts} className="mt-3 flex-col" />}

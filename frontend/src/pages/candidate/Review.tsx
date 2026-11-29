@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { CategoryDot } from '@/components/CategoryColour'
 import { Field, LinesInput, ListInput, Quotes, WorkModes } from '@/components/fields'
-import { LevelChips } from '@/components/LevelChips'
+import { LevelPicker } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -15,11 +15,20 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { ACHIEVEMENT_KINDS, ACHIEVEMENT_ORDER } from '@/lib/achievementKind'
 import { categoryBorder } from '@/lib/categoryColour'
 import { byKind, EXPERIENCE_KINDS } from '@/lib/experienceKind'
 import { api, describeError } from '@/lib/api'
 import { CATEGORIES, categoryLabel, LEVELS } from '@/lib/format'
-import type { ExperienceEdit, NewSkill, ReviewForm, SkillCategory, SkillEdit } from '@/lib/types'
+import type {
+  AchievementEdit,
+  AchievementKind,
+  ExperienceEdit,
+  NewSkill,
+  ReviewForm,
+  SkillCategory,
+  SkillEdit,
+} from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { useCandidate } from '@/pages/candidate/context'
@@ -119,6 +128,9 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
             <TabsTrigger value="experience">
               Experience ({form.experiences.filter((x) => x.keep).length})
             </TabsTrigger>
+            <TabsTrigger value="achievements">
+              Awards and certifications ({form.achievements.filter((a) => a.keep).length})
+            </TabsTrigger>
             <TabsTrigger value="preferences">Preferences</TabsTrigger>
           </TabsList>
           <TabsContent value="skills" className="space-y-8 pt-4">
@@ -135,6 +147,9 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
               experiences={form.experiences}
               onChange={(experiences) => update({ experiences })}
             />
+          </TabsContent>
+          <TabsContent value="achievements" className="pt-4">
+            <Achievements achievements={form.achievements} onChange={(achievements) => update({ achievements })} />
           </TabsContent>
           <TabsContent value="preferences" className="pt-4">
             <PreferencesForm form={form} onChange={(preferences) => update({ preferences })} />
@@ -171,7 +186,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
 }
 
 /** The Review page's tabs, which a `?tab=` in the URL can open. */
-const TABS = ['skills', 'experience', 'preferences'] as const
+const TABS = ['skills', 'experience', 'achievements', 'preferences'] as const
 
 /** The categories in the app's fixed order, with "Other" (no category) last. */
 const SKILL_GROUPS: (SkillCategory | null)[] = [...CATEGORIES.map((c) => c.value), null]
@@ -212,8 +227,8 @@ function Skills({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
           Your level:{' '}
-          {LEVELS.map((l) => `${l.value} ${l.name.toLowerCase()}`).join(', ')}. Leave it
-          empty for skills you don't want to rate.
+          {LEVELS.map((l) => `${l.value} ${l.name.toLowerCase()}`).join(', ')}. Leave it at
+          Not rated for skills you don't want to rate.
         </p>
         <div className="relative sm:w-64">
           <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -280,8 +295,9 @@ function Skills({
                             disabled={!s.keep}
                             onChange={(category) => set(i, { category })}
                           />
-                          <LevelChips
+                          <LevelPicker
                             value={s.level}
+                            none="Not rated"
                             label={`Your level in ${s.name}`}
                             disabled={!s.keep}
                             onChange={(level) => set(i, { level })}
@@ -445,7 +461,12 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <span className="text-sm font-medium">Your level</span>
-                  <LevelChips value={s.level} label={`Your level in ${s.name || 'the new skill'}`} onChange={(level) => set(i, { level })} />
+                  <LevelPicker
+                    value={s.level}
+                    none="Not rated"
+                    label={`Your level in ${s.name || 'the new skill'}`}
+                    onChange={(level) => set(i, { level })}
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <Field label="Where you used it" hint="Required: a role, project or course, and when.">
@@ -470,6 +491,138 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
       <Button variant="outline" onClick={() => onChange([...skills, { ...NEW_SKILL }])}>
         <Plus aria-hidden /> Add a skill
       </Button>
+    </section>
+  )
+}
+
+function newAchievement(kind: AchievementKind): AchievementEdit {
+  return { id: null, keep: true, kind, name: '', issuer: '', received: null, description: '', evidence: [] }
+}
+
+/** Awards and certifications: edit or untick those listed, add new ones. */
+function Achievements({
+  achievements,
+  onChange,
+}: {
+  achievements: AchievementEdit[]
+  onChange: (a: AchievementEdit[]) => void
+}) {
+  const set = (i: number, patch: Partial<AchievementEdit>) =>
+    onChange(achievements.map((a, j) => (j === i ? { ...a, ...patch } : a)))
+  return (
+    <section aria-labelledby="achievements-title" className="space-y-4">
+      <div className="space-y-1">
+        <h2 id="achievements-title" className="font-medium">
+          Awards and certifications
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Prizes, scholarships and honours, and certificates or licences you hold. Employers see them once they
+          reveal you.
+        </p>
+      </div>
+      {achievements.length === 0 && <p className="text-sm text-muted-foreground">None listed yet.</p>}
+      <ul className="space-y-3">
+        {achievements.map((a, i) => {
+          const look = ACHIEVEMENT_KINDS[a.kind]
+          const Icon = look.icon
+          const what = a.name || `the new ${look.label.toLowerCase()}`
+          return (
+            <li key={a.id ?? `new-${i}`}>
+              <Card className={cn('border-l-4 py-0', look.border, !a.keep && 'opacity-55')}>
+                <CardContent className="space-y-4 p-5">
+                  <div className="flex items-center gap-3">
+                    {a.id !== null && (
+                      <Checkbox
+                        checked={a.keep}
+                        aria-label={`Keep ${what}`}
+                        onCheckedChange={(v) => set(i, { keep: v === true })}
+                      />
+                    )}
+                    <span className={cn('inline-flex items-center gap-1 text-xs font-medium', look.text)}>
+                      <Icon className="size-3.5" aria-hidden /> {look.label}
+                    </span>
+                    <p className={cn('font-medium', !a.keep && 'line-through')}>{a.name || 'Untitled'}</p>
+                  </div>
+                  <fieldset disabled={!a.keep} className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <span className="text-sm font-medium">Kind</span>
+                      <Select
+                        value={a.kind}
+                        onValueChange={(v) => set(i, { kind: v as AchievementKind })}
+                        disabled={!a.keep}
+                      >
+                        <SelectTrigger size="sm" aria-label={`Kind of ${what}`} className="w-40">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ACHIEVEMENT_ORDER.map((k) => (
+                            <SelectItem key={k} value={k}>
+                              {ACHIEVEMENT_KINDS[k].label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Field label="Name" hint="Required.">
+                      {(id) => (
+                        <Input
+                          id={id}
+                          value={a.name}
+                          placeholder={a.kind === 'award' ? 'Best thesis award' : 'AWS Certified Solutions Architect'}
+                          onChange={(e) => set(i, { name: e.target.value })}
+                        />
+                      )}
+                    </Field>
+                    <Field label="Issued by" hint="An organisation, competition or institution.">
+                      {(id) => <Input id={id} value={a.issuer} onChange={(e) => set(i, { issuer: e.target.value })} />}
+                    </Field>
+                    <Field label="Received" hint="YYYY or YYYY-MM">
+                      {(id) => (
+                        <Input
+                          id={id}
+                          value={a.received ?? ''}
+                          placeholder="2021-05"
+                          onChange={(e) => set(i, { received: e.target.value.trim() || null })}
+                        />
+                      )}
+                    </Field>
+                    <div className="sm:col-span-2">
+                      <Field label="What it was for">
+                        {(id) => (
+                          <Textarea
+                            id={id}
+                            rows={2}
+                            value={a.description}
+                            onChange={(e) => set(i, { description: e.target.value })}
+                          />
+                        )}
+                      </Field>
+                    </div>
+                  </fieldset>
+                  <Quotes lines={a.evidence} label="From your material" />
+                  {a.id === null && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove ${what}`}
+                      onClick={() => onChange(achievements.filter((_, j) => j !== i))}
+                    >
+                      <Trash2 aria-hidden /> Remove
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            </li>
+          )
+        })}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        {ACHIEVEMENT_ORDER.map((k) => (
+          <Button key={k} variant="outline" onClick={() => onChange([...achievements, newAchievement(k)])}>
+            <Plus aria-hidden /> Add {k === 'award' ? 'an award' : 'a certification'}
+          </Button>
+        ))}
+      </div>
     </section>
   )
 }

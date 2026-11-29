@@ -1,27 +1,38 @@
-import { BadgeCheck, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
+import { Award, BadgeCheck, ChartPie, CircleAlert, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
 import { Link } from 'react-router'
 
+import { AchievementList } from '@/components/AchievementList'
+import { AreaSpider } from '@/components/AreaSpider'
 import { CategoryHeading } from '@/components/CategoryColour'
 import { ContactCard } from '@/components/ContactCard'
-import { LevelChip } from '@/components/LevelChips'
+import { EditableLevel, PendingLevels } from '@/components/LevelEdits'
+import { Stat } from '@/components/Stat'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { categoryBorder } from '@/lib/categoryColour'
-import { byKind, EXPERIENCE_KINDS } from '@/lib/experienceKind'
+import { byKind, EXPERIENCE_KINDS, KIND_ORDER } from '@/lib/experienceKind'
 import { api } from '@/lib/api'
+import { type LevelEdits, useLevelEdits } from '@/lib/levelEdits'
 import { CATEGORIES, period, WORK_MODES } from '@/lib/format'
-import type { CandidateProfile, CandidateSkill, Experience, ExperienceKind } from '@/lib/types'
+import { skillsByArea, yearsText } from '@/lib/profileStats'
+import type { CandidateProfile, CandidateSkill, Experience, ExperienceKind, Question } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { TRANSPARENCY, useCandidate } from '@/pages/candidate/context'
 
 /** Step 4: the profile as employers will see it once approved. No assessment. */
 export function Profile() {
-  const { name, summary } = useCandidate()
+  const { name, summary, refresh } = useCandidate()
   const loaded = useResource(() => api.profile(name), `${name}:${summary.history.length}`)
+  const edits = useLevelEdits()
+  // Only the skills already asked about are marked, in the question's own neutral words.
+  const asked = useResource(
+    () => (summary.questions_waiting ? api.questions(name) : Promise.resolve(null)),
+    `${name}:${summary.history.length}:${summary.questions_waiting}`,
+  )
+  const waiting = new Map((asked.data?.waiting ?? []).map((q) => [q.skill, q]))
 
   if (!summary.has_profile) {
     return (
@@ -42,6 +53,7 @@ export function Profile() {
     return loaded.error ? <ErrorAlert error={loaded.error} /> : <Loading label="Loading your profile" />
   }
   const profile = loaded.data
+  const marked = profile.skills.filter((s) => waiting.has(s.name)).length
 
   return (
     <>
@@ -82,6 +94,8 @@ export function Profile() {
         </Alert>
       )}
 
+      <Statistics profile={profile} />
+
       <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
         <Card>
           <CardHeader>
@@ -106,6 +120,7 @@ export function Profile() {
         </Card>
         <div className="space-y-6">
           <LookingFor profile={profile} />
+          <Achievements profile={profile} />
           <ContactCard candidate={name} demo={summary.demo} />
         </div>
       </div>
@@ -117,14 +132,34 @@ export function Profile() {
           </h2>
           <EditLink tab="skills" label="Edit your skills" />
         </div>
-        <SkillGroups skills={profile.skills} />
+        <p className="text-sm text-muted-foreground">
+          Change a level here and save them all at once, or rate and change skills in Review.
+        </p>
+        {marked > 0 && (
+          <p className="flex items-center gap-1.5 text-sm">
+            <CircleAlert className="size-4 shrink-0 text-amber-600" aria-hidden />
+            <span>
+              {marked === 1 ? 'One skill has a question' : `${marked} skills have a question`} waiting
+              for you. <Link to="../questions" className="underline">{marked === 1 ? 'Answer it' : 'Answer them'}</Link> to show what you've done.
+            </span>
+          </p>
+        )}
+        <SkillGroups skills={profile.skills} edits={edits} waiting={waiting} />
+        <PendingLevels
+          edits={edits}
+          candidate={name}
+          onSaved={async () => {
+            await refresh()
+            await loaded.reload()
+          }}
+        />
       </section>
       <p className="mt-8 text-sm text-muted-foreground">{TRANSPARENCY}</p>
     </>
   )
 }
 
-type ReviewTab = 'skills' | 'experience' | 'preferences'
+type ReviewTab = 'skills' | 'experience' | 'achievements' | 'preferences'
 
 /** The Review page on one tab, with its skill filter set to `skill` if given. */
 function reviewLink(tab: ReviewTab, skill?: string) {
@@ -178,6 +213,85 @@ function ExperienceGroup({ kind, experiences }: { kind: ExperienceKind; experien
   )
 }
 
+/**
+ * The profile in numbers: counts of what the candidate entered, and a spider chart
+ * of their skills by area. Counts only, never the assessment.
+ */
+function Statistics({ profile }: { profile: CandidateProfile }) {
+  const rated = profile.skills.filter((s) => s.self_level !== null).length
+  const kinds = KIND_ORDER.map((kind) => {
+    const n = profile.experiences.filter((x) => x.kind === kind).length
+    return n ? `${n} ${(n === 1 ? EXPERIENCE_KINDS[kind].label : EXPERIENCE_KINDS[kind].plural).toLowerCase()}` : null
+  }).filter(Boolean)
+  const awards = profile.achievements.filter((a) => a.kind === 'award').length
+  const certifications = profile.achievements.length - awards
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ChartPie className="size-4 text-primary" aria-hidden /> Your profile in numbers
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <dl aria-label="Your profile in numbers" className="grid gap-4 sm:grid-cols-2">
+          <Stat label="Skills" value={profile.skills.length} note={`${rated} with your level`} />
+          <Stat
+            label="Years of work"
+            value={yearsText(profile.years_of_experience)}
+            note={profile.years_of_experience === null ? 'No dated work yet' : 'Overlapping roles count once'}
+          />
+          <Stat label="Experience" value={profile.experiences.length} note={kinds.join(' · ') || undefined} />
+          <Stat
+            label="Awards and certifications"
+            value={profile.achievements.length}
+            note={
+              profile.achievements.length
+                ? `${count(awards, 'award')} · ${count(certifications, 'certification')}`
+                : undefined
+            }
+          />
+        </dl>
+        <section aria-label="Skills by area">
+          {/* Not a heading: it would read as a second "Skills" heading next to the section's. */}
+          <p className="mb-2 text-sm font-medium text-muted-foreground" aria-hidden>
+            Skills by area
+          </p>
+          <AreaSpider areas={skillsByArea(profile.skills)} />
+        </section>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** "1 award", "2 awards". */
+function count(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`
+}
+
+/** Awards and certifications, which employers see once they reveal the candidate. */
+function Achievements({ profile }: { profile: CandidateProfile }) {
+  return (
+    <Card className="h-fit">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Award className="size-4 text-primary" aria-hidden /> Awards and certifications
+        </CardTitle>
+        <CardAction>
+          <EditLink tab="achievements" label="Edit your awards and certifications" />
+        </CardAction>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {profile.achievements.length ? (
+          <AchievementList achievements={profile.achievements} />
+        ) : (
+          <p className="text-sm text-muted-foreground">None listed.</p>
+        )}
+        <p className="text-xs text-muted-foreground">Employers see these once they reveal you.</p>
+      </CardContent>
+    </Card>
+  )
+}
+
 function LookingFor({ profile }: { profile: CandidateProfile }) {
   const p = profile.preferences
   const modes = p.work_modes.map((m) => WORK_MODES.find((w) => w.value === m)?.label ?? m)
@@ -223,7 +337,15 @@ function LookingFor({ profile }: { profile: CandidateProfile }) {
   )
 }
 
-function SkillGroups({ skills }: { skills: CandidateSkill[] }) {
+function SkillGroups({
+  skills,
+  edits,
+  waiting,
+}: {
+  skills: CandidateSkill[]
+  edits: LevelEdits
+  waiting: Map<string, Question>
+}) {
   const groups = [...CATEGORIES.map((c) => c.value), null]
     .map((category) => ({
       category,
@@ -241,14 +363,17 @@ function SkillGroups({ skills }: { skills: CandidateSkill[] }) {
             <ul className="space-y-2">
               {g.skills.map((s) => (
                 <li key={s.name} className="flex items-center justify-between gap-3">
-                  <Link
-                    to={reviewLink('skills', s.name)}
-                    title={`Rate or change ${s.name} in Review`}
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {s.name}
-                  </Link>
-                  {s.self_level ? <LevelChip level={s.self_level} /> : <Badge variant="outline">Not rated</Badge>}
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Link
+                      to={reviewLink('skills', s.name)}
+                      title={`Rate or change ${s.name} in Review`}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {s.name}
+                    </Link>
+                    {waiting.has(s.name) && <QuestionLink question={waiting.get(s.name)!} />}
+                  </span>
+                  <EditableLevel edits={edits} skill={s.name} saved={s.self_level} />
                 </li>
               ))}
             </ul>
@@ -256,6 +381,21 @@ function SkillGroups({ skills }: { skills: CandidateSkill[] }) {
         </Card>
       ))}
     </div>
+  )
+}
+
+/** A small warning sign by a skill with a waiting question; it opens that question. */
+function QuestionLink({ question }: { question: Question }) {
+  const label = `Answer the question about ${question.skill}`
+  return (
+    <Link
+      to={`../questions?${new URLSearchParams({ skill: question.skill })}`}
+      aria-label={label}
+      title={`${question.why} ${label}.`}
+      className="rounded-full text-amber-600 hover:text-amber-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-amber-400"
+    >
+      <CircleAlert className="size-4" aria-hidden />
+    </Link>
   )
 }
 

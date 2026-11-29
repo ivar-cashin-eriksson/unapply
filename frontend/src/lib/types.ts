@@ -67,6 +67,21 @@ export interface Experience {
   kind: ExperienceKind
 }
 
+/** An award or a certification (`unapply.schemas.AchievementKind`). */
+export type AchievementKind = 'award' | 'certification'
+
+export interface Achievement {
+  id: string
+  kind: AchievementKind
+  name: string
+  issuer: string
+  /** ISO date, "YYYY-MM-DD": the first day of the month, or of the year. */
+  received: string | null
+  received_precision: DatePrecision
+  description: string
+  evidence_ids: string[]
+}
+
 export interface Preferences {
   locations: string[]
   work_modes: WorkMode[]
@@ -90,8 +105,11 @@ export interface CandidateProfile {
   evidence: Evidence[]
   experiences: Experience[]
   skills: CandidateSkill[]
+  achievements: Achievement[]
   preferences: Preferences
   approved_by_candidate_at: string | null
+  /** Years of work as the jobs' experience filter counts them; null if no dated work. */
+  years_of_experience: number | null
 }
 
 export interface Extraction {
@@ -130,6 +148,20 @@ export interface NewSkill {
   note: string
 }
 
+export interface AchievementEdit {
+  /** Null for one the candidate adds. */
+  id: string | null
+  keep: boolean
+  kind: AchievementKind
+  name: string
+  issuer: string
+  /** "YYYY" or "YYYY-MM", or null if not given. */
+  received: string | null
+  description: string
+  /** "source: quote" lines; shown only. */
+  evidence: string[]
+}
+
 export interface ReviewForm {
   approve: boolean
   headline: string
@@ -137,18 +169,22 @@ export interface ReviewForm {
   experiences: ExperienceEdit[]
   skills: SkillEdit[]
   add_skills: NewSkill[]
+  achievements: AchievementEdit[]
 }
 
 export interface Question {
   skill: string
   why: string
   text: string
+  /** The skill's category in the candidate's profile. */
+  category: SkillCategory | null
 }
 
 export interface AnsweredQuestion {
   skill: string
   text: string
   answer: string
+  category: SkillCategory | null
 }
 
 export interface Questions {
@@ -166,6 +202,8 @@ export interface JobAd {
   title: string | null
   /** How many people the job hires, 1 or more; shown to candidates. */
   vacancies: number
+  /** The day the job closes, as an ISO date, shown to candidates; null for none. */
+  closes_on?: string | null
 }
 
 export interface JobSummary {
@@ -311,6 +349,15 @@ export interface AnonymousExperience {
   kind: ExperienceKind
 }
 
+export interface AnonymousAchievement {
+  kind: AchievementKind
+  name: string
+  issuer: string
+  received: string | null
+  received_precision: DatePrecision
+  description: string
+}
+
 export interface AnonymousCandidate {
   profile_id: string
   /** Such as "Cobalt Otter": from the profile id, unique on the job. */
@@ -324,6 +371,8 @@ export interface AnonymousCandidate {
   evidence: AnonymousEvidence[]
   /** One per rubric skill, in `Shortlist.skills` order. */
   skills: SkillLevels[]
+  /** Awards and certifications; empty until revealed. */
+  achievements: AnonymousAchievement[]
 }
 
 /** How far a connected candidate got on a job, in order. */
@@ -429,7 +478,11 @@ export interface Listing {
   seniority: Seniority
   /** The taxonomy's skills the ad names, never the rubric's. */
   skills: string[]
+  /** The category of each of `skills` that has one; the others count as "Other". */
+  skill_categories: Partial<Record<string, SkillCategory>>
   posted_at: string
+  /** The day the job closes, as an ISO date; null if the employer set none. */
+  closes_on: string | null
   demo: boolean
   counts: ListingCounts | null
 }
@@ -445,6 +498,8 @@ export interface Board {
   /** Every number of vacancies on the board, smallest first. */
   vacancies: number[]
   skills: string[]
+  /** The category of each of `skills` that has one. */
+  skill_categories: Partial<Record<string, SkillCategory>>
 }
 
 export interface BoardQuery {
@@ -462,13 +517,19 @@ export interface BoardQuery {
   candidate?: string
   fit?: FitFilter
   sort?: BoardSort
+  /** Sort the other way; ties stay newest first. */
+  reverse?: boolean
 }
 
 /** The board's fit filter: one band, or the jobs with a requirement the candidate doesn't meet. */
 export type FitFilter = FitBand | 'not_met'
 
-/** The board's order: newest first, or best fit first (ties newest first). */
-export type BoardSort = 'newest' | 'fit'
+/**
+ * The board's order, each in its natural direction: newest first, closing soonest
+ * first, best fit first, fewest connected first, most vacancies first. Ties are
+ * newest first; jobs with nothing to sort by go last.
+ */
+export type BoardSort = 'newest' | 'closing' | 'fit' | 'applicants' | 'vacancies'
 
 /** A job the candidate connected their profile to: their consent for it. */
 export interface Connection {

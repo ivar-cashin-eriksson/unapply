@@ -41,9 +41,11 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(steps.getByRole('link', { name: /Material/ })).toContainText('(done)')
 
   // Step 2: rate a skill by hand, then fill in John's whole review and approve it.
-  const python = page.getByRole('radiogroup', { name: 'Your level in python' })
-  await python.getByRole('radio', { name: '4 Advanced' }).click()
-  await expect(python.getByRole('radio', { name: '4 Advanced' })).toHaveAttribute('aria-checked', 'true')
+  // Every level is the same pill of dots and a name, which opens the list of levels (issue #45).
+  const python = page.getByRole('combobox', { name: 'Your level in python' })
+  await python.click()
+  await page.getByRole('option', { name: /^4 Advanced/ }).click()
+  await expect(python).toHaveText(/4 Advanced/)
   await shot(page, '03-candidate-review', { fullPage: false })
   await page.getByRole('tab', { name: /Experience/ }).click()
   await expect(page.getByLabel('Title').first()).not.toHaveValue('')
@@ -58,13 +60,21 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(missing.getByRole('button', { name: 'Remove looker' })).toHaveCount(0)
   await missing.getByRole('button', { name: 'Add a skill' }).click()
   await missing.getByLabel('Skill', { exact: true }).last().fill('looker')
-  await missing.getByRole('radiogroup', { name: 'Your level in looker' }).getByRole('radio', { name: /^3 / }).click()
+  await missing.getByRole('combobox', { name: 'Your level in looker' }).click()
+  await page.getByRole('option', { name: /^3 / }).click()
   await missing
     .getByLabel('Where you used it')
     .last()
     .fill('Used Looker daily for two years before Nordlys Retail moved to Tableau.')
   await shot(page, '04b-candidate-review-add-skill')
   expect(await page.locator('main').textContent()).not.toMatch(ASSESSMENT)
+  // Awards and certifications have their own tab (issue #41).
+  await page.getByRole('tab', { name: /Awards and certifications/ }).click()
+  await page.getByRole('button', { name: 'Add a certification' }).click()
+  await page.getByLabel('Name').fill('Tableau Desktop Specialist')
+  await page.getByLabel('Issued by').fill('Tableau')
+  await page.getByLabel('Received').fill('2022-09')
+  await shot(page, '04c-candidate-review-awards', { fullPage: false })
   await page.getByRole('button', { name: 'Save and approve' }).click()
 
   // Step 3: questions about skills the material says little about.
@@ -84,7 +94,11 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(page.getByText(/Approved on/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Skills' })).toBeVisible()
   await expect(page.getByText('looker', { exact: true })).toBeVisible()
+  await expect(page.getByText('Tableau Desktop Specialist')).toBeVisible()
   await expect(steps.getByRole('link', { name: /Questions/ })).toContainText('(done)')
+  // The profile in numbers, with a chart of the skills by area (issue #43).
+  await expect(page.getByLabel('Your profile in numbers')).toContainText(/Years of work\d+(\.\d)? years/)
+  await expect(page.getByRole('img', { name: /^Skills by area: Technology [1-9]/ })).toBeVisible()
   expect(await page.locator('main').textContent()).not.toMatch(ASSESSMENT)
   // Work, education and projects each have their own timeline (issue #40), and
   // each experience's dot sits centred on its timeline's line (issue #47).
@@ -105,6 +119,28 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
     for (const dot of dots) expect(Math.abs(dot - line)).toBeLessThan(0.5)
   }
   await shot(page, '06-candidate-profile')
+  // Levels change on the profile too, saved only once confirmed, all at once (issue #45).
+  const looker = page.getByRole('combobox', { name: 'Your level in looker' })
+  await expect(looker).toHaveText(/3 Working/)
+  const setLooker = async (level: RegExp) => {
+    await looker.click()
+    await page.getByRole('option', { name: level }).click()
+    await page.getByRole('region', { name: 'Unsaved levels' }).getByRole('button', { name: 'Save…' }).click()
+  }
+  await setLooker(/^4 Advanced/)
+  const confirm = page.getByRole('alertdialog', { name: 'Save this level?' })
+  await expect(confirm.getByRole('list', { name: 'Changed levels' })).toContainText('looker')
+  await shot(page, '06b-candidate-profile-confirm-levels', { fullPage: false })
+  await confirm.getByRole('button', { name: 'Save 1 level' }).click()
+  await expect(page.getByRole('region', { name: 'Unsaved levels' })).toHaveCount(0)
+  await page.reload()
+  await expect(looker).toHaveText(/4 Advanced/)
+  await expect(page.getByText(/Approved on/)).toBeVisible()
+  // Back as John rated it, so the rest of the demo is as before.
+  await setLooker(/^3 Working/)
+  await page.getByRole('button', { name: 'Save 1 level' }).click()
+  await expect(page.getByRole('region', { name: 'Unsaved levels' })).toHaveCount(0)
+  await expect(looker).toHaveText(/3 Working/)
 
   // Step 5: the dashboard. With the demo jobs on the board, the synthetic pool is
   // who John is compared with, and the jobs' skills are what tips draw on.
@@ -406,12 +442,20 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   expect(ordered.at(-1)).toBe(3) // Kløvermark is a low fit.
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '16b-job-board-best-fit-first')
+  // Closing soonest first (Tidevand closes in 5 days), then the other way round.
+  await page.getByLabel('Sort', { exact: true }).selectOption('closing')
+  await expect(jobs.getByRole('listitem').first()).toContainText('Closes in 5 days')
+  await page.getByRole('button', { name: 'Reverse the order' }).click()
+  await expect(page.getByLabel('Sort', { exact: true }).locator('option:checked')).toHaveText('Closing latest')
+  await expect(jobs.getByRole('listitem').first()).toContainText(/Closes [0-9]+ [A-Z][a-z]{2} [0-9]{4}/)
+  await page.getByRole('button', { name: 'Reverse the order' }).click()
   await page.getByLabel('Sort', { exact: true }).selectOption('newest')
   await expect(jobs.getByRole('listitem').first().getByRole('group', { name: 'Your fit' })).toBeVisible()
 
   // Advanced filters: skills the ads name (through the taxonomy), work permit, vacancies.
   await page.getByRole('button', { name: 'Advanced' }).click()
-  await page.getByLabel('Skills in the ad').selectOption('pytorch')
+  await page.getByRole('combobox', { name: 'Skills in the ad' }).fill('pyt')
+  await page.getByRole('option', { name: 'pytorch', exact: true }).click()
   await expect(jobs.getByRole('listitem')).toHaveCount(1)
   await expect(jobs.getByRole('link', { name: 'Senior Machine Learning Engineer' })).toBeVisible()
   const chips = page.getByRole('list', { name: 'Active filters' })

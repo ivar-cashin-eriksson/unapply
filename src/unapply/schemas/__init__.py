@@ -10,6 +10,8 @@ from unapply.schemas.job import (
     Rubric,
 )
 from unapply.schemas.profile import (
+    Achievement,
+    AchievementKind,
     ClaimSupport,
     DatePrecision,
     Evidence,
@@ -26,6 +28,8 @@ from unapply.schemas.profile import (
 )
 
 __all__ = [
+    "Achievement",
+    "AchievementKind",
     "ClaimSupport",
     "Criterion",
     "CriterionKind",

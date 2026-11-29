@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 
 import { Field, ListInput, WorkModes } from '@/components/fields'
-import { LevelChips } from '@/components/LevelChips'
+import { LevelPicker } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -277,9 +277,9 @@ function CriterionCard({
           </Field>
           <div className="space-y-1.5">
             <span className="text-sm font-medium">Lowest level</span>
-            <LevelChips
-              compact
+            <LevelPicker
               value={c.min_level}
+              none="No minimum"
               label={`Lowest level for ${what}`}
               disabled={!c.keep}
               onChange={(min_level) => onChange({ min_level })}

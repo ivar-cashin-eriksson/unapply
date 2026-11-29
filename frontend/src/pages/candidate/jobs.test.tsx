@@ -55,6 +55,29 @@ describe('the job board', () => {
     expect(document.querySelector('main')?.textContent).not.toMatch(HIDDEN)
   })
 
+  it('colours skills by category on the cards, in the skill search and on the chips', async () => {
+    approved()
+    vi.spyOn(api, 'board').mockResolvedValue(board())
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    const { user } = renderApp('/candidates/john-doe/jobs')
+    const jobs = await screen.findByRole('list', { name: 'Jobs' })
+    const pills = within(within(jobs).getAllByRole('listitem')[0]).getByRole('group', { name: 'Named in the ad' })
+    const python = within(pills).getByRole('link', { name: 'python' })
+    expect(python.querySelector('[data-category]')).toHaveAttribute('data-category', 'technology')
+    expect(python).toHaveAttribute('title', 'Technology: show the jobs with this')
+    const forecasting = within(pills).getByRole('link', { name: 'time series forecasting' })
+    expect(forecasting.querySelector('[data-category]')).toHaveAttribute('data-category', 'method')
+
+    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    await user.type(screen.getByRole('combobox', { name: 'Skills in the ad' }), 'forec')
+    const option = screen.getByRole('option', { name: 'demand forecasting' })
+    expect(option).toHaveAccessibleDescription('Method')
+    expect(option.querySelector('[data-category]')).toHaveAttribute('data-category', 'method')
+    await user.click(option)
+    const chips = await screen.findByRole('list', { name: 'Active filters' })
+    expect(chips.querySelector('[data-category]')).toHaveAttribute('data-category', 'method')
+  })
+
   it('shows the requests to apply on top, and each stage on its card', async () => {
     approved()
     vi.spyOn(api, 'board').mockResolvedValue(board())
@@ -183,13 +206,21 @@ describe('the job board', () => {
     ])
     await user.selectOptions(screen.getByLabelText('Work permit'), 'EU')
     await user.selectOptions(screen.getByLabelText('Vacancies'), '2')
-    await user.selectOptions(screen.getByLabelText('Skills in the ad'), 'python')
-    await user.selectOptions(screen.getByLabelText('Skills in the ad'), 'sql')
+    // Skills are a search: type, and pick one of the matches.
+    const skills = screen.getByRole('combobox', { name: 'Skills in the ad' })
+    expect(screen.queryByRole('option', { name: 'python' })).toBeNull()
+    await user.type(skills, 'py')
+    await user.click(screen.getByRole('option', { name: 'python' }))
+    expect(skills).toHaveValue('')
+    expect(skills).toHaveFocus()
+    await user.type(skills, 'sq{Enter}')
     await waitFor(() =>
       expect(search).toHaveBeenLastCalledWith({ work_permit: 'EU', min_vacancies: 2, skill: ['python', 'sql'] }),
     )
-    // A chosen skill leaves the list, and each filter shows as a chip.
-    expect(within(screen.getByLabelText('Skills in the ad')).queryByRole('option', { name: 'python' })).toBeNull()
+    // A chosen skill leaves the matches, and each filter shows as a chip.
+    await user.type(skills, 'py')
+    expect(screen.getByText('No skill matches “py”.')).toBeInTheDocument()
+    await user.clear(skills)
     const chips = screen.getByRole('list', { name: 'Active filters' })
     expect(within(chips).getAllByRole('listitem').map((c) => c.textContent)).toEqual([
       'Work permit: EU',
@@ -351,7 +382,61 @@ describe('the job board', () => {
     await screen.findByRole('list', { name: 'Jobs' })
     await screen.findByLabelText('Seniority')
     expect(screen.queryByLabelText('Fit')).toBeNull()
-    expect(screen.queryByLabelText('Sort')).toBeNull()
+    // The other orders need no profile.
+    const sort = screen.getByLabelText('Sort')
+    expect(within(sort).queryByRole('option', { name: 'Best fit first' })).toBeNull()
+    expect(within(sort).getAllByRole('option')).toHaveLength(4)
+  })
+
+  it('sorts by each order, both ways', async () => {
+    approved()
+    const search = vi.spyOn(api, 'board').mockResolvedValue(
+      board({ listings: [listing({ closes_on: '2026-12-24' }), DAIRY] }),
+    )
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    vi.spyOn(api, 'fits').mockResolvedValue([fit({ band: 'good' })])
+    const { user } = renderApp('/candidates/john-doe/jobs')
+
+    const sort = await screen.findByLabelText('Sort')
+    await waitFor(() =>
+      expect(within(sort).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Newest first',
+        'Closing soonest',
+        'Best fit first',
+        'Fewest connected',
+        'Most vacancies',
+      ]),
+    )
+    // A card says when the job closes.
+    expect(screen.getByText(/^Closes /)).toBeInTheDocument()
+
+    for (const order of ['closing', 'applicants', 'vacancies'] as const) {
+      await user.selectOptions(sort, order)
+      // Only the fit needs the candidate.
+      await waitFor(() => expect(search).toHaveBeenLastCalledWith({ sort: order }))
+    }
+    const turn = screen.getByRole('button', { name: 'Reverse the order' })
+    expect(turn).toHaveAttribute('aria-pressed', 'false')
+    expect(turn).toHaveAttribute('title', 'Reverse: fewest vacancies')
+    await user.click(turn)
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ sort: 'vacancies', reverse: true }))
+    expect(turn).toHaveAttribute('aria-pressed', 'true')
+    expect(within(sort).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Oldest first',
+      'Closing latest',
+      'Weakest fit first',
+      'Most connected',
+      'Fewest vacancies',
+    ])
+    // The direction stays as the order changes.
+    await user.selectOptions(sort, 'newest')
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ reverse: true }))
+    await user.selectOptions(sort, 'fit')
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith({ candidate: 'john-doe', sort: 'fit', reverse: true }),
+    )
+    await user.click(turn)
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ candidate: 'john-doe', sort: 'fit' }))
   })
 
   it('says when nothing matches', async () => {

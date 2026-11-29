@@ -78,6 +78,7 @@ export function reviewForm(patch: Partial<ReviewForm> = {}): ReviewForm {
       { name: 'cobol', category: 'technology', level: null, keep: true, evidence: [] },
     ],
     add_skills: [],
+    achievements: [],
     ...patch,
   }
 }
@@ -110,8 +111,10 @@ export function profile(patch: Partial<CandidateProfile> = {}): CandidateProfile
       { name: 'forecasting', category: 'method', self_level: 5, evidence_ids: ['ev-1'] },
       { name: 'git', category: 'technology', self_level: null, evidence_ids: [] },
     ],
+    achievements: [],
     preferences: reviewForm().preferences,
     approved_by_candidate_at: '2026-11-02T10:00:00Z',
+    years_of_experience: 6.75,
     ...patch,
   }
 }
@@ -123,11 +126,13 @@ export function questions(patch: Partial<Questions> = {}): Questions {
         skill: 'sql',
         why: 'Your documents mention it but say little about how you used it.',
         text: 'Tell us about a SQL query you wrote that you are proud of.',
+        category: 'technology',
       },
       {
         skill: 'spark',
         why: 'Your documents mention it but say little about how you used it.',
         text: 'Where have you used Spark, and on how much data?',
+        category: 'technology',
       },
     ],
     answered: [],
@@ -216,6 +221,7 @@ function person(id: string, levels: [SkillLevel | null, SkillLevel | null][]): S
       confidence: levels[i][1] === null ? null : 0.8,
       via: skill === 'sql' && id === 'b0b0' ? 'dbt' : null,
     })),
+    achievements: [],
     progress: {
       profile_id: id,
       stage: 'connected',
@@ -348,7 +354,9 @@ export function listing(patch: Partial<Listing> = {}): Listing {
     work_permits: ['EU'],
     seniority: 'senior',
     skills: ['python', 'sql', 'time series forecasting'],
+    skill_categories: { python: 'technology', sql: 'technology', 'time series forecasting': 'method' },
     posted_at: '2026-11-27T09:00:00',
+    closes_on: null,
     demo: true,
     counts: { connected: 13, revealed: 2, requested: 1, applied: 0 },
     ...patch,
@@ -363,6 +371,7 @@ export const DAIRY = listing({
   vacancies: 2,
   seniority: 'junior',
   skills: ['demand forecasting'],
+  skill_categories: { 'demand forecasting': 'method' },
   posted_at: '2026-11-27T08:50:00',
 })
 
@@ -376,6 +385,12 @@ export function board(patch: Partial<Board> = {}): Board {
     work_permits: ['EU'],
     vacancies: [1, 2],
     skills: ['demand forecasting', 'python', 'sql', 'time series forecasting'],
+    skill_categories: {
+      'demand forecasting': 'method',
+      python: 'technology',
+      sql: 'technology',
+      'time series forecasting': 'method',
+    },
     ...patch,
   }
 }

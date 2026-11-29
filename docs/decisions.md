@@ -31,3 +31,27 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   there is no thread before the reveal, and no email or push notifications. A
   revealed candidate can't withdraw from the job (task 14), so the thread stays.
   Messages are the candidate's personal data and part of their export.
+- **Awards and certifications** (2026-11-29, issue #41): candidates list them in
+  their own Review tab; employers see them only once they reveal the candidate,
+  like role summaries, since their names can identify someone. They don't count in
+  matching yet, and extraction doesn't find them in material yet: the candidate
+  enters them. A certification can still also be a skill (category
+  `certification`) with a level.
+- **One look for skill levels** (2026-11-29, issue #45): a level is always shown as
+  the same pill of five dots with its number and name ("4 Advanced"), and changed by
+  opening that pill into the list of levels with their meanings. The candidate's own
+  levels can be changed wherever their skills are listed (Review, Profile,
+  Dashboard); outside Review, changes stay pending until the candidate confirms them
+  all at once in one dialog, then they are saved through the review, so approval
+  stays. Estimated levels, other candidates' levels and group medians are shown,
+  never edited; medians stay numbers since they can fall between levels.
+- **Waiting questions are marked on the Profile** (2026-11-29, issue #46): a skill
+  with a waiting question gets a small warning sign that opens that question. Only
+  skills already asked about are marked, in the question's own neutral words, so it
+  shows nothing the questions don't already; before questions are prepared nothing
+  is marked, since that would show the assessment.
+- **Skills are coloured by category** (2026-11-29, issue #64): wherever a skill is
+  shown as a pill, chip or badge, it carries its category's dot (`CategoryDot`), with
+  the category named next to it or on hover. The job board takes categories from the
+  taxonomy, the candidate's own pages from their profile; a skill with none is
+  "Other".

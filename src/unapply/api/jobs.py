@@ -12,6 +12,7 @@ from unapply.api.candidates import demos, free_name
 from unapply.api.deps import AllowAPI, Context, Ctx
 from unapply.api.models import JobAd, JobSummary, NewJob, RubricExtraction, RubricForm
 from unapply.app import demo
+from unapply.jobs.board import closing_date
 from unapply.jobs.extract import extract_job
 from unapply.jobs.sheet import apply_rubric_sheet
 from unapply.schemas import Job, Rubric
@@ -45,11 +46,11 @@ def get_job(name: str, ctx: Ctx) -> JobSummary:
 
 @router.put("/{name}/ad")
 def set_ad(name: str, body: JobAd, ctx: Ctx) -> JobSummary:
-    """Set the job ad to extract a rubric from, and its vacancies.
+    """Set the job ad to extract a rubric from, its vacancies and closing date.
 
-    The current rubric stays until the ad is extracted again; the vacancies
-    change at once, also on the job board. A demo's ad is fixed, so only its
-    vacancies can change.
+    The current rubric stays until the ad is extracted again; the vacancies and
+    the closing date change at once, also on the job board. A demo's ad is fixed,
+    so only its vacancies and closing date can change.
     """
     settings = ctx.repo.job_settings(name)
     if settings.get("demo"):
@@ -57,11 +58,12 @@ def set_ad(name: str, body: JobAd, ctx: Ctx) -> JobSummary:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 "The demo's ad is fixed, so the recorded answer fits it; only its "
-                "vacancies can change.",
+                "vacancies and closing date can change.",
             )
-        ctx.repo.save_job_settings(name, {**settings, "vacancies": body.vacancies})
+        changed = body.model_dump(mode="json", include={"vacancies", "closes_on"})
     else:
-        ctx.repo.save_job_settings(name, {**settings, **body.model_dump()})
+        changed = body.model_dump(mode="json")
+    ctx.repo.save_job_settings(name, {**settings, **changed})
     job = ctx.repo.job(name)
     if job is not None and job.vacancies != body.vacancies:
         updated = job.model_copy(update={"vacancies": body.vacancies})
@@ -161,6 +163,7 @@ def summary(ctx: Context, name: str) -> JobSummary:
         company=settings.get("company") or (job.company if job else None),
         title=settings.get("title") or (job.title if job else None),
         vacancies=job.vacancies if job else settings.get("vacancies", 1),
+        closes_on=closing_date(settings),
     )
     return JobSummary(
         name=name,

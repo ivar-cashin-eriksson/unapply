@@ -21,6 +21,7 @@ from unapply.db.engine import database_url, init_db
 from unapply.db.repository import Repository
 from unapply.llm import API_SWITCH, ReplayLLM
 from unapply.matching.audit import AuditKind, check_ranking
+from unapply.matching.filters import years_of_experience
 from unapply.schemas import Match
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -406,6 +407,10 @@ def test_john_doe_demo_journey(client, fake):
     assert len(questions["waiting"]) == 8
     assert questions["answered"] == []
     assert all(q["why"] and q["text"] for q in questions["waiting"])
+    # Each skill carries its category from the profile, to colour it.
+    category = {s["name"]: s["category"] for s in reviewed["skills"]}
+    assert all(q["category"] == category[q["skill"]] for q in questions["waiting"])
+    assert any(q["category"] for q in questions["waiting"])
     assert_no_assessment(questions)
     assert ok(client.get(f"/candidates/{name}"))["questions_waiting"] == 8
     # Prepared once; answer or discard them before asking again.
@@ -426,6 +431,7 @@ def test_john_doe_demo_journey(client, fake):
     assert [q["skill"] for q in after["answered"]] == [
         q["skill"] for q in questions["waiting"] if q["skill"] in answers["answers"]
     ]
+    assert all(q["category"] == category[q["skill"]] for q in after["answered"])
     assert_no_assessment(after)
 
     shown = ok(client.get(f"/candidates/{name}/profile"))
@@ -485,6 +491,56 @@ def test_review_merges_synonyms_and_keeps_added_skills(client):
     names = [s["name"] for s in reviewed["skills"]]
     assert "matlab" in names
     assert review["skills"][0]["name"] not in names
+
+
+def test_profile_counts_years_of_work_as_the_filter_does(client, repo):
+    name = approved_demo(client)
+    shown = ok(client.get(f"/candidates/{name}/profile"))
+    years = years_of_experience(repo.profile(name))
+    assert years is not None and years > 0
+    assert shown["years_of_experience"] == pytest.approx(years)
+
+
+def test_review_adds_edits_and_removes_achievements(client):
+    name = demo_candidate(client)
+    ok(client.post(f"/candidates/{name}/extract"))
+    review = ok(client.get(f"/candidates/{name}/review"))
+    assert review["achievements"] == []
+    review["achievements"] = [
+        {
+            "kind": "certification",
+            "name": "Certified Kubernetes Administrator",
+            "issuer": "CNCF",
+            "received": "2022-03",
+        },
+        {"kind": "award", "name": "Hackathon winner", "received": "2019"},
+    ]
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    assert [a["name"] for a in saved["achievements"]] == [
+        "Certified Kubernetes Administrator",
+        "Hackathon winner",
+    ]
+    # Read back from the database, with ids, in the profile and in the form.
+    profile = ok(client.get(f"/candidates/{name}/profile"))
+    assert profile["achievements"][0]["received"] == "2022-03-01"
+    assert profile["achievements"][1]["received_precision"] == "year"
+    review = ok(client.get(f"/candidates/{name}/review"))
+    cert, award = review["achievements"]
+    assert cert["id"] and cert["received"] == "2022-03"
+    assert award["received"] == "2019"
+
+    cert["keep"] = False
+    award["description"] = "First prize, student hackathon."
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    [left] = saved["achievements"]
+    assert left["id"] == award["id"]
+    assert left["description"] == "First prize, student hackathon."
+
+    review = ok(client.get(f"/candidates/{name}/review"))
+    review["achievements"].append({"kind": "award", "name": " "})
+    response = client.put(f"/candidates/{name}/review", json=review)
+    assert response.status_code == 422
+    assert "name" in response.json()["detail"]
 
 
 def test_answer_errors(client):
@@ -661,13 +717,25 @@ def test_edit_and_approve_a_rubric(client):
 
 def test_create_and_set_a_job_ad(client, fake):
     created = ok(client.post("/jobs", json={"name": "acme"}), 201)
-    assert created["ad"] == {"ad": "", "company": None, "title": None, "vacancies": 1}
+    assert created["ad"] == {
+        "ad": "",
+        "company": None,
+        "title": None,
+        "vacancies": 1,
+        "closes_on": None,
+    }
     assert client.post("/jobs", json={"name": "acme"}).status_code == 409
     assert client.get("/jobs/acme/rubric").status_code == 409
     assert client.post("/jobs/acme/extract?allow_api=true").status_code == 409
 
     ad = (FJORD / "ad.md").read_text(encoding="utf-8")
-    body = {"ad": ad, "company": "Fjord Grocery A/S", "title": None, "vacancies": 2}
+    body = {
+        "ad": ad,
+        "company": "Fjord Grocery A/S",
+        "title": None,
+        "vacancies": 2,
+        "closes_on": None,
+    }
     assert ok(client.put("/jobs/acme/ad", json=body))["ad"] == body
     assert ok(client.get("/jobs")) == ["acme"]
     job = ok(client.post("/jobs/acme/extract?allow_api=true"))["job"]

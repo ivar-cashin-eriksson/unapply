@@ -155,6 +155,27 @@ class ExperienceRow(Base):
     evidence_ids: Mapped[list[str]] = mapped_column(default=list)
 
 
+class AchievementRow(Base):
+    """An award or a certification (`Achievement`)."""
+
+    __tablename__ = "achievements"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete=CASCADE), primary_key=True
+    )
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    position: Mapped[int] = mapped_column(Integer)
+    # "award" or "certification" (`AchievementKind`).
+    kind: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(Text)
+    issuer: Mapped[str] = mapped_column(Text, default="")
+    received: Mapped[date | None] = mapped_column(Date)
+    # "year" or "month" (`DatePrecision`): how much of `received` is known.
+    received_precision: Mapped[str] = mapped_column(String(8), default="month")
+    description: Mapped[str] = mapped_column(Text, default="")
+    evidence_ids: Mapped[list[str]] = mapped_column(default=list)
+
+
 class CandidateSkillRow(Base):
     """A skill with the candidate's own level and the estimate (`Skill`).
 

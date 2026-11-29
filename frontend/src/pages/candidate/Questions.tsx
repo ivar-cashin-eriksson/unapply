@@ -1,11 +1,11 @@
 import { BadgeCheck, MessagesSquare, Send, Wand2, X } from 'lucide-react'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { SkillBadge } from '@/components/CategoryColour'
 import { EmptyState, ErrorAlert, Loading, PageHeader, Working } from '@/components/states'
 import { WhyDisabled } from '@/components/WhyDisabled'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { api, describeError } from '@/lib/api'
 import type { Questions as QuestionsData } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
+import { cn } from '@/lib/utils'
 import { interviewed, TRANSPARENCY, useCandidate } from '@/pages/candidate/context'
 
 /** Step 3: answer questions about skills the documents don't show enough of. */
@@ -24,7 +25,17 @@ export function Questions() {
   const [error, setError] = useState<unknown>(null)
   const [none, setNone] = useState(false)
   const navigate = useNavigate()
+  // A skill's warning sign on the Profile opens its question here.
+  const [params] = useSearchParams()
+  const linked = params.get('skill')
+  const index = loaded.data?.waiting.findIndex((q) => q.skill === linked) ?? -1
 
+  useEffect(() => {
+    if (index < 0) return
+    const field = document.getElementById(`answer-${index}`)
+    field?.scrollIntoView?.({ block: 'center' })
+    field?.focus({ preventScroll: true })
+  }, [index])
 
   if (!summary.approved) {
     return (
@@ -124,11 +135,11 @@ export function Questions() {
           }}
         >
           {data.waiting.map((q, i) => (
-            <Card key={q.skill}>
+            <Card key={q.skill} className={cn(i === index && 'ring-2 ring-primary/60')}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <span className="text-muted-foreground">{i + 1}.</span>
-                  <Badge variant="secondary">{q.skill}</Badge>
+                  <SkillBadge skill={q.skill} category={q.category} />
                 </CardTitle>
                 <CardDescription>{q.why}</CardDescription>
               </CardHeader>
@@ -206,7 +217,7 @@ function Answered({ data }: { data: QuestionsData }) {
       {data.answered.map((q, i) => (
         <Card key={i} className="py-0">
           <CardContent className="space-y-2 p-5">
-            <Badge variant="secondary">{q.skill}</Badge>
+            <SkillBadge skill={q.skill} category={q.category} />
             <p className="text-sm text-muted-foreground">{q.text}</p>
             <p>{q.answer}</p>
           </CardContent>

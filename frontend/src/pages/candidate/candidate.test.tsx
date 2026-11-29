@@ -118,8 +118,8 @@ describe('review', () => {
       candidate({ has_profile: true, approved: true, history: ['extracted', 'approved'] }),
     )
 
-    const python = await screen.findByRole('radiogroup', { name: 'Your level in python' })
-    await user.click(within(python).getByRole('radio', { name: '3 Working' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Your level in python' }))
+    await user.click(screen.getByRole('option', { name: /^3 Working/ }))
     await user.click(screen.getByRole('checkbox', { name: 'Keep cobol' }))
     expect(screen.getByText(/2 of 2 skills rated/)).toBeInTheDocument()
     await user.click(screen.getByLabelText(/I approve this profile/))
@@ -213,8 +213,8 @@ describe('review', () => {
     expect(add.compareDocumentPosition(firstFound) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(add)
     await user.type(screen.getByLabelText('Skill'), 'matlab')
-    const level = screen.getByRole('radiogroup', { name: 'Your level in matlab' })
-    await user.click(within(level).getByRole('radio', { name: /^3 / }))
+    await user.click(screen.getByRole('combobox', { name: 'Your level in matlab' }))
+    await user.click(screen.getByRole('option', { name: /^3 / }))
     await user.type(screen.getByLabelText('Where you used it'), 'Thesis, 2018')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -271,6 +271,51 @@ describe('review', () => {
     expect(await screen.findByText('No profile to review yet')).toBeInTheDocument()
   })
 
+  it('adds, edits and removes awards and certifications in their own tab', async () => {
+    const listed = {
+      id: 'ach-1',
+      keep: true,
+      kind: 'certification' as const,
+      name: 'Certified Scrum Master',
+      issuer: 'Scrum Alliance',
+      received: '2020',
+      description: '',
+      evidence: [],
+    }
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
+    const { user } = openReview(reviewForm({ achievements: [listed] }), '?tab=achievements')
+
+    expect(await screen.findByRole('tab', { name: 'Awards and certifications (1)' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await user.click(screen.getByRole('checkbox', { name: 'Keep Certified Scrum Master' }))
+    await user.click(screen.getByRole('button', { name: 'Add an award' }))
+    const names = screen.getAllByLabelText('Name')
+    await user.type(names[1], 'Best thesis award')
+    await user.type(screen.getAllByLabelText('Issued by')[1], 'DTU')
+    await user.type(screen.getAllByLabelText('Received')[1], '2019-06')
+    // A new one is removed with its button; a listed one is unticked instead.
+    await user.click(screen.getByRole('button', { name: 'Add a certification' }))
+    await user.click(screen.getByRole('button', { name: 'Remove the new certification' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.achievements).toEqual([
+      { ...listed, keep: false },
+      {
+        id: null,
+        keep: true,
+        kind: 'award',
+        name: 'Best thesis award',
+        issuer: 'DTU',
+        received: '2019-06',
+        description: '',
+        evidence: [],
+      },
+    ])
+  })
+
   it('shows no assessment', async () => {
     openReview()
     await screen.findByRole('heading', { name: 'Review your profile' })
@@ -322,7 +367,10 @@ describe('questions', () => {
 
   it('shows earlier answers, and offers more questions', async () => {
     openQuestions(
-      questions({ waiting: [], answered: [{ skill: 'sql', text: 'About SQL?', answer: 'Lots of it.' }] }),
+      questions({
+        waiting: [],
+        answered: [{ skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' }],
+      }),
       ['extracted', 'approved', 'interviewed'],
     )
     expect(await screen.findByText('Lots of it.')).toBeInTheDocument()
@@ -349,6 +397,200 @@ describe('profile', () => {
     expect(screen.getByText('Not rated')).toBeInTheDocument()
     expect(screen.getByText('Copenhagen')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
+  })
+
+  it('sums the profile up in numbers and charts its skills by area', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    renderApp('/candidates/john-doe/profile')
+
+    const stats = await screen.findByLabelText('Your profile in numbers')
+    expect(stats).toHaveTextContent('Skills3')
+    expect(stats).toHaveTextContent('2 with your level')
+    expect(stats).toHaveTextContent('Years of work6.8 years')
+    expect(stats).toHaveTextContent('Experience11 work')
+    expect(stats).toHaveTextContent('Awards and certifications0')
+
+    const areas = screen.getByRole('region', { name: 'Skills by area' })
+    expect(within(areas).getByRole('img', { name: /Technology 2, Method 1, Domain 0/ })).toBeInTheDocument()
+    expect(within(areas).getByTestId('shape-areas')).toBeInTheDocument()
+    const rows = within(areas).getAllByRole('row').slice(1)
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'Technology21',
+      'Method11',
+      'Domain00',
+      'Soft skill00',
+      'Language00',
+      'Certification00',
+    ])
+    expect(document.body.textContent).not.toMatch(ASSESSMENT)
+  })
+
+  it('marks the skills with a waiting question, and opens that question', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(
+      candidate({ has_profile: true, approved: true, questions_waiting: 1, history: ['approved'] }),
+    )
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    vi.spyOn(api, 'questions').mockResolvedValue(
+      questions({
+        waiting: [
+          { skill: 'sql', why: 'Not on the profile.', text: 'About SQL?', category: 'technology' },
+          {
+            skill: 'python',
+            why: 'Your documents say little about how you have used this.',
+            text: 'About Python?',
+            category: 'technology',
+          },
+        ],
+      }),
+    )
+    const { user, location } = renderApp('/candidates/john-doe/profile')
+
+    const sign = await screen.findByRole('link', { name: 'Answer the question about python' })
+    expect(screen.queryByRole('link', { name: 'Answer the question about forecasting' })).not.toBeInTheDocument()
+    expect(screen.getByText(/One skill has a question/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(ASSESSMENT)
+
+    expect(sign).toHaveAttribute('href', '/candidates/john-doe/questions?skill=python')
+    await user.click(sign)
+    expect(location()).toBe('/candidates/john-doe/questions')
+    expect(await screen.findByLabelText('About Python?')).toHaveFocus()
+  })
+
+  it('marks no skill when no question is waiting', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    const asked = vi.spyOn(api, 'questions')
+    renderApp('/candidates/john-doe/profile')
+    expect(await screen.findByRole('heading', { name: 'Skills' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Answer the question/ })).not.toBeInTheDocument()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('says when there is no dated work to count years from', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(profile({ years_of_experience: null }))
+    renderApp('/candidates/john-doe/profile')
+    const stats = await screen.findByLabelText('Your profile in numbers')
+    expect(stats).toHaveTextContent('Years of work–No dated work yet')
+  })
+
+  it('lists awards and certifications, newest first, and links to where they are edited', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    const achievement = {
+      id: 'a-1',
+      kind: 'certification' as const,
+      name: 'Certified Scrum Master',
+      issuer: 'Scrum Alliance',
+      received: '2020-01-01',
+      received_precision: 'year' as const,
+      description: '',
+      evidence_ids: [],
+    }
+    const award = {
+      ...achievement,
+      id: 'a-2',
+      kind: 'award' as const,
+      name: 'Best thesis award',
+      issuer: 'DTU',
+      received: '2021-06-01',
+      received_precision: 'month' as const,
+      description: 'For the best master’s thesis in statistics.',
+    }
+    vi.spyOn(api, 'profile').mockResolvedValue(profile({ achievements: [achievement, award] }))
+    renderApp('/candidates/john-doe/profile')
+
+    expect(await screen.findByRole('link', { name: 'Edit your awards and certifications' })).toHaveAttribute(
+      'href',
+      '/candidates/john-doe/review?tab=achievements',
+    )
+    const items = document.querySelectorAll('li[data-kind="award"], li[data-kind="certification"]')
+    expect([...items].map((li) => li.textContent)).toEqual([
+      'AwardBest thesis award · DTU · Jun 2021For the best master’s thesis in statistics.',
+      'CertificationCertified Scrum Master · Scrum Alliance · 2020',
+    ])
+  })
+
+  describe('changing levels on the page', () => {
+    // The review as the server returns it for the profile fixture's skills.
+    const form = () =>
+      reviewForm({
+        approve: true,
+        skills: [
+          { name: 'python', category: 'technology', level: 4, keep: true, evidence: [] },
+          { name: 'forecasting', category: 'method', level: 5, keep: true, evidence: ['cv: Built demand forecasts'] },
+          { name: 'git', category: 'technology', level: null, keep: true, evidence: [] },
+        ],
+      })
+
+    function openProfile() {
+      vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+      vi.spyOn(api, 'profile').mockResolvedValue(profile())
+      vi.spyOn(api, 'review').mockResolvedValue(form())
+      const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile())
+      return { save, ...renderApp('/candidates/john-doe/profile') }
+    }
+
+    async function choose(user: ReturnType<typeof renderApp>['user'], skill: string, level: RegExp) {
+      await user.click(screen.getByRole('combobox', { name: `Your level in ${skill}` }))
+      await user.click(screen.getByRole('option', { name: level }))
+    }
+
+    it('keeps changes until all are confirmed at once, then saves them through the review', async () => {
+      const { user, save } = openProfile()
+      const python = await screen.findByRole('combobox', { name: 'Your level in python' })
+      expect(python).toHaveTextContent('4 Advanced')
+      expect(screen.queryByRole('region', { name: 'Unsaved levels' })).toBeNull()
+
+      await choose(user, 'python', /^3 Working/)
+      await choose(user, 'git', /^2 Basic/)
+      const bar = screen.getByRole('region', { name: 'Unsaved levels' })
+      expect(bar).toHaveTextContent('2 levels changed')
+      // Changed back to the saved level, a change is no change.
+      await choose(user, 'python', /^4 Advanced/)
+      expect(bar).toHaveTextContent('1 level changed')
+      expect(screen.getByRole('combobox', { name: 'Your level in git' })).toHaveAttribute('data-changed', 'true')
+
+      // Saving asks first, listing every change; going back saves nothing.
+      await user.click(within(bar).getByRole('button', { name: 'Save…' }))
+      const dialog = screen.getByRole('alertdialog', { name: 'Save this level?' })
+      expect(within(dialog).getByRole('list', { name: 'Changed levels' })).toHaveTextContent('gitNot rated2 Basic')
+      await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+      expect(save).not.toHaveBeenCalled()
+
+      await user.click(within(bar).getByRole('button', { name: 'Save…' }))
+      await user.click(screen.getByRole('button', { name: 'Save 1 level' }))
+      expect(save).toHaveBeenCalledTimes(1)
+      const sent = save.mock.calls[0][1] as ReviewForm
+      expect(sent).toEqual({
+        ...form(),
+        skills: form().skills.map((s) => (s.name === 'git' ? { ...s, level: 2 } : s)),
+      })
+      expect(await screen.findByText('Your level is saved.')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Unsaved levels' })).toBeNull()
+    })
+
+    it('discards the changes', async () => {
+      const { user, save } = openProfile()
+      await screen.findByRole('combobox', { name: 'Your level in python' })
+      await choose(user, 'python', /^1 Aware/)
+      await user.click(screen.getByRole('button', { name: 'Discard' }))
+      expect(screen.getByRole('combobox', { name: 'Your level in python' })).toHaveTextContent('4 Advanced')
+      expect(screen.queryByRole('region', { name: 'Unsaved levels' })).toBeNull()
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('saves nothing if a changed skill is no longer in the profile', async () => {
+      const { user, save } = openProfile()
+      vi.mocked(api.review).mockResolvedValue(reviewForm({ skills: [] }))
+      await screen.findByRole('combobox', { name: 'Your level in python' })
+      await choose(user, 'python', /^1 Aware/)
+      await user.click(screen.getByRole('button', { name: 'Save…' }))
+      await user.click(screen.getByRole('button', { name: 'Save 1 level' }))
+      expect(await screen.findByText(/Not in your profile any more: python/)).toBeInTheDocument()
+      expect(save).not.toHaveBeenCalled()
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    })
   })
 
   it('links each section and each skill to where it is edited', async () => {
