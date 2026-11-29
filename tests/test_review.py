@@ -15,6 +15,7 @@ from unapply.schemas import (
     DatePrecision,
     Evidence,
     Experience,
+    PersonalKind,
     Profile,
     Skill,
     SkillCategory,
@@ -236,6 +237,56 @@ def test_a_sheet_without_achievements_keeps_them(profile):
 def test_invalid_achievements_are_refused(profile, rows, message):
     def change(d):
         d["achievements"] = rows
+
+    with pytest.raises(ReviewError, match=message):
+        apply_review_sheet(profile, _edit(export_review_sheet(profile), change))
+
+
+def test_personal_notes_are_added_edited_removed_and_round_trip(profile):
+    def add(d):
+        d["personal_notes"] = [
+            {"kind": "trait", "text": " Curious, and I laugh easily. "},
+            {"kind": "interest", "text": "I bake sourdough."},
+            {"kind": "family", "text": "  "},
+        ]
+
+    added = apply_review_sheet(profile, _edit(export_review_sheet(profile), add))
+    trait, interest = added.personal_notes
+    assert trait.kind == PersonalKind.TRAIT
+    assert trait.text == "Curious, and I laugh easily."
+    assert interest.text == "I bake sourdough."
+
+    sheet = export_review_sheet(added)
+    assert "never used to rank you" in sheet
+    assert apply_review_sheet(added, sheet).personal_notes == added.personal_notes
+
+    def change(d):
+        d["personal_notes"][0]["keep"] = False
+        d["personal_notes"][1]["text"] = "I bake sourdough and run."
+
+    edited = apply_review_sheet(added, _edit(sheet, change))
+    assert [(n.id, n.text) for n in edited.personal_notes] == [
+        (interest.id, "I bake sourdough and run.")
+    ]
+
+    def drop(d):
+        del d["personal_notes"]
+
+    kept = apply_review_sheet(added, _edit(sheet, drop))
+    assert kept.personal_notes == added.personal_notes
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [
+        ([{"id": "nope", "text": "x"}], "unknown personal note ids"),
+        ([{"kind": "religion", "text": "x"}], "personal_notes"),
+        ([{"text": "x" * 501}], "500 characters"),
+    ],
+)
+def test_invalid_personal_notes_are_refused(profile, rows, message):
+    def change(d):
+        d["personal_notes"] = rows
 
     with pytest.raises(ReviewError, match=message):
         apply_review_sheet(profile, _edit(export_review_sheet(profile), change))

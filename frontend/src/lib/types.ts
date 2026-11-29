@@ -82,6 +82,16 @@ export interface Achievement {
   evidence_ids: string[]
 }
 
+/** What a personal note is about (`unapply.schemas.PersonalKind`). */
+export type PersonalKind = 'trait' | 'interest' | 'family' | 'other'
+
+/** The candidate as a person, in their own words. Never used to rank; employers see it once they reveal them. */
+export interface PersonalNote {
+  id: string
+  kind: PersonalKind
+  text: string
+}
+
 export interface Preferences {
   locations: string[]
   work_modes: WorkMode[]
@@ -106,6 +116,7 @@ export interface CandidateProfile {
   experiences: Experience[]
   skills: CandidateSkill[]
   achievements: Achievement[]
+  personal_notes: PersonalNote[]
   preferences: Preferences
   approved_by_candidate_at: string | null
   /** Years of work as the jobs' experience filter counts them; null if no dated work. */
@@ -169,6 +180,15 @@ export interface AchievementEdit {
   documents?: string[]
 }
 
+export interface PersonalNoteEdit {
+  /** Null for one the candidate adds. */
+  id: string | null
+  keep: boolean
+  kind: PersonalKind
+  /** A note left empty is dropped when saved. */
+  text: string
+}
+
 export interface ReviewForm {
   approve: boolean
   headline: string
@@ -177,6 +197,8 @@ export interface ReviewForm {
   skills: SkillEdit[]
   add_skills: NewSkill[]
   achievements: AchievementEdit[]
+  /** Left out, the notes stay as they are. */
+  personal_notes?: PersonalNoteEdit[]
 }
 
 export interface Question {
@@ -380,6 +402,8 @@ export interface AnonymousCandidate {
   skills: SkillLevels[]
   /** Awards and certifications; empty until revealed. */
   achievements: AnonymousAchievement[]
+  /** What they wrote about themselves as a person; empty until revealed, never used to rank. */
+  personal_notes: { kind: PersonalKind; text: string }[]
 }
 
 /** How far a connected candidate got on a job, in order. */

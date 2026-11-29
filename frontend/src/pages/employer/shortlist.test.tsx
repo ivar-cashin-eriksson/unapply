@@ -160,6 +160,20 @@ describe('shortlist', () => {
     )
   })
 
+  it('shows what a revealed candidate says about themselves, saying it is never used to rank', async () => {
+    const data = shortlist()
+    data.candidates[0] = {
+      ...revealed(data.candidates[0]),
+      personal_notes: [{ kind: 'family', text: 'Two kids and a loud dog.' }],
+    }
+    const { user } = open(data)
+    const first = await screen.findByRole('heading', { name: /Candidate A1A1/ })
+    await user.click(within(first.closest('li') as HTMLElement).getByRole('button', { name: /Why/ }))
+    const about = screen.getByRole('region', { name: 'About them' })
+    expect(about).toHaveTextContent('Family and lifeTwo kids and a loud dog.')
+    expect(about).toHaveTextContent('Never used to rank them.')
+  })
+
   it('compares up to three candidates, keeping each one’s colour', async () => {
     const { user } = open()
     await screen.findByRole('heading', { name: '3 ranked' })

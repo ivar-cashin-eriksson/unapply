@@ -394,6 +394,27 @@ def test_awards_and_certifications_reach_the_employer_only_once_revealed(client)
     assert award["received_precision"] == "year"
 
 
+def test_personal_notes_reach_the_employer_only_once_revealed(client):
+    job = board(client)[0]
+    name = ok(client.post("/demos/candidate"), 201)["name"]
+    ok(client.post(f"/candidates/{name}/extract"))
+    review = ok(client.get(f"/candidates/{name}/demo/review"))
+    review["personal_notes"] = [{"kind": "interest", "text": "I race pigeons."}]
+    ok(client.put(f"/candidates/{name}/review", json=review))
+    ok(client.put(f"/candidates/{name}/connections/{job}"))
+    ok(client.post(f"/jobs/{job}/match"))
+    profile_id = ok(client.get(f"/candidates/{name}/profile"))["id"]
+
+    assert card(client, job, profile_id)["personal_notes"] == []
+    assert "pigeons" not in json.dumps(ok(client.get(f"/jobs/{job}/shortlist")))
+    assert "pigeons" not in json.dumps(ok(client.get(f"/jobs/{job}/overview")))
+
+    ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+    assert card(client, job, profile_id)["personal_notes"] == [
+        {"kind": "interest", "text": "I race pigeons."}
+    ]
+
+
 # Messages after a reveal
 
 

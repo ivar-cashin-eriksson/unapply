@@ -28,6 +28,7 @@ from unapply.api.models import (
     Extraction,
     MaterialFile,
     NewCandidate,
+    PersonalNoteEdit,
     Question,
     Questions,
     ReviewForm,
@@ -543,6 +544,8 @@ def review_sheet(profile: Profile, form: ReviewForm) -> str:
         ),
     }
     sheet["add_skills"] = sheet["add_skills"] or None
+    if form.personal_notes is None:
+        del sheet["personal_notes"]
     return yaml.safe_dump(sheet, allow_unicode=True, sort_keys=False)
 
 
@@ -628,6 +631,10 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
                 else [],
             )
             for a in sheet.get("achievements") or []
+        ],
+        personal_notes=[
+            PersonalNoteEdit(id=n["id"], keep=n["keep"], kind=n["kind"], text=n["text"])
+            for n in sheet.get("personal_notes") or []
         ],
     )
 

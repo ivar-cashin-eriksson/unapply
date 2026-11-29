@@ -91,7 +91,9 @@ npm run dev                   # http://localhost:5173
   profile (edit experience, rate skills with level chips and add missing ones with a
   level and where they were used, in the same Skills tab, list awards and
   certifications in their own tab, attach supporting documents such as a
-  certificate to a skill, award or certification they add, set preferences, approve),
+  certificate to a skill, award or certification they add, say what they are like
+  as a person in an "About you" tab (personality, interests, family; never used to
+  match or rank them), set preferences, approve),
   answer a few questions, and see the profile as employers will. The assessment is
   never shown. Then the **job board**: browse and search the jobs (free text over
   title, company and ad; filters for location, work mode, seniority and their own
@@ -136,7 +138,8 @@ npm run dev                   # http://localhost:5173
   outcomes. A **spider chart** compares up to three candidates on the rubric's
   skills, with estimated levels, own levels or both, and a table of every value.
   **One button** on each card steps through **Reveal** (the candidate's name,
-  contact details, awards and certifications, and the quotes behind each score; no payment is taken, a charge
+  contact details, awards and certifications, what they wrote about themselves as
+  a person, and the quotes behind each score; no payment is taken, a charge
   intent is recorded; limited to the job's reveal quota, 10), then **Request
   application**, then waits, then shows **Applied** with the application (letter
   and files to download) or **Declined**. A revealed candidate's card has
@@ -224,8 +227,9 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   LaTeX, YAML, JSON or a zipped LinkedIn export; up to 20 MB a file), download
   their own uploads (`/candidates/<name>/material/<file>`, only files directly in
   that candidate's folder; any path in the name is refused, 404), extract a
-  draft profile, read and save the review form (with awards and certifications;
-  a new one has no id), prepare and answer questions, and
+  draft profile, read and save the review form (with awards and certifications,
+  and notes about the candidate as a person; a new one has no id; a form without
+  `personal_notes` leaves them as they are), prepare and answer questions, and
   read the profile. Candidate routes never return the assessment.
 - **Jobs** (`/jobs`): create with the ad, extract a rubric, read any version and
   save the recruiter's edit (any change raises the version).
@@ -257,8 +261,8 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   own and estimated levels in the rubric's skills, and the baseline's totals on own
   and on estimated levels only), how far each got, and the job's counts. Quotes,
   role summaries, awards and certifications only once revealed, with the
-  candidate's name and contact details.
-  `/jobs/<name>/intents` lists the early reveal and application requests, which
+  candidate's name and contact details, and their notes about themselves as a
+  person. `/jobs/<name>/intents` lists the early reveal and application requests, which
   only recorded intent, as history.
 - **Overview** (`/jobs/<name>/overview?scorer=`): the job's candidates in
   aggregate on the current rubric version, from stored matches: counts per hard

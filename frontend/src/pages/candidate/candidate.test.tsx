@@ -368,6 +368,27 @@ describe('review', () => {
     ])
   })
 
+  it('adds, edits and removes notes about the candidate as a person', async () => {
+    const listed = { id: 'note-1', keep: true, kind: 'interest' as const, text: 'I bake sourdough.' }
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
+    const { user } = openReview(reviewForm({ personal_notes: [listed] }), '?tab=about')
+
+    expect(await screen.findByRole('tab', { name: 'About you (1)' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByText(/never used to match or rank you/)).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Keep the interests note' }))
+    await user.click(screen.getByRole('button', { name: 'Add something about you' }))
+    await user.type(screen.getByLabelText('Text of the personality note you added'), 'Curious and calm.')
+    await user.click(screen.getByRole('button', { name: 'Add something about you' }))
+    await user.click(screen.getAllByRole('button', { name: 'Remove the personality note you added' })[1])
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.personal_notes).toEqual([
+      { ...listed, keep: false },
+      { id: null, keep: true, kind: 'trait', text: 'Curious and calm.' },
+    ])
+  })
+
   it('attaches documents to an added award and skill, uploading them to the material', async () => {
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
     const upload = vi.spyOn(api, 'upload').mockResolvedValue([{ name: 'diploma.pdf', size: 9 }])
@@ -608,6 +629,27 @@ describe('profile', () => {
       'AwardBest thesis award · DTU · Jun 2021For the best master’s thesis in statistics.',
       'CertificationCertified Scrum Master · Scrum Alliance · 2020',
     ])
+  })
+
+  it('shows what the candidate says about themselves, grouped by kind', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(
+      profile({
+        personal_notes: [
+          { id: 'n-1', kind: 'interest', text: 'I bake sourdough.' },
+          { id: 'n-2', kind: 'trait', text: 'Curious.' },
+        ],
+      }),
+    )
+    renderApp('/candidates/john-doe/profile')
+
+    expect(await screen.findByRole('link', { name: 'Edit what you say about yourself' })).toHaveAttribute(
+      'href',
+      '/candidates/john-doe/review?tab=about',
+    )
+    const groups = document.querySelectorAll('div[data-kind]')
+    expect([...groups].map((d) => d.textContent)).toEqual(['PersonalityCurious.', 'InterestsI bake sourdough.'])
+    expect(screen.getByText(/never used to match or rank you/)).toBeInTheDocument()
   })
 
   describe('changing levels on the page', () => {

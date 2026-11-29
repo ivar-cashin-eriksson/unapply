@@ -71,3 +71,11 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   keeps its category, and an added one takes the taxonomy's. Only a skill the
   taxonomy doesn't know takes a category from a review sheet (the CLI and the
   internal app); from the web app it has none ("Other").
+- **Personality is for people, never for ranking** (2026-11-29, issue #77): a
+  candidate can say what they are like as a person (personality, interests,
+  family, anything else) in their own words, in the Review's "About you" tab.
+  These notes are never used to match, rank, score or estimate anything, and are
+  never sent to a model (scorers, estimation, questions, Ask) nor to the MCP agent.
+  Employers see them only once they reveal the candidate, like awards: things such
+  as family can identify someone and invite bias. They are not extracted from the
+  material: only what the candidate writes there is shown.

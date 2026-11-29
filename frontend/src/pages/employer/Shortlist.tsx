@@ -28,6 +28,7 @@ import { AskPanel } from '@/components/AskPanel'
 import { CandidateAvatar } from '@/components/CandidateAvatar'
 import { Counts } from '@/components/Counts'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
+import { PersonalNoteList } from '@/components/PersonalNoteList'
 import { SpiderChart, type Series } from '@/components/SpiderChart'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
@@ -556,6 +557,15 @@ function CandidateCard({
               <section className="space-y-2" aria-label="Awards and certifications">
                 <h4 className="text-sm font-medium">Awards and certifications</h4>
                 <AchievementList achievements={candidate.achievements} />
+              </section>
+            )}
+            {candidate.personal_notes.length > 0 && (
+              <section className="space-y-2" aria-label="About them">
+                <h4 className="text-sm font-medium">About them</h4>
+                <p className="text-xs text-muted-foreground">
+                  In their own words, to get a feeling for who they are. Never used to rank them.
+                </p>
+                <PersonalNoteList notes={candidate.personal_notes} />
               </section>
             )}
           </div>

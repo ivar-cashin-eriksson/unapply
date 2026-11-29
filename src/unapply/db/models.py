@@ -176,6 +176,21 @@ class AchievementRow(Base):
     evidence_ids: Mapped[list[str]] = mapped_column(default=list)
 
 
+class PersonalNoteRow(Base):
+    """A note about the candidate as a person (`PersonalNote`)."""
+
+    __tablename__ = "personal_notes"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete=CASCADE), primary_key=True
+    )
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    position: Mapped[int] = mapped_column(Integer)
+    # "trait", "interest", "family" or "other" (`PersonalKind`).
+    kind: Mapped[str] = mapped_column(String(32))
+    text: Mapped[str] = mapped_column(Text)
+
+
 class CandidateSkillRow(Base):
     """A skill with the candidate's own level and the estimate (`Skill`).
 

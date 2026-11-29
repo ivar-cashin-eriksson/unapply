@@ -2,7 +2,8 @@
 
 `export_review_sheet` writes a YAML sheet the candidate edits in any editor: their
 own level per skill, what to remove, corrections to experiences, skills to add,
-their awards and certifications, and whether they approve. `apply_review_sheet` checks the sheet and returns the reviewed
+their awards and certifications, notes about themselves as a person, and whether
+they approve. `apply_review_sheet` checks the sheet and returns the reviewed
 profile. Skills the candidate adds are recorded as their own statements, in a source
 of kind `interview`, so they stay distinguishable from evidence found in documents.
 A document the candidate attaches to an added skill or to an award or certification
@@ -25,6 +26,8 @@ from unapply.schemas import (
     AchievementKind,
     DatePrecision,
     Evidence,
+    PersonalKind,
+    PersonalNote,
     Preferences,
     Profile,
     Skill,
@@ -38,6 +41,9 @@ from unapply.taxonomy import canonical_skill, default_taxonomy, normalise_skill_
 
 LEVELS = "1 aware, 2 basic, 3 working, 4 advanced, 5 expert"
 CATEGORIES = ", ".join(c.value for c in SkillCategory)
+PERSONAL_KINDS = ", ".join(k.value for k in PersonalKind)
+# The longest personal note, in characters: a few sentences, not a cover letter.
+MAX_PERSONAL_NOTE_CHARS = 500
 # The locator of evidence that is a document the candidate attached in the review.
 ATTACHED = "attached in the review"
 
@@ -98,6 +104,14 @@ class _AchievementRow(_Strict):
     documents: list[str] = Field(default_factory=list)
 
 
+class _PersonalRow(_Strict):
+    # Empty for a note the candidate adds.
+    id: str | None = None
+    keep: bool = True
+    kind: PersonalKind = PersonalKind.OTHER
+    text: str = ""
+
+
 class _Sheet(_Strict):
     profile: str
     approve: bool = False
@@ -107,6 +121,7 @@ class _Sheet(_Strict):
     skills: list[_SkillRow] = Field(default_factory=list)
     add_skills: list[_NewSkill] | None = None
     achievements: list[_AchievementRow] | None = None
+    personal_notes: list[_PersonalRow] | None = None
 
 
 def export_review_sheet(profile: Profile) -> str:
@@ -132,6 +147,9 @@ def export_review_sheet(profile: Profile) -> str:
         "# experiences: correct anything, dates as YYYY or YYYY-MM.",
         "# achievements: your awards and certifications. Add one without an `id`;",
         "#   `kind` is award or certification, `received` YYYY or YYYY-MM.",
+        "# personal_notes: you as a person, in your own words: traits, interests,",
+        f"#   family or anything else (`kind`: {PERSONAL_KINDS}). Employers see",
+        "#   them only once they reveal you, and they are never used to rank you.",
         "# add_skills: skills that are missing. Give each a `note` saying where you",
         "#   used it; notes are kept as your own statements. A skill's category is",
         "#   unapply's: give a `category` only for a skill it doesn't know.",
@@ -160,6 +178,7 @@ def export_review_sheet(profile: Profile) -> str:
         ]
         out += [f"    # {q}" for q in _evidence_lines(x.evidence_ids, quotes)]
     out += _achievement_lines(profile, quotes)
+    out += _personal_lines(profile)
 
     out += ["", "skills:"]
     for s in profile.skills:
@@ -208,6 +227,20 @@ def _achievement_lines(profile: Profile, quotes: dict) -> list[str]:
     return out
 
 
+def _personal_lines(profile: Profile) -> list[str]:
+    """Write the sheet's `personal_notes` section, with an example to copy."""
+    out = ["", "personal_notes:"]
+    for n in profile.personal_notes:
+        out += [
+            f"  - id: {n.id}",
+            "    keep: true",
+            f"    kind: {n.kind.value}",
+            f"    text: {_s(n.text)}",
+        ]
+    out += ["  # - kind: interest", '  #   text: "I bake sourdough at weekends."']
+    return out
+
+
 def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     """Apply an edited review sheet to the profile it was exported from.
 
@@ -227,7 +260,8 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
         only if the taxonomy doesn't know the skill. It is approved, with the current time, if the sheet says
         `approve: true`; otherwise any earlier approval is cleared. A sheet
         without `achievements` leaves the awards and certifications as they are;
-        with it, they are the ones listed and kept, in that order. Evidence no
+        with it, they are the ones listed and kept, in that order; the same goes
+        for `personal_notes`, where a note left empty is dropped. Evidence no
         longer referenced is dropped; every source is kept. Skill names are
         canonical (see `unapply.taxonomy`): skills that turn out to be synonyms are
         merged, and an added skill that is a synonym of a kept one is refused.
@@ -331,6 +365,12 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
         else list(profile.achievements)
     )
 
+    personal_notes = (
+        _personal_notes(profile, sheet.personal_notes or [])
+        if "personal_notes" in sheet.model_fields_set
+        else list(profile.personal_notes)
+    )
+
     return _pruned(
         profile.model_copy(
             update={
@@ -339,6 +379,7 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
                 "experiences": new_experiences,
                 "skills": sorted(new_skills, key=lambda s: s.name),
                 "achievements": achievements,
+                "personal_notes": personal_notes,
                 "sources": sources,
                 "evidence": evidence,
                 "approved_by_candidate_at": datetime.now() if sheet.approve else None,
@@ -423,6 +464,35 @@ def _achievements(
             result.append(known[row.id].model_copy(update=fields))
         else:
             result.append(Achievement(**fields))
+    return result
+
+
+def _personal_notes(profile: Profile, rows: list[_PersonalRow]) -> list[PersonalNote]:
+    """Apply the sheet's personal notes: edits, removals and new ones.
+
+    A row with an `id` edits that note; one without adds a note. Notes left empty
+    are dropped: they say nothing.
+    """
+    known = {str(n.id): n for n in profile.personal_notes}
+    ids = [row.id for row in rows if row.id]
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        raise ReviewError(f"unknown personal note ids: {unknown}")
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    if duplicates:
+        raise ReviewError(f"personal notes listed more than once: {duplicates}")
+    result = []
+    for row in rows:
+        text = row.text.strip()
+        if not row.keep or not text:
+            continue
+        if len(text) > MAX_PERSONAL_NOTE_CHARS:
+            raise ReviewError(f"keep each note to {MAX_PERSONAL_NOTE_CHARS} characters")
+        fields = {"kind": row.kind, "text": text}
+        if row.id:
+            result.append(known[row.id].model_copy(update=fields))
+        else:
+            result.append(PersonalNote(**fields))
     return result
 
 
