@@ -324,12 +324,6 @@ function SkillItem({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 md:justify-end">
-            <CategorySelect
-              value={s.category}
-              label={`Category of ${named}`}
-              disabled={!s.keep}
-              onChange={(category) => onSet(i, { category })}
-            />
             <LevelPicker
               value={s.level}
               none="Not rated"
@@ -348,34 +342,6 @@ function SkillItem({
         </ul>
       )}
     </li>
-  )
-}
-
-function CategorySelect({
-  value,
-  onChange,
-  label,
-  disabled,
-}: {
-  value: SkillCategory | null
-  onChange: (c: SkillCategory) => void
-  label: string
-  disabled?: boolean
-}) {
-  return (
-    <Select value={value ?? undefined} onValueChange={(v) => onChange(v as SkillCategory)} disabled={disabled}>
-      <SelectTrigger size="sm" aria-label={label} className="w-36">
-        <SelectValue placeholder="Category" />
-      </SelectTrigger>
-      <SelectContent>
-        {CATEGORIES.map((c) => (
-          <SelectItem key={c.value} value={c.value}>
-            <CategoryDot category={c.value} />
-            {c.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
 
@@ -466,7 +432,7 @@ function Experiences({
   )
 }
 
-const NEW_SKILL: NewSkill = { name: '', category: 'technology', level: null, note: '' }
+const NEW_SKILL: NewSkill = { name: '', level: null, note: '' }
 
 function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: NewSkill[]) => void }) {
   const set = (i: number, patch: Partial<NewSkill>) =>
@@ -485,16 +451,12 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
       <ul className="space-y-3">
         {skills.map((s, i) => (
           <li key={i}>
-            <Card className={cn('py-0', categoryBorder(s.category))}>
-              <CardContent className="grid gap-4 p-5 sm:grid-cols-[1fr_auto]">
+            <Card className="py-0">
+              <CardContent className="grid gap-4 p-5">
                 <Field label="Skill">
                   {(id) => <Input id={id} value={s.name} placeholder="matlab" onChange={(e) => set(i, { name: e.target.value })} />}
                 </Field>
                 <div className="space-y-1.5">
-                  <span className="text-sm font-medium">Category</span>
-                  <CategorySelect value={s.category} label="Category of the new skill" onChange={(category) => set(i, { category })} />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
                   <span className="text-sm font-medium">Your level</span>
                   <LevelPicker
                     value={s.level}
@@ -503,12 +465,12 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
                     onChange={(level) => set(i, { level })}
                   />
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <Field label="Where you used it" hint="Required: a role, project or course, and when.">
                     {(id) => <Textarea id={id} rows={2} value={s.note} onChange={(e) => set(i, { note: e.target.value })} />}
                   </Field>
                 </div>
-                <div className="sm:col-span-2">
+                <div>
                   <Button
                     variant="ghost"
                     size="sm"

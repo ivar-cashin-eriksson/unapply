@@ -234,3 +234,32 @@ def test_invalid_achievements_are_refused(profile, rows, message):
 
     with pytest.raises(ReviewError, match=message):
         apply_review_sheet(profile, _edit(export_review_sheet(profile), change))
+
+
+def test_skill_categories_are_not_the_candidates_to_change(profile):
+    sheet = export_review_sheet(profile)
+    # Shown for reference only, as a comment.
+    assert "    # category: technology\n" in sheet
+
+    def change(d):
+        # An older sheet with a category still applies; the category is ignored.
+        d["skills"][1]["category"] = "domain"  # kafka
+        d["add_skills"] = [
+            # The taxonomy knows these: its category wins, or is used when none is given.
+            {"name": "python", "category": "domain", "note": "Thesis, 2018."},
+            {"name": "sql", "note": "Reports at work."},
+            # It doesn't know these: the sheet's category, or none.
+            {"name": "fortran", "category": "technology", "note": "Old models."},
+            {"name": "cobol", "note": "A bank, 1999."},
+        ]
+
+    reviewed = apply_review_sheet(profile, _edit(sheet, change))
+    category = {s.name: s.category for s in reviewed.skills}
+    assert category == {
+        "danish": SkillCategory.LANGUAGE,
+        "kafka": SkillCategory.TECHNOLOGY,
+        "python": SkillCategory.TECHNOLOGY,
+        "sql": SkillCategory.TECHNOLOGY,
+        "fortran": SkillCategory.TECHNOLOGY,
+        "cobol": None,
+    }

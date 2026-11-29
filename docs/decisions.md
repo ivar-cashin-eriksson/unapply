@@ -65,3 +65,9 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   under deep learning). A parent the candidate lacks isn't shown; the questions ask
   about it instead, and an answer adds it. A parent's estimate draws on its
   subskills' evidence too; its own level is never made up from theirs.
+- **A skill's category isn't the candidate's to change** (2026-11-29, issue #75):
+  candidates choose which skills they have, which they keep and their own levels,
+  not what kind of skill it is. The Review shows no category control; a kept skill
+  keeps its category, and an added one takes the taxonomy's. Only a skill the
+  taxonomy doesn't know takes a category from a review sheet (the CLI and the
+  internal app); from the web app it has none ("Other").

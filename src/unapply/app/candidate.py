@@ -282,7 +282,7 @@ def review_page(ws: Workspace) -> None:
             pd.DataFrame(forms.skill_rows(profile)),
             key=f"skills_{v}",
             hide_index=True,
-            disabled=["name", "evidence"],
+            disabled=["name", "category", "evidence"],
             column_order=["keep", "name", "level", "category", "evidence"],
             column_config={
                 "keep": st.column_config.CheckboxColumn("Keep", width="small"),

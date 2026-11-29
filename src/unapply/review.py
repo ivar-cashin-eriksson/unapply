@@ -31,7 +31,7 @@ from unapply.schemas import (
     SourceKind,
 )
 from unapply.sheet_yaml import load_sheet
-from unapply.taxonomy import canonical_skill, normalise_skill_name
+from unapply.taxonomy import canonical_skill, default_taxonomy, normalise_skill_name
 
 LEVELS = "1 aware, 2 basic, 3 working, 4 advanced, 5 expert"
 CATEGORIES = ", ".join(c.value for c in SkillCategory)
@@ -58,6 +58,8 @@ class _ExperienceRow(_Strict):
 
 class _SkillRow(_Strict):
     name: str
+    # Read so older sheets still apply, but ignored: a skill's category isn't the
+    # candidate's to change.
     category: SkillCategory | None = None
     level: int | None = Field(default=None, ge=1, le=5)
     keep: bool = True
@@ -65,7 +67,8 @@ class _SkillRow(_Strict):
 
 class _NewSkill(_Strict):
     name: str
-    category: SkillCategory
+    # Only for a skill the taxonomy doesn't know; the taxonomy's category wins.
+    category: SkillCategory | None = None
     level: int | None = Field(default=None, ge=1, le=5)
     note: str
 
@@ -123,7 +126,8 @@ def export_review_sheet(profile: Profile) -> str:
         "# achievements: your awards and certifications. Add one without an `id`;",
         "#   `kind` is award or certification, `received` YYYY or YYYY-MM.",
         "# add_skills: skills that are missing. Give each a `note` saying where you",
-        "#   used it; notes are kept as your own statements.",
+        "#   used it; notes are kept as your own statements. A skill's category is",
+        "#   unapply's: give a `category` only for a skill it doesn't know.",
         "# approve: set to true when the profile is right. Employers only see",
         "#   approved profiles.",
         "",
@@ -150,11 +154,11 @@ def export_review_sheet(profile: Profile) -> str:
         out += [f"    # {q}" for q in _evidence_lines(x.evidence_ids, quotes)]
     out += _achievement_lines(profile, quotes)
 
-    out += ["", f"# Categories: {CATEGORIES}.", "skills:"]
+    out += ["", "skills:"]
     for s in profile.skills:
         out += [
             f"  - name: {_s(s.name)}",
-            f"    category: {s.category.value if s.category else ''}",
+            f"    # category: {s.category.value if s.category else 'none'}",
             f"    level: {int(s.self_level) if s.self_level else ''}",
             "    keep: true",
         ]
@@ -162,6 +166,7 @@ def export_review_sheet(profile: Profile) -> str:
 
     out += [
         "",
+        f"# Categories: {CATEGORIES}.",
         "add_skills:",
         "  # - name: matlab",
         "  #   category: technology",
@@ -210,7 +215,9 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     -------
     Profile
         A new profile with the candidate's levels, removals, corrections and added
-        skills. It is approved, with the current time, if the sheet says
+        skills. Skill categories aren't the candidate's to change: a kept skill
+        keeps its category, and an added one takes the taxonomy's, or the sheet's
+        only if the taxonomy doesn't know the skill. It is approved, with the current time, if the sheet says
         `approve: true`; otherwise any earlier approval is cleared. A sheet
         without `achievements` leaves the awards and certifications as they are;
         with it, they are the ones listed and kept, in that order. Evidence no
@@ -275,7 +282,6 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
         [
             skills[name].model_copy(
                 update={
-                    "category": row.category,
                     "self_level": SkillLevel(row.level) if row.level else None,
                 }
             )
@@ -288,6 +294,7 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     evidence = list(profile.evidence)
     if sheet.add_skills:
         statement = Source(kind=SourceKind.INTERVIEW, uri="review sheet")
+        taxonomy = default_taxonomy()
         sources.append(statement)
         kept = {s.name for s in new_skills}
         for new in sheet.add_skills:
@@ -300,7 +307,9 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
             new_skills.append(
                 Skill(
                     name=name,
-                    category=new.category,
+                    category=known.category
+                    if (known := taxonomy.get(name)) and known.category
+                    else new.category,
                     self_level=SkillLevel(new.level) if new.level else None,
                     evidence_ids=[note.id],
                 )

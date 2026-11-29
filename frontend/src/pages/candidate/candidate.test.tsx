@@ -224,6 +224,15 @@ describe('review', () => {
     expect(screen.getByRole('checkbox', { name: 'Keep python' })).toBeInTheDocument()
   })
 
+  it("doesn't let the candidate change a skill's category", async () => {
+    const { user } = openReview()
+    await screen.findByRole('checkbox', { name: 'Keep python' })
+    expect(screen.queryByRole('combobox', { name: /^Category/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Add a skill' }))
+    expect(screen.queryByRole('combobox', { name: /^Category/ })).toBeNull()
+    expect(screen.queryByText('Category')).toBeNull()
+  })
+
   it('shows the quotes behind a skill when asked', async () => {
     const { user } = openReview()
     const python = (await screen.findByRole('checkbox', { name: 'Keep python' })).closest('li')!
@@ -265,7 +274,8 @@ describe('review', () => {
     expect(sent.experiences[0].end).toBe('2024-06')
     expect(sent.preferences.locations).toEqual(['Copenhagen', 'Aarhus'])
     expect(sent.preferences.work_modes).toEqual(['hybrid', 'remote'])
-    expect(sent.add_skills).toEqual([{ name: 'matlab', category: 'technology', level: 3, note: 'Thesis, 2018' }])
+    // A skill's category is unapply's, not the candidate's: none is sent (#75).
+    expect(sent.add_skills).toEqual([{ name: 'matlab', level: 3, note: 'Thesis, 2018' }])
   })
 
   it('groups experience by kind, and edits the right entry', async () => {
