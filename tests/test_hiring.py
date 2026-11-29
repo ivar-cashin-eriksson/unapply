@@ -288,6 +288,67 @@ def test_reveal_errors_and_the_quota(client):
     assert shortlist["counts"]["revealed"] == 10
 
 
+# Declining candidates
+
+
+def test_the_employer_declines_a_candidate_and_takes_it_back(client, repo):
+    job = ok(client.post("/demos/shortlist"), 201)["name"]
+    ranking = ok(client.post(f"/jobs/{job}/match"))["candidates"]
+    first, second = (c["profile_id"] for c in ranking[:2])
+    path = f"/jobs/{job}/candidates/{first}/decline"
+
+    declined = ok(client.post(path), 201)
+    assert declined["profile_id"] == first and declined["declined_at"]
+    assert declined["stage"] == "connected"
+    # Declining again changes nothing.
+    assert ok(client.post(path))["declined_at"] == declined["declined_at"]
+    shortlist = ok(client.get(f"/jobs/{job}/shortlist"))
+    by_id = {c["profile_id"]: c for c in shortlist["candidates"]}
+    assert by_id[first]["progress"]["declined_at"] == declined["declined_at"]
+    assert by_id[second]["progress"]["declined_at"] is None
+    # Still ranked and still connected: only taken off the employer's list.
+    assert first in [c["profile_id"] for c in shortlist["ranking"]["candidates"]]
+    assert shortlist["counts"]["connected"] == len(ranking)
+
+    undone = ok(client.delete(path))
+    assert undone["declined_at"] is None
+    assert ok(client.delete(path))["declined_at"] is None
+    assert card(client, job, first)["progress"]["declined_at"] is None
+
+    job_id = repo.job(job).id
+    kinds = [e.kind for e in repo.audit_log(job_id) if e.profile_id == UUID(first)]
+    assert kinds[-2:] == [AuditKind.DECLINE, AuditKind.UNDO_DECLINE]
+    assert all(e.payload == {} for e in repo.audit_log(job_id, AuditKind.DECLINE))
+
+
+def test_a_revealed_candidate_can_be_declined_and_keeps_their_progress(client):
+    job = board(client)[0]
+    name, profile_id = john_on(client, job)
+    ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+    ok(client.post(f"/jobs/{job}/candidates/{profile_id}/request-application"), 201)
+    declined = ok(client.post(f"/jobs/{job}/candidates/{profile_id}/decline"), 201)
+    assert declined["stage"] == "requested" and declined["revealed_at"]
+    shown = card(client, job, profile_id)
+    assert shown["contact"]["name"] == "John Doe"
+    assert shown["progress"]["declined_at"] == declined["declined_at"]
+    # The candidate stays connected and can still answer.
+    assert connection(client, name, job)["stage"] == "requested"
+    ok(client.post(f"/candidates/{name}/applications/{job}/decline"))
+    assert card(client, job, profile_id)["progress"]["stage"] == "declined"
+
+
+def test_declining_errors(client):
+    job = ok(client.post("/demos/shortlist"), 201)["name"]
+    ranking = ok(client.post(f"/jobs/{job}/match"))["candidates"]
+    stranger = uuid4()
+    assert client.post(f"/jobs/{job}/candidates/{stranger}/decline").status_code == 404
+    assert (
+        client.delete(f"/jobs/{job}/candidates/{stranger}/decline").status_code == 404
+    )
+    first = ranking[0]["profile_id"]
+    assert client.post(f"/jobs/nothing/candidates/{first}/decline").status_code == 404
+
+
 def test_pool_candidates_see_their_connection_to_demo_jobs(client):
     job = ok(client.post("/demos/shortlist"), 201)["name"]
     ranking = ok(client.post(f"/jobs/{job}/match"))["candidates"]

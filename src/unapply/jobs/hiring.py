@@ -14,6 +14,11 @@ An employer's actions on a candidate go in one order:
 
 Each step is kept in one `Progress` per candidate and job. Once revealed, a candidate
 can't withdraw their connection (see `unapply.jobs.board.withdraw`).
+
+At any step, the employer can also **decline** a candidate, to take them off the
+shortlist, and take that back. The candidate stays connected and nothing else
+changes: their progress, messages and application stay as they were. Each decline,
+and each undoing of one, goes in the audit log.
 """
 
 from __future__ import annotations
@@ -28,7 +33,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, computed_field
 
 from unapply.jobs.board import connected
-from unapply.matching.audit import reveal_entry
+from unapply.matching.audit import decline_entry, reveal_entry
 
 if TYPE_CHECKING:
     from unapply.db.repository import Repository
@@ -353,6 +358,54 @@ def answer(
         files if applied else (),
     )
     return repo.progress(candidate, job) or current
+
+
+def decline_candidate(
+    repo: Repository, job: str, profile_id: UUID, *, undo: bool = False
+) -> tuple[datetime | None, bool]:
+    """Decline a connected candidate, taking them off the shortlist, or undo that.
+
+    The candidate stays connected; their progress and messages stay as they were.
+    Each change goes in the audit log. Declining again, or undoing when not
+    declined, changes nothing.
+
+    Parameters
+    ----------
+    repo : Repository
+        The database.
+    job : str
+        The job.
+    profile_id : UUID
+        The candidate, as the shortlist shows them.
+    undo : bool, optional
+        Take an earlier decline back instead.
+
+    Returns
+    -------
+    tuple of (datetime or None) and bool
+        When the candidate was declined (None if not, after an undo), and whether
+        anything changed just now.
+
+    Raises
+    ------
+    NotOnJob
+        If no connected candidate has that profile.
+    HiringError
+        If the job has no rubric yet.
+    """
+    candidate = candidate_on_job(repo, job, profile_id)
+    found = repo.job(job)
+    if found is None:
+        raise HiringError("the job has no rubric yet")
+    current = repo.declines(job=job, candidate=candidate).get((candidate, job))
+    if (current is None) == undo:
+        return current, False
+    declined_at = None if undo else datetime.now()
+    repo.save_decline(candidate, job, declined_at)
+    repo.append_audit(
+        decline_entry(found, profile_id, repo.profile(candidate), undo=undo)
+    )
+    return declined_at, True
 
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")

@@ -10,7 +10,9 @@ enough to check a ranking later without trusting anything else in the database:
 - a **ranking** entry: the rubric version used, in full, and each ranked match in
   full, with its rank and total;
 - a **reveal** entry: an employer saw who a candidate is, with the profile version
-  revealed and where payment would have been taken (see `unapply.jobs.hiring`).
+  revealed and where payment would have been taken (see `unapply.jobs.hiring`);
+- a **decline** entry, and an **undo_decline** entry: an employer declined a
+  candidate, or took that back, with the profile version.
 
 `reproduce_ranking` ranks a ranking entry's matches again with its rubric, and
 `check_ranking` says whether that gives back the recorded ranking and agrees with
@@ -39,6 +41,8 @@ class AuditKind(StrEnum):
     MATCH = "match"
     RANKING = "ranking"
     REVEAL = "reveal"
+    DECLINE = "decline"
+    UNDO_DECLINE = "undo_decline"
 
 
 class AuditEntry(BaseModel):
@@ -50,7 +54,7 @@ class AuditEntry(BaseModel):
         Given by the database when the entry is stored, in the order entries were
         recorded; None before.
     kind : AuditKind
-        A match, a ranking or a reveal.
+        A match, a ranking, a reveal, or a decline or its undoing.
     job_id : UUID
         The `Job.id`.
     rubric_version : int
@@ -59,23 +63,24 @@ class AuditEntry(BaseModel):
         `content_hash` of that rubric version.
     scorer : str
         The scorer, "baseline" or "llm". A ranking of matches by several scorers
-        lists them all, sorted and separated by ", ". "employer" for a reveal.
+        lists them all, sorted and separated by ", ". "employer" for a reveal or a decline.
     model : str
         `Match.model`, such as "baseline-v1" or a model name. Several, like
-        `scorer`, for a ranking. "none" for a reveal.
+        `scorer`, for a ranking. "none" for a reveal or a decline.
     match_id : UUID or None
         The `Match.id` of a match entry; None for a ranking.
     profile_id : UUID or None
-        The `Profile.id` scored, for a match entry, or revealed, for a reveal;
+        The `Profile.id` scored, for a match entry, or revealed or declined;
         None for a ranking.
     profile_hash : str or None
-        `content_hash` of the profile scored or revealed: the profile version.
-        None for a ranking, and for a reveal of a profile since replaced.
+        `content_hash` of the profile scored, revealed or declined: the profile
+        version. None for a ranking, and for a profile since replaced.
     payload : dict
         For a match: "match" (the `Match`), "hard_filters" (name, outcome and
         reason of each) and "problems". For a ranking: "rubric" (the `Rubric`) and
         "ranking" (rank, total and the `Match`, best first). For a reveal:
-        "charge" (where payment would have been taken). JSON-ready.
+        "charge" (where payment would have been taken). Empty for a decline.
+        JSON-ready.
     recorded_at : datetime
         When the entry was made, local time.
     """
@@ -238,6 +243,42 @@ def reveal_entry(
         profile_id=profile_id,
         profile_hash=content_hash(profile) if same and profile else None,
         payload={"charge": json.loads(json.dumps(charge, default=str))},
+    )
+
+
+def decline_entry(
+    job: Job, profile_id: UUID, profile: Profile | None, *, undo: bool = False
+) -> AuditEntry:
+    """Make the audit entry for an employer declining a candidate, or undoing it.
+
+    Parameters
+    ----------
+    job : Job
+        The job, with its current rubric.
+    profile_id : UUID
+        The profile declined, as the shortlist showed it.
+    profile : Profile or None
+        The candidate's current profile, hashed if it is the one declined.
+    undo : bool, optional
+        Whether the employer took an earlier decline back.
+
+    Returns
+    -------
+    AuditEntry
+        The entry, not stored yet. It names no candidate: the profile id links it
+        to the matches.
+    """
+    same = profile is not None and profile.id == profile_id
+    return AuditEntry(
+        kind=AuditKind.UNDO_DECLINE if undo else AuditKind.DECLINE,
+        job_id=job.id,
+        rubric_version=job.rubric.version,
+        rubric_hash=content_hash(job.rubric),
+        scorer="employer",
+        model="none",
+        profile_id=profile_id,
+        profile_hash=content_hash(profile) if same and profile else None,
+        payload={},
     )
 
 

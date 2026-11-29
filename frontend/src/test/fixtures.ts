@@ -234,6 +234,7 @@ function person(id: string, levels: [SkillLevel | null, SkillLevel | null][]): S
       letter: '',
       files: [],
       unread_messages: 0,
+      declined_at: null,
     },
     contact: null,
   }

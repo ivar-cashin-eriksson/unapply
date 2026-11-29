@@ -627,7 +627,7 @@ def _audit(args: argparse.Namespace) -> int:
     finally:
         repo.engine.dispose()
     rankings = [e for e in log if e.kind is AuditKind.RANKING]
-    matches = len(log) - len(rankings)
+    matches = sum(e.kind is AuditKind.MATCH for e in log)
     print(
         f"{job.title} at {job.company}: {len(rankings)} rankings and {matches} "
         "matches in the audit log"

@@ -71,6 +71,10 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   keeps its category, and an added one takes the taxonomy's. Only a skill the
   taxonomy doesn't know takes a category from a review sheet (the CLI and the
   internal app); from the web app it has none ("Other").
+- **Employers can decline a candidate** (2026-11-29, issue #81): at any step, from
+  the shortlist, and take it back. A declined candidate is only taken off the
+  employer's list: they stay connected and ranked, and keep their progress and
+  messages. Each decline and undo goes in the audit log.
 - **Personality is for people, never for ranking** (2026-11-29, issue #77): a
   candidate can say what they are like as a person (personality, interests,
   family, anything else) in their own words, in the Review's "About you" tab.

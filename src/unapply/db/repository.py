@@ -35,6 +35,7 @@ from unapply.db.models import (
     ConsentRow,
     CriterionRow,
     CriterionScoreRow,
+    DeclineRow,
     EvidenceRow,
     ExperienceRow,
     IntentRow,
@@ -1116,6 +1117,77 @@ class Repository:
                 )
             rows = s.execute(query).all()
             return [_load_progress(s, row, c, j) for row, c, j in rows]
+
+    def save_decline(
+        self, candidate: str, job: str, declined_at: datetime | None
+    ) -> None:
+        """Record that the employer declined a candidate on a job, or take it back.
+
+        Parameters
+        ----------
+        candidate : str
+            The candidate.
+        job : str
+            The job.
+        declined_at : datetime or None
+            When the employer declined them, local time; None takes the decline
+            back.
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate or job.
+        """
+        with self.transaction() as s:
+            key = (_candidate(s, candidate).id, _job(s, job).id)
+            row = s.get(DeclineRow, key)
+            if declined_at is None:
+                if row is not None:
+                    s.delete(row)
+            elif row is None:
+                s.add(
+                    DeclineRow(
+                        candidate_id=key[0], job_id=key[1], declined_at=declined_at
+                    )
+                )
+            else:
+                row.declined_at = declined_at
+
+    def declines(
+        self, job: str | None = None, candidate: str | None = None
+    ) -> dict[tuple[str, str], datetime]:
+        """List which candidates employers declined, and when.
+
+        Parameters
+        ----------
+        job : str or None, optional
+            Only on this job.
+        candidate : str or None, optional
+            Only this candidate's.
+
+        Returns
+        -------
+        dict of (str, str) to datetime
+            When each declined candidate was declined, by candidate and job name.
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate or job.
+        """
+        with self.transaction() as s:
+            query = (
+                select(DeclineRow.declined_at, CandidateRow.name, JobRow.name)
+                .join(CandidateRow, CandidateRow.id == DeclineRow.candidate_id)
+                .join(JobRow, JobRow.id == DeclineRow.job_id)
+            )
+            if job is not None:
+                query = query.where(DeclineRow.job_id == _job(s, job).id)
+            if candidate is not None:
+                query = query.where(
+                    DeclineRow.candidate_id == _candidate(s, candidate).id
+                )
+            return {(c, j): at for at, c, j in s.execute(query).all()}
 
     def application_file(
         self, candidate: str, job: str, file_id: int

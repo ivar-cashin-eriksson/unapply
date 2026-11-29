@@ -846,6 +846,10 @@ class EmployerProgress(BaseModel):
         Their application's files, once they applied.
     unread_messages : int
         Messages from the candidate the employer hasn't read; 0 before a reveal.
+    declined_at : datetime or None
+        When the employer declined the candidate, taking them off the shortlist;
+        None if they haven't. Apart from `stage`, whose "declined" is the
+        candidate declining to apply.
     """
 
     profile_id: UUID
@@ -856,6 +860,7 @@ class EmployerProgress(BaseModel):
     letter: str = ""
     files: list[ApplicationFile] = Field(default_factory=list)
     unread_messages: int = 0
+    declined_at: datetime | None = None
 
 
 class ShortlistCandidate(AnonymousCandidate):

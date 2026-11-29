@@ -428,6 +428,11 @@ export interface EmployerProgress {
   files: ApplicationFile[]
   /** Messages from the candidate the employer hasn't read. */
   unread_messages: number
+  /**
+   * When the employer declined the candidate, taking them off the shortlist; null if not. Apart from
+   * `stage`, whose "declined" is the candidate declining to apply.
+   */
+  declined_at: string | null
 }
 
 /** Who a candidate is: shown to an employer only once they reveal them. */
