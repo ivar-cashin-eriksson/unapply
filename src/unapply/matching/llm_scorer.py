@@ -2,7 +2,7 @@
 
 One call per candidate and job. The model sees the rubric's criteria and the
 candidate's anonymised profile: headline, roles, skills with their own and estimated
-levels, and every evidence quote with an id such as "E3". It never sees the
+levels, certifications (if any), and every evidence quote with an id such as "E3". It never sees the
 candidate's name or contact details (see `unapply.matching.anonymise`), nor where
 their material is stored. Cited evidence ids are checked to belong to the candidate;
 others are dropped.
@@ -20,7 +20,13 @@ from unapply.dates import format_partial_date
 from unapply.llm import StructuredLLM
 from unapply.matching.anonymise import redact
 from unapply.matching.scoring import ScoringResult
-from unapply.schemas import CriterionScore, Profile, Rubric, SourceKind
+from unapply.schemas import (
+    AchievementKind,
+    CriterionScore,
+    Profile,
+    Rubric,
+    SourceKind,
+)
 
 # The models below are the schema the model answers in. Their field descriptions are
 # sent to the model, so they are written as instructions.
@@ -127,8 +133,11 @@ def render_match_prompt(
     evidence_labels = {e.id: f"E{i}" for i, e in enumerate(profile.evidence, 1)}
     criterion_labels = {c.id: f"C{i}" for i, c in enumerate(rubric.criteria, 1)}
 
+    def plain(value: str) -> str:
+        return " ".join(redact(value, names).split())
+
     def text(value: str) -> str:
-        return escape(" ".join(redact(value, names).split()))
+        return escape(plain(value))
 
     def cited(ids: list[UUID]) -> str:
         return " ".join(evidence_labels[i] for i in ids if i in evidence_labels)
@@ -167,7 +176,26 @@ def render_match_prompt(
             )
         attributes += f" evidence={quoteattr(cited(s.evidence_ids))}"
         lines.append(f"<skill {attributes}/>")
-    lines += ["</skills>", "<evidence>"]
+    lines.append("</skills>")
+    certifications = [
+        a for a in profile.achievements if a.kind == AchievementKind.CERTIFICATION
+    ]
+    # Only sent when there are any, so other candidates' prompts don't change.
+    if certifications:
+        lines.append("<certifications>")
+        for a in certifications:
+            attributes = f"name={quoteattr(plain(a.name))}"
+            if a.issuer:
+                attributes += f" issuer={quoteattr(plain(a.issuer))}"
+            received = format_partial_date(a.received, a.received_precision)
+            if received:
+                attributes += f" received={quoteattr(received)}"
+            attributes += f" evidence={quoteattr(cited(a.evidence_ids))}"
+            lines.append(
+                f"<certification {attributes}>{text(a.description)}</certification>"
+            )
+        lines.append("</certifications>")
+    lines.append("<evidence>")
     for e in profile.evidence:
         kind = kinds[e.source_id]
         source = "candidate statement" if kind == SourceKind.INTERVIEW else kind.value

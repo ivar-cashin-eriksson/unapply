@@ -24,6 +24,13 @@ The material is in `<source>` elements, each with an `id` such as `S1`.
   Use the most specific conventional name the material supports, in lowercase. When
   the material supports both a specific and a general skill (YOLO and object
   detection), give both. Merge duplicates across sources.
+- **Achievements:** every award (prizes, scholarships, honours, competition results)
+  and certification (certificates and licences from an issuer) the material names,
+  such as an "Awards" or "Certifications" section or a LinkedIn certifications file.
+  One entry per achievement, with its name as the material gives it, the issuer and
+  the date if stated, and what it was for in `description` if the material says.
+  A certification can also be a skill of category `certification`; list it in both.
+  Merge duplicates across sources.
 - **Preferences:** only what the material states, such as locations the candidate is
   based in or wants to work in.
 
@@ -32,7 +39,7 @@ projects often show technologies and methods that a CV leaves out.
 
 ## Evidence rules
 
-- Every experience and every skill needs at least one piece of evidence: the `id` of
+- Every experience, skill and achievement needs at least one piece of evidence: the `id` of
   a source and a **verbatim** quote from it. Copy the quote character for character.
   Keep it short: the fragment that supports the claim, usually under 200 characters.
   Quotes are checked automatically, and quotes that are not in the source are

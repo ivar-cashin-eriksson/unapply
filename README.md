@@ -356,13 +356,14 @@ uv run unapply match fjord-grocery-demo --scorer llm --allow-api   # one paid ca
      own level, weighted by the estimate's confidence) against the criterion's
      minimum level, times a factor for how many document quotes back it. Evidence
      for a related skill counts through the taxonomy ("dbt" for "sql"), for less.
-     Criteria that name no skill aren't scored. The shortlist also shows the
+     A certification the candidate lists counts for its skill as level 3
+     (working). Criteria that name no skill aren't scored. The shortlist also shows the
      baseline on the candidate's own levels only ("Own rating") and on the
      estimated levels only ("Estimated from evidence") beside the total, which
      still sets the rank.
    - `llm`: one model call per candidate, which sees the criteria and the
-     anonymised profile (names, email addresses, phone numbers and links removed)
-     but never the hard filters. Cited evidence must be the candidate's.
+     anonymised profile (names, email addresses, phone numbers and links removed),
+     certifications included, but never the hard filters. Cited evidence must be the candidate's.
 3. **Ranking** by `Match.total`, the weighted mean of the criterion scores.
 
 4. **Audit log**: every match and every ranking is recorded in the append-only

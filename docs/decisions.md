@@ -33,10 +33,14 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   Messages are the candidate's personal data and part of their export.
 - **Awards and certifications** (2026-11-29, issue #41): candidates list them in
   their own Review tab; employers see them only once they reveal the candidate,
-  like role summaries, since their names can identify someone. They don't count in
-  matching yet, and extraction doesn't find them in material yet: the candidate
-  enters them. A certification can still also be a skill (category
-  `certification`) with a level.
+  like role summaries, since their names can identify someone. Certifications count
+  in matching (issue #66): the baseline counts one whose name maps to a criterion's
+  skill (or a skill whose evidence counts for it) as that skill at level 3, working,
+  with its quotes as evidence, and the LLM scorer sees them. Neither scorer names the
+  certification or its issuer in a reason, which employers see before a reveal.
+  Awards don't count. Extraction finds them in the material, each backed by a quote like
+  experiences (issue #65), and the candidate adds the rest. A certification can
+  still also be a skill (category `certification`) with a level.
 - **One look for skill levels** (2026-11-29, issue #45): a level is always shown as
   the same pill of five dots with its number and name ("4 Advanced"), and changed by
   opening that pill into the list of levels with their meanings. The candidate's own
