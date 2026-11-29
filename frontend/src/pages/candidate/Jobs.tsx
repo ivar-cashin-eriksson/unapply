@@ -31,6 +31,7 @@ import { AdText } from '@/components/AdText'
 import { Counts } from '@/components/Counts'
 import { FitBadge, FitSummary, MissedFilters } from '@/components/FitBadge'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
+import { SkillSearch } from '@/components/SkillSearch'
 import { StageBadge } from '@/components/StageBadge'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
@@ -366,20 +367,11 @@ export function JobBoard() {
                   </option>
                 ))}
             </Filter>
-            <Filter
+            <SkillSearch
               label="Skills in the ad"
-              value=""
-              onChange={(v) => v && setParams(withFilter(latest.current, 'skill', v))}
-              any="Add a skill"
-            >
-              {b.skills
-                .filter((s) => !params.getAll('skill').includes(s))
-                .map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-            </Filter>
+              skills={b.skills.filter((s) => !params.getAll('skill').includes(s))}
+              onPick={(s) => setParams(withFilter(latest.current, 'skill', s))}
+            />
           </div>
         )}
       </div>

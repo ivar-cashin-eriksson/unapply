@@ -183,13 +183,21 @@ describe('the job board', () => {
     ])
     await user.selectOptions(screen.getByLabelText('Work permit'), 'EU')
     await user.selectOptions(screen.getByLabelText('Vacancies'), '2')
-    await user.selectOptions(screen.getByLabelText('Skills in the ad'), 'python')
-    await user.selectOptions(screen.getByLabelText('Skills in the ad'), 'sql')
+    // Skills are a search: type, and pick one of the matches.
+    const skills = screen.getByRole('combobox', { name: 'Skills in the ad' })
+    expect(screen.queryByRole('option', { name: 'python' })).toBeNull()
+    await user.type(skills, 'py')
+    await user.click(screen.getByRole('option', { name: 'python' }))
+    expect(skills).toHaveValue('')
+    expect(skills).toHaveFocus()
+    await user.type(skills, 'sq{Enter}')
     await waitFor(() =>
       expect(search).toHaveBeenLastCalledWith({ work_permit: 'EU', min_vacancies: 2, skill: ['python', 'sql'] }),
     )
-    // A chosen skill leaves the list, and each filter shows as a chip.
-    expect(within(screen.getByLabelText('Skills in the ad')).queryByRole('option', { name: 'python' })).toBeNull()
+    // A chosen skill leaves the matches, and each filter shows as a chip.
+    await user.type(skills, 'py')
+    expect(screen.getByText('No skill matches “py”.')).toBeInTheDocument()
+    await user.clear(skills)
     const chips = screen.getByRole('list', { name: 'Active filters' })
     expect(within(chips).getAllByRole('listitem').map((c) => c.textContent)).toEqual([
       'Work permit: EU',

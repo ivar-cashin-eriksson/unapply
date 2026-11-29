@@ -454,7 +454,8 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
 
   // Advanced filters: skills the ads name (through the taxonomy), work permit, vacancies.
   await page.getByRole('button', { name: 'Advanced' }).click()
-  await page.getByLabel('Skills in the ad').selectOption('pytorch')
+  await page.getByRole('combobox', { name: 'Skills in the ad' }).fill('pyt')
+  await page.getByRole('option', { name: 'pytorch', exact: true }).click()
   await expect(jobs.getByRole('listitem')).toHaveCount(1)
   await expect(jobs.getByRole('link', { name: 'Senior Machine Learning Engineer' })).toBeVisible()
   const chips = page.getByRole('list', { name: 'Active filters' })
