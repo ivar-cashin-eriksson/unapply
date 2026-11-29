@@ -182,6 +182,11 @@ export const api = {
       'POST',
       `${j(name)}/candidates/${encodeURIComponent(profileId)}/request-application`,
     ),
+  /** Take a candidate off the shortlist, at any step; they stay connected. */
+  declineCandidate: (name: string, profileId: string) =>
+    json<EmployerProgress>('POST', `${j(name)}/candidates/${encodeURIComponent(profileId)}/decline`),
+  undoDeclineCandidate: (name: string, profileId: string) =>
+    json<EmployerProgress>('DELETE', `${j(name)}/candidates/${encodeURIComponent(profileId)}/decline`),
   /** Where the employer downloads a file of a candidate's application. */
   applicationFileUrl: (name: string, profileId: string, fileId: number) =>
     `${BASE}${j(name)}/candidates/${encodeURIComponent(profileId)}/files/${fileId}`,

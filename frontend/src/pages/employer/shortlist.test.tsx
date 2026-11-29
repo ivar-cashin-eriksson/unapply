@@ -288,6 +288,38 @@ describe('shortlist', () => {
     expect(other).toHaveAccessibleDescription('All reveals for this job are used')
   })
 
+  it('declines a candidate, taking them off the list, and takes it back', async () => {
+    const decline = vi.spyOn(api, 'declineCandidate').mockResolvedValue(shortlist().candidates[1].progress)
+    const undo = vi.spyOn(api, 'undoDeclineCandidate').mockResolvedValue(shortlist().candidates[1].progress)
+    const { load, user } = open()
+    await screen.findByRole('heading', { name: '3 ranked' })
+    await user.click(screen.getByRole('checkbox', { name: 'Compare Candidate B0B0' }))
+
+    const after = shortlist()
+    after.candidates[1].progress.declined_at = '2026-11-29T12:00:00'
+    load.mockResolvedValue(after)
+    await user.click(screen.getByRole('button', { name: 'Decline: Candidate B0B0' }))
+    expect(decline).toHaveBeenCalledWith('fjord-grocery', 'b0b0')
+    expect(await screen.findByText(/Candidate B0B0 is declined and off the list/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2 ranked' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Candidate B0B0' })).toBeNull()
+    // Off the comparison too.
+    expect(screen.getByText(/Tick “Compare” on up to 3 candidates/)).toBeInTheDocument()
+
+    // Folded away at the end, to take back.
+    const fold = screen.getByRole('button', { name: 'Declined by you · 1' })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await user.click(fold)
+    const list = screen.getByRole('list', { name: 'Declined by you' })
+    expect(within(list).getByRole('heading', { name: 'Candidate B0B0' })).toBeInTheDocument()
+    expect(within(list).queryByRole('button', { name: /Reveal/ })).toBeNull()
+    load.mockResolvedValue(shortlist())
+    await user.click(within(list).getByRole('button', { name: 'Undo decline: Candidate B0B0' }))
+    expect(undo).toHaveBeenCalledWith('fjord-grocery', 'b0b0')
+    expect(await screen.findByRole('heading', { name: '3 ranked' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Declined by you/ })).toBeNull()
+  })
+
   it('says why a step was refused', async () => {
     vi.spyOn(api, 'reveal').mockRejectedValue(new ApiError(409, 'all 10 reveals for this job are used'))
     const { user } = open()

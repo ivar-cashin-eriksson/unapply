@@ -2,7 +2,9 @@
 
 The employer's actions on a shortlisted candidate go in one order: reveal (see who
 they are), then request an application, which the candidate answers by applying or
-declining. Requesting is refused until the candidate is revealed. Connecting to a
+declining. Requesting is refused until the candidate is revealed. At any step, the
+employer can also decline a candidate, taking them off the shortlist, and undo that;
+the candidate stays connected. Connecting to a
 job is the candidate's consent to be revealed, so there is no accept step; no
 payment is taken, but where it would be, a charge intent is recorded, and each
 reveal goes in the audit log.
@@ -37,6 +39,7 @@ from unapply.jobs.hiring import (
     answer,
     candidate_on_job,
     contact_from_cv,
+    decline_candidate,
     request_application,
     reveal,
 )
@@ -85,6 +88,30 @@ def request_candidate_application(
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     response.status_code = status.HTTP_201_CREATED if new else status.HTTP_200_OK
     return employer_progress(progress, profile_id, _unread(ctx, progress))
+
+
+@router.post("/jobs/{job}/candidates/{profile_id}/decline")
+def employer_decline(
+    job: str, profile_id: UUID, ctx: Ctx, response: Response
+) -> EmployerProgress:
+    """Decline a connected candidate: take them off the shortlist, at any step.
+
+    They stay connected, and their progress and messages stay as they were; the
+    candidate isn't told. The decline goes in the audit log. Declining again changes
+    nothing (200 instead of 201).
+    """
+    return _decline(ctx, job, profile_id, response, undo=False)
+
+
+@router.delete("/jobs/{job}/candidates/{profile_id}/decline")
+def employer_undo_decline(
+    job: str, profile_id: UUID, ctx: Ctx, response: Response
+) -> EmployerProgress:
+    """Take a decline back: the candidate is on the shortlist again.
+
+    Goes in the audit log. Undoing when not declined changes nothing.
+    """
+    return _decline(ctx, job, profile_id, response, undo=True)
 
 
 @router.get("/jobs/{job}/candidates/{profile_id}/files/{file_id}")
@@ -169,7 +196,10 @@ def own_application_file(name: str, job: str, file_id: int, ctx: Ctx) -> Respons
 
 
 def employer_progress(
-    progress: Progress | None, profile_id: UUID, unread_messages: int = 0
+    progress: Progress | None,
+    profile_id: UUID,
+    unread_messages: int = 0,
+    declined_at: datetime | None = None,
 ) -> EmployerProgress:
     """Describe a candidate's progress as the employer sees it: no names.
 
@@ -181,6 +211,8 @@ def employer_progress(
         The candidate, as the shortlist shows them.
     unread_messages : int, optional
         Messages from the candidate the employer hasn't read.
+    declined_at : datetime or None, optional
+        When the employer declined the candidate, if they did.
 
     Returns
     -------
@@ -188,7 +220,7 @@ def employer_progress(
         The stage and its times, and the application once sent.
     """
     if progress is None:
-        return EmployerProgress(profile_id=profile_id)
+        return EmployerProgress(profile_id=profile_id, declined_at=declined_at)
     applied = progress.answer == "applied"
     return EmployerProgress(
         profile_id=profile_id,
@@ -199,6 +231,7 @@ def employer_progress(
         letter=progress.letter if applied else "",
         files=progress.files if applied else [],
         unread_messages=unread_messages,
+        declined_at=declined_at,
     )
 
 
@@ -323,6 +356,26 @@ def _checked(files: list[UploadFile]) -> list[tuple[str, bytes]]:
             )
         checked.append((filename, content))
     return checked
+
+
+def _decline(
+    ctx: Context, job: str, profile_id: UUID, response: Response, *, undo: bool
+) -> EmployerProgress:
+    """Decline a candidate or undo it, and describe their progress afterwards."""
+    try:
+        declined_at, changed = decline_candidate(ctx.repo, job, profile_id, undo=undo)
+        candidate = candidate_on_job(ctx.repo, job, profile_id)
+    except NotOnJob as e:
+        raise _not_on_job() from e
+    except HiringError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    if not undo:
+        response.status_code = (
+            status.HTTP_201_CREATED if changed else status.HTTP_200_OK
+        )
+    progress = ctx.repo.progress(candidate, job)
+    unread = _unread(ctx, progress) if progress else 0
+    return employer_progress(progress, profile_id, unread, declined_at)
 
 
 def _unread(ctx: Context, progress: Progress) -> int:

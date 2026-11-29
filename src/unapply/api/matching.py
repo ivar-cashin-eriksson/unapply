@@ -145,7 +145,8 @@ def shortlist(
     declined). Until the employer reveals a candidate, their quotes are left out:
     each criterion score says how many support it. Once revealed, their name,
     contact details and quotes are included, and how many of their messages the
-    employer hasn't read. No model is called.
+    employer hasn't read. Candidates the employer declined are included, with when,
+    so the frontend can set them apart and offer to undo it. No model is called.
     """
     job, ranked = _stored(ctx, name, scorer, version)
     ranking = _ranking(ctx, name, job, scorer, ranked, {})
@@ -156,6 +157,11 @@ def shortlist(
         for pid in ctx.repo.profile_ids(p.candidate)
     }
     unread = ctx.repo.unread_messages("candidate", job=name)
+    declined = {
+        pid: at
+        for (candidate, _), at in ctx.repo.declines(job=name).items()
+        for pid in ctx.repo.profile_ids(candidate)
+    }
     candidates = []
     for r in ranking.candidates:
         profile = ctx.repo.profile_by_id(r.profile_id)
@@ -177,6 +183,7 @@ def shortlist(
                     found,
                     profile.id,
                     unread.get((found.candidate, name), 0) if found else 0,
+                    declined.get(profile.id),
                 ),
                 contact=contact(ctx, found.candidate) if found and revealed else None,
             )

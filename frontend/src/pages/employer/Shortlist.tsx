@@ -15,11 +15,13 @@ import {
   Quote,
   RefreshCw,
   Sparkles,
+  Undo2,
+  UserX,
   Users,
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
@@ -187,6 +189,26 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
     if (slot !== undefined) setCompared([...compared, { id, slot }])
   }
 
+  /** Decline a candidate, taking them off the list, or take that back. */
+  async function decline(candidate: ShortlistCandidate, undo = false) {
+    const who = candidate.contact?.name ?? candidate.alias
+    try {
+      if (undo) {
+        await api.undoDeclineCandidate(name, candidate.profile_id)
+        toast.success(`${who} is back on the shortlist.`)
+      } else {
+        await api.declineCandidate(name, candidate.profile_id)
+        setCompared(compared.filter((c) => c.id !== candidate.profile_id))
+        toast.success(`${who} is declined and off the list. They stay connected and aren't told.`, {
+          action: { label: 'Undo', onClick: () => void decline(candidate, true) },
+        })
+      }
+      await reload()
+    } catch (e) {
+      toast.error(describeError(e))
+    }
+  }
+
   /** The employer's next step on a candidate: reveal, then request an application. */
   async function next(candidate: ShortlistCandidate) {
     const stage = candidate.progress.stage
@@ -241,12 +263,16 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
         onCompare={() => toggle(c.profile_id)}
         revealsLeft={reveals < data.reveal_quota}
         onNext={() => next(c)}
+        onDecline={(undo) => decline(c, undo)}
         onRead={() => void reload()}
       />
     )
   }
-  const passing = data.ranking.candidates.filter((r) => r.passed_hard_filters)
-  const failing = data.ranking.candidates.filter((r) => !r.passed_hard_filters)
+  const isDeclined = (r: RankedCandidate) => Boolean(people.get(r.profile_id)?.progress.declined_at)
+  const listed = data.ranking.candidates.filter((r) => !isDeclined(r))
+  const declined = data.ranking.candidates.filter(isDeclined)
+  const passing = listed.filter((r) => r.passed_hard_filters)
+  const failing = listed.filter((r) => !r.passed_hard_filters)
 
   const series: Series[] = compared.flatMap(({ id, slot }) => {
     const c = people.get(id)
@@ -258,7 +284,7 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
       <section aria-labelledby="ranked" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="ranked" className="text-lg font-semibold">
-            {data.ranking.candidates.length} ranked
+            {listed.length} ranked
           </h2>
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground">
@@ -290,6 +316,7 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
             </ol>
           </>
         )}
+        {declined.length > 0 && <Declined count={declined.length}>{declined.map(card)}</Declined>}
       </section>
 
       <aside className="lg:sticky lg:top-6 lg:self-start">
@@ -331,6 +358,36 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
   )
 }
 
+/** The candidates the employer declined, folded away at the end of the list, to take back if need be. */
+function Declined({ count, children }: { count: number; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="space-y-3 pt-4">
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-expanded={open}
+        aria-controls="declined"
+        className="text-muted-foreground"
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronDown className={cn('transition-transform', open && 'rotate-180')} aria-hidden />
+        Declined by you · {count}
+      </Button>
+      {open && (
+        <div id="declined" className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Off your list, but still connected to the job. They aren't told, and you can take a decline back.
+          </p>
+          <ol className="space-y-3 opacity-80" aria-label="Declined by you">
+            {children}
+          </ol>
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface CardProps {
   ranked: RankedCandidate
   candidate: ShortlistCandidate
@@ -341,6 +398,8 @@ interface CardProps {
   onCompare: () => void
   revealsLeft: boolean
   onNext: () => Promise<void>
+  /** Declines the candidate, or with `undo`, takes that back. */
+  onDecline: (undo: boolean) => Promise<void>
   /** Called once the candidate's messages are read, to update the unread count. */
   onRead: () => void
 }
@@ -372,6 +431,7 @@ function CandidateCard({
   onCompare,
   revealsLeft,
   onNext,
+  onDecline,
   onRead,
 }: CardProps) {
   const { name: job } = useJob()
@@ -392,10 +452,17 @@ function CandidateCard({
   const threadId = `thread-${candidate.profile_id}`
   const askId = `ask-${candidate.profile_id}`
   const who = candidate.contact?.name ?? candidate.alias
+  const declined = Boolean(candidate.progress.declined_at)
 
   async function act() {
     setBusy(true)
     await onNext()
+    setBusy(false)
+  }
+
+  async function toggleDecline() {
+    setBusy(true)
+    await onDecline(declined)
     setBusy(false)
   }
   const StepIcon = busy ? Loader2 : step.icon
@@ -430,6 +497,7 @@ function CandidateCard({
               {STAGE_BADGE[stage] && (
                 <Badge variant={stage === 'declined' ? 'outline' : 'secondary'}>{STAGE_BADGE[stage]}</Badge>
               )}
+              {declined && <Badge variant="outline">Declined by you</Badge>}
               <UnreadBadge count={candidate.progress.unread_messages} />
             </div>
             {candidate.contact && <ContactLine contact={candidate.contact} />}
@@ -511,18 +579,36 @@ function CandidateCard({
             </Button>
           )}
           <span className="flex-1" />
-          <WhyDisabled reason={quotaUsed && 'All reveals for this job are used'}>
-            <Button
-              size="sm"
-              variant={step.action ? 'default' : 'ghost'}
-              disabled={busy || !step.action || quotaUsed}
-              aria-label={`${step.label}: ${candidate.contact?.name ?? candidate.alias}`}
-              onClick={act}
-            >
-              <StepIcon className={cn(busy && 'animate-spin')} aria-hidden />
-              {step.label}
+          {declined ? (
+            <Button size="sm" variant="outline" disabled={busy} aria-label={`Undo decline: ${who}`} onClick={toggleDecline}>
+              <Undo2 aria-hidden /> Undo decline
             </Button>
-          </WhyDisabled>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                aria-label={`Decline: ${who}`}
+                className="text-muted-foreground"
+                onClick={toggleDecline}
+              >
+                <UserX aria-hidden /> Decline
+              </Button>
+              <WhyDisabled reason={quotaUsed && 'All reveals for this job are used'}>
+                <Button
+                  size="sm"
+                  variant={step.action ? 'default' : 'ghost'}
+                  disabled={busy || !step.action || quotaUsed}
+                  aria-label={`${step.label}: ${candidate.contact?.name ?? candidate.alias}`}
+                  onClick={act}
+                >
+                  <StepIcon className={cn(busy && 'animate-spin')} aria-hidden />
+                  {step.label}
+                </Button>
+              </WhyDisabled>
+            </>
+          )}
         </div>
 
         {talking && (

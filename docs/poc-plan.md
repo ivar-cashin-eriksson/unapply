@@ -158,6 +158,11 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   sees and downloads the application. Progress is stored per candidate and job
   (`job_progress`, `application_files`, migration `0008`). The early intents stay
   as history.
+- Done (issue #81): **Decline** on any card, at any step, takes the candidate off
+  the shortlist; they are folded away at the end under "Declined by you", where the
+  employer can undo it. The candidate stays connected, nothing else changes, and
+  they aren't told. Each decline and undo goes in the audit log (`declines`
+  table, migration `0012`).
 - Done (task 26, `src/unapply/jobs/ask.py`, `src/unapply/api/ask.py`): **Ask** on a
   revealed candidate's card: the employer asks in plain language and a model answers
   from that candidate's own material only (headline, roles, skills with their own

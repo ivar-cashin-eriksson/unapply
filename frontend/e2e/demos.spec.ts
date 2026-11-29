@@ -297,6 +297,23 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   await expect(first.getByRole('button', { name: /^Waiting for application: / })).toBeDisabled()
   await expect(page.getByRole('group', { name: 'How far candidates got' })).toContainText('1 asked to apply')
 
+  // Decline one who fails a hard filter: off the list, folded away at the end, and back.
+  const last = failing.getByRole('listitem').last()
+  const declinedAlias = (await last.getByRole('heading', { level: 3 }).textContent())!
+  await last.getByRole('button', { name: `Decline: ${declinedAlias}` }).click()
+  await expect(page.getByText(/is declined and off the list/)).toBeVisible()
+  await expect(ranked).toHaveText('11 ranked')
+  await expect(failing.getByRole('listitem')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Declined by you · 1' }).click()
+  const declinedList = page.getByRole('list', { name: 'Declined by you' })
+  await expect(declinedList.getByRole('heading', { level: 3 })).toHaveText(declinedAlias)
+  await declinedList.scrollIntoViewIfNeeded()
+  await shot(page, '31-shortlist-declined', { fullPage: false })
+  await declinedList.getByRole('button', { name: `Undo decline: ${declinedAlias}` }).click()
+  await expect(ranked).toHaveText('12 ranked')
+  await expect(page.getByRole('button', { name: /^Declined by you/ })).toHaveCount(0)
+  await page.getByRole('heading', { name: 'Shortlist', exact: true }).scrollIntoViewIfNeeded()
+
   // The LLM scorer replays recorded answers in the demo, so it is free too.
   await page.getByRole('radio', { name: 'LLM' }).click()
   await expect(page.getByText(/replays recorded answers/)).toBeVisible()

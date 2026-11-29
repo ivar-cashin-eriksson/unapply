@@ -3,8 +3,8 @@
 The others are intents (employers' early reveal and application requests, kept as
 history), consents (which jobs a candidate opted in to), and each connected
 candidate's progress on a job (revealed, asked to apply, applied or declined) with
-the files of their application, and the messages between a revealed candidate and
-the employer.
+the files of their application, the messages between a revealed candidate and the
+employer, and the candidates an employer declined.
 
 The tables mirror the Pydantic schemas in `unapply.schemas`; `unapply.db.repository`
 converts between the two, so nothing else needs to know about the tables.
@@ -538,6 +538,25 @@ class ProgressRow(Base):
     answer: Mapped[str | None] = mapped_column(String(16))
     answered_at: Mapped[datetime | None] = mapped_column(DateTime)
     letter: Mapped[str] = mapped_column(Text, default="")
+
+
+class DeclineRow(Base):
+    """An employer declining a connected candidate on a job (`unapply.jobs.hiring`).
+
+    Kept apart from `ProgressRow`, which exists only from the reveal on, since a
+    candidate can be declined before they are revealed. Deleted when the employer
+    takes the decline back. The candidate stays connected.
+    """
+
+    __tablename__ = "declines"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete=CASCADE), primary_key=True
+    )
+    job_id: Mapped[UUID] = mapped_column(
+        ForeignKey("jobs.id", ondelete=CASCADE), primary_key=True, index=True
+    )
+    declined_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class ApplicationFileRow(Base):
