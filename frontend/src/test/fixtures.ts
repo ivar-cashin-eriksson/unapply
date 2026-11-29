@@ -114,6 +114,7 @@ export function profile(patch: Partial<CandidateProfile> = {}): CandidateProfile
     achievements: [],
     preferences: reviewForm().preferences,
     approved_by_candidate_at: '2026-11-02T10:00:00Z',
+    years_of_experience: 6.75,
     ...patch,
   }
 }

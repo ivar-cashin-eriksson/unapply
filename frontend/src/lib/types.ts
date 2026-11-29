@@ -108,6 +108,8 @@ export interface CandidateProfile {
   achievements: Achievement[]
   preferences: Preferences
   approved_by_candidate_at: string | null
+  /** Years of work as the jobs' experience filter counts them; null if no dated work. */
+  years_of_experience: number | null
 }
 
 export interface Extraction {

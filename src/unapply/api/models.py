@@ -16,7 +16,11 @@ from unapply.jobs.ask import MAX_HISTORY, MAX_QUESTION_CHARS, Turn
 from unapply.jobs.board import Listing, ListingCounts
 from unapply.jobs.hiring import ApplicationFile, Contact, Progress, Stage
 from unapply.jobs.messages import MAX_MESSAGE_CHARS, Message
-from unapply.matching.filters import ExperienceKind, experience_kind
+from unapply.matching.filters import (
+    ExperienceKind,
+    experience_kind,
+    years_of_experience,
+)
 from unapply.matching.shortlist import AnonymousCandidate, Intent
 from unapply.schemas import (
     Achievement,
@@ -171,6 +175,11 @@ class CandidateProfile(BaseModel):
         What the candidate wants from a job.
     approved_by_candidate_at : datetime or None
         When the candidate approved it; None for a draft.
+    years_of_experience : float or None
+        Years of work, counted as the jobs' "years of experience" filter counts
+        them (`unapply.matching.filters.years_of_experience`): overlapping roles
+        once, education and projects not at all. None if no work entry has a
+        start date. Worked out from the candidate's own dates, not an assessment.
     """
 
     id: UUID
@@ -182,6 +191,7 @@ class CandidateProfile(BaseModel):
     achievements: list[Achievement] = Field(default_factory=list)
     preferences: Preferences
     approved_by_candidate_at: datetime | None
+    years_of_experience: float | None = None
 
     @classmethod
     def of(cls, profile: Profile) -> CandidateProfile:
@@ -202,6 +212,7 @@ class CandidateProfile(BaseModel):
         )
         for x, entry in zip(profile.experiences, data["experiences"], strict=True):
             entry["kind"] = experience_kind(x)
+        data["years_of_experience"] = years_of_experience(profile)
         return cls.model_validate(data)
 
 
