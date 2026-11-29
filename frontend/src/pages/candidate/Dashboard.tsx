@@ -8,6 +8,7 @@ import { GroupSpider } from '@/components/GroupSpider'
 import { LevelChip } from '@/components/LevelChips'
 import { LevelDistribution } from '@/components/LevelDistribution'
 import { StageBadge } from '@/components/StageBadge'
+import { Stat } from '@/components/Stat'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
@@ -459,14 +460,4 @@ function SkillList({ label, skills }: { label: string; skills: string[] }) {
 /** A rate from 0 to 1 as a whole percentage; a dash when there is none. */
 function percent(rate: number | null): string {
   return rate === null ? '–' : `${Math.round(rate * 100)}%`
-}
-
-function Stat({ label, value, note }: { label: string; value: number | string; note?: string }) {
-  return (
-    <div className="rounded-xl border bg-card p-4">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-      {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
-    </div>
-  )
 }

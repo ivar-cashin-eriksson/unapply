@@ -21,6 +21,7 @@ from unapply.db.engine import database_url, init_db
 from unapply.db.repository import Repository
 from unapply.llm import API_SWITCH, ReplayLLM
 from unapply.matching.audit import AuditKind, check_ranking
+from unapply.matching.filters import years_of_experience
 from unapply.schemas import Match
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -485,6 +486,14 @@ def test_review_merges_synonyms_and_keeps_added_skills(client):
     names = [s["name"] for s in reviewed["skills"]]
     assert "matlab" in names
     assert review["skills"][0]["name"] not in names
+
+
+def test_profile_counts_years_of_work_as_the_filter_does(client, repo):
+    name = approved_demo(client)
+    shown = ok(client.get(f"/candidates/{name}/profile"))
+    years = years_of_experience(repo.profile(name))
+    assert years is not None and years > 0
+    assert shown["years_of_experience"] == pytest.approx(years)
 
 
 def test_review_adds_edits_and_removes_achievements(client):

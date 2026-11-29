@@ -396,6 +396,41 @@ describe('profile', () => {
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
   })
 
+  it('sums the profile up in numbers and charts its skills by area', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    renderApp('/candidates/john-doe/profile')
+
+    const stats = await screen.findByLabelText('Your profile in numbers')
+    expect(stats).toHaveTextContent('Skills3')
+    expect(stats).toHaveTextContent('2 with your level')
+    expect(stats).toHaveTextContent('Years of work6.8 years')
+    expect(stats).toHaveTextContent('Experience11 work')
+    expect(stats).toHaveTextContent('Awards and certifications0')
+
+    const areas = screen.getByRole('region', { name: 'Skills by area' })
+    expect(within(areas).getByRole('img', { name: /Technology 2, Method 1, Domain 0/ })).toBeInTheDocument()
+    expect(within(areas).getByTestId('shape-areas')).toBeInTheDocument()
+    const rows = within(areas).getAllByRole('row').slice(1)
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'Technology21',
+      'Method11',
+      'Domain00',
+      'Soft skill00',
+      'Language00',
+      'Certification00',
+    ])
+    expect(document.body.textContent).not.toMatch(ASSESSMENT)
+  })
+
+  it('says when there is no dated work to count years from', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(profile({ years_of_experience: null }))
+    renderApp('/candidates/john-doe/profile')
+    const stats = await screen.findByLabelText('Your profile in numbers')
+    expect(stats).toHaveTextContent('Years of work–No dated work yet')
+  })
+
   it('lists awards and certifications, newest first, and links to where they are edited', async () => {
     vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
     const achievement = {

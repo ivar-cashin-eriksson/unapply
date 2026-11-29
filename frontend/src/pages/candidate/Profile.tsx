@@ -1,19 +1,22 @@
-import { Award, BadgeCheck, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
+import { Award, BadgeCheck, ChartPie, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { AchievementList } from '@/components/AchievementList'
+import { AreaSpider } from '@/components/AreaSpider'
 import { CategoryHeading } from '@/components/CategoryColour'
 import { ContactCard } from '@/components/ContactCard'
 import { LevelChip } from '@/components/LevelChips'
+import { Stat } from '@/components/Stat'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { categoryBorder } from '@/lib/categoryColour'
-import { byKind, EXPERIENCE_KINDS } from '@/lib/experienceKind'
+import { byKind, EXPERIENCE_KINDS, KIND_ORDER } from '@/lib/experienceKind'
 import { api } from '@/lib/api'
 import { CATEGORIES, period, WORK_MODES } from '@/lib/format'
+import { skillsByArea, yearsText } from '@/lib/profileStats'
 import type { CandidateProfile, CandidateSkill, Experience, ExperienceKind } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
@@ -82,6 +85,8 @@ export function Profile() {
           </AlertDescription>
         </Alert>
       )}
+
+      <Statistics profile={profile} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
         <Card>
@@ -178,6 +183,61 @@ function ExperienceGroup({ kind, experiences }: { kind: ExperienceKind; experien
       </ol>
     </section>
   )
+}
+
+/**
+ * The profile in numbers: counts of what the candidate entered, and a spider chart
+ * of their skills by area. Counts only, never the assessment.
+ */
+function Statistics({ profile }: { profile: CandidateProfile }) {
+  const rated = profile.skills.filter((s) => s.self_level !== null).length
+  const kinds = KIND_ORDER.map((kind) => {
+    const n = profile.experiences.filter((x) => x.kind === kind).length
+    return n ? `${n} ${(n === 1 ? EXPERIENCE_KINDS[kind].label : EXPERIENCE_KINDS[kind].plural).toLowerCase()}` : null
+  }).filter(Boolean)
+  const awards = profile.achievements.filter((a) => a.kind === 'award').length
+  const certifications = profile.achievements.length - awards
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ChartPie className="size-4 text-primary" aria-hidden /> Your profile in numbers
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <dl aria-label="Your profile in numbers" className="grid gap-4 sm:grid-cols-2">
+          <Stat label="Skills" value={profile.skills.length} note={`${rated} with your level`} />
+          <Stat
+            label="Years of work"
+            value={yearsText(profile.years_of_experience)}
+            note={profile.years_of_experience === null ? 'No dated work yet' : 'Overlapping roles count once'}
+          />
+          <Stat label="Experience" value={profile.experiences.length} note={kinds.join(' · ') || undefined} />
+          <Stat
+            label="Awards and certifications"
+            value={profile.achievements.length}
+            note={
+              profile.achievements.length
+                ? `${count(awards, 'award')} · ${count(certifications, 'certification')}`
+                : undefined
+            }
+          />
+        </dl>
+        <section aria-label="Skills by area">
+          {/* Not a heading: it would read as a second "Skills" heading next to the section's. */}
+          <p className="mb-2 text-sm font-medium text-muted-foreground" aria-hidden>
+            Skills by area
+          </p>
+          <AreaSpider areas={skillsByArea(profile.skills)} />
+        </section>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** "1 award", "2 awards". */
+function count(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
 /** Awards and certifications, which employers see once they reveal the candidate. */
