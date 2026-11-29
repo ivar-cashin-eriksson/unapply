@@ -45,3 +45,8 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   all at once in one dialog, then they are saved through the review, so approval
   stays. Estimated levels, other candidates' levels and group medians are shown,
   never edited; medians stay numbers since they can fall between levels.
+- **Waiting questions are marked on the Profile** (2026-11-29, issue #46): a skill
+  with a waiting question gets a small warning sign that opens that question. Only
+  skills already asked about are marked, in the question's own neutral words, so it
+  shows nothing the questions don't already; before questions are prepared nothing
+  is marked, since that would show the assessment.

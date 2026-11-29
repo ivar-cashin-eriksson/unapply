@@ -423,6 +423,42 @@ describe('profile', () => {
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
   })
 
+  it('marks the skills with a waiting question, and opens that question', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(
+      candidate({ has_profile: true, approved: true, questions_waiting: 1, history: ['approved'] }),
+    )
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    vi.spyOn(api, 'questions').mockResolvedValue(
+      questions({
+        waiting: [
+          { skill: 'sql', why: 'Not on the profile.', text: 'About SQL?' },
+          { skill: 'python', why: 'Your documents say little about how you have used this.', text: 'About Python?' },
+        ],
+      }),
+    )
+    const { user, location } = renderApp('/candidates/john-doe/profile')
+
+    const sign = await screen.findByRole('link', { name: 'Answer the question about python' })
+    expect(screen.queryByRole('link', { name: 'Answer the question about forecasting' })).not.toBeInTheDocument()
+    expect(screen.getByText(/One skill has a question/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(ASSESSMENT)
+
+    expect(sign).toHaveAttribute('href', '/candidates/john-doe/questions?skill=python')
+    await user.click(sign)
+    expect(location()).toBe('/candidates/john-doe/questions')
+    expect(await screen.findByLabelText('About Python?')).toHaveFocus()
+  })
+
+  it('marks no skill when no question is waiting', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    const asked = vi.spyOn(api, 'questions')
+    renderApp('/candidates/john-doe/profile')
+    expect(await screen.findByRole('heading', { name: 'Skills' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Answer the question/ })).not.toBeInTheDocument()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
   it('says when there is no dated work to count years from', async () => {
     vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
     vi.spyOn(api, 'profile').mockResolvedValue(profile({ years_of_experience: null }))
