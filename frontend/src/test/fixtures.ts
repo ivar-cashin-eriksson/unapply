@@ -145,6 +145,7 @@ export function questions(patch: Partial<Questions> = {}): Questions {
 export function job(patch: Partial<JobSummary> = {}): JobSummary {
   return {
     name: 'fjord-grocery',
+    employer: 'Fjord Grocery',
     demo: true,
     ad: {
       ad: 'Senior Data Scientist at Fjord Grocery, Copenhagen. Python and SQL required.',

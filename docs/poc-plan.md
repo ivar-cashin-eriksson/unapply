@@ -324,6 +324,12 @@ TypeScript, Tailwind CSS, shadcn/ui), and Streamlit as the internal developer to
   it. Employer steps: the job ad and the rubric editor (hard filters, criteria with
   their quotes, lowest level, weight 1 to 5, kind, approval; any change is a new
   version). No assessment anywhere.
+- Accounts (issue #28): candidates and employers each get their own app, with
+  their own header naming the account signed in and no link to the other side. A
+  candidate signs in as their candidate, an employer as a company, which sees only
+  its jobs (`GET /employers`, `GET /jobs?employer=`). The sign-in is a demo with no
+  passwords, kept in the browser; real login is production auth, out of scope for
+  now.
 - Both demos run free in the browser; for anything else the frontend never asks for
   paid calls and says to try the demo when the API refuses one.
 - Component tests (Vitest) and both demos end to end in Chromium (Playwright, which

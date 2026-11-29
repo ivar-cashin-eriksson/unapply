@@ -5,7 +5,7 @@ import { Layout } from '@/components/Layout'
 import { EmptyState } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { CandidateFlow, CandidateList } from '@/pages/candidate/CandidateFlow'
+import { CandidateFlow, CandidateHome } from '@/pages/candidate/CandidateFlow'
 import { Dashboard } from '@/pages/candidate/Dashboard'
 import { JobBoard, JobListing } from '@/pages/candidate/Jobs'
 import { Material } from '@/pages/candidate/Material'
@@ -14,7 +14,7 @@ import { Questions } from '@/pages/candidate/Questions'
 import { Review } from '@/pages/candidate/Review'
 import { Home } from '@/pages/Home'
 import { JobAd } from '@/pages/employer/JobAd'
-import { JobFlow, JobList } from '@/pages/employer/JobFlow'
+import { EmployerHome, JobFlow } from '@/pages/employer/JobFlow'
 import { Overview } from '@/pages/employer/Overview'
 import { Rubric } from '@/pages/employer/Rubric'
 import { Shortlist } from '@/pages/employer/Shortlist'
@@ -26,8 +26,12 @@ export function AppRoutes() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
-          <Route path="candidates" element={<CandidateList />} />
-          <Route path="candidates/:name" element={<CandidateFlow />}>
+          <Route path="*" element={<NotFound />} />
+        </Route>
+        {/* Each side is its own app, with its own header and account. */}
+        <Route path="candidates" element={<Layout side="candidate" />}>
+          <Route index element={<CandidateHome />} />
+          <Route path=":name" element={<CandidateFlow />}>
             <Route index element={<Navigate to="material" replace />} />
             <Route path="material" element={<Material />} />
             <Route path="review" element={<Review />} />
@@ -39,8 +43,11 @@ export function AppRoutes() {
               <Route path=":job" element={<JobListing />} />
             </Route>
           </Route>
-          <Route path="jobs" element={<JobList />} />
-          <Route path="jobs/:name" element={<JobFlow />}>
+          <Route path="*" element={<NotFound />} />
+        </Route>
+        <Route path="jobs" element={<Layout side="employer" />}>
+          <Route index element={<EmployerHome />} />
+          <Route path=":name" element={<JobFlow />}>
             <Route index element={<Navigate to="ad" replace />} />
             <Route path="ad" element={<JobAd />} />
             <Route path="rubric" element={<Rubric />} />

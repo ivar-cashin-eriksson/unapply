@@ -1,21 +1,32 @@
 import { PlayCircle, UserRound } from 'lucide-react'
-import { Outlet, useParams } from 'react-router'
+import { useEffect } from 'react'
+import { Navigate, Outlet, useParams } from 'react-router'
 
 import { DemoButton } from '@/components/DemoButton'
 import { StartPage } from '@/components/StartPage'
 import { ErrorAlert, Loading } from '@/components/states'
 import { Steps } from '@/components/Steps'
 import { Badge } from '@/components/ui/badge'
+import { signIn, useAccount } from '@/lib/account'
 import { api } from '@/lib/api'
 import { useResource } from '@/lib/useResource'
 import { interviewed, type CandidateContext } from '@/pages/candidate/context'
 
-/** The candidate's start page: open one, create one or try the demo. */
-export function CandidateList() {
+/** The candidate side's start: your own account once signed in, else the sign-in. */
+export function CandidateHome() {
+  const account = useAccount('candidate')
+  if (account) return <Navigate to={`/candidates/${encodeURIComponent(account)}`} replace />
+  return <CandidateSignIn />
+}
+
+/** Sign in: open your account, create one or try the demo. No passwords yet. */
+function CandidateSignIn() {
   return (
     <StartPage
-      title="Candidates"
-      intro="Upload your material once, check the profile we build from it, and answer a few questions. Employers only see profiles you approve."
+      title="Sign in as a candidate"
+      intro="Upload your material once, check the profile we build from it, and answer a few questions. Employers only see profiles you approve. There are no passwords yet: pick your account to sign in."
+      listTitle="Your account"
+      newTitle="Create an account"
       list={api.candidates}
       create={(name) => api.createCandidate(name, null)}
       to={(name) => `/candidates/${name}/material`}
@@ -36,6 +47,11 @@ export function CandidateList() {
 export function CandidateFlow() {
   const { name = '' } = useParams()
   const summary = useResource(() => api.candidate(name), name)
+  const found = summary.data?.name
+  // Opening an account signs this browser in as it: there are no passwords yet.
+  useEffect(() => {
+    if (found) signIn('candidate', found)
+  }, [found])
 
   if (!summary.data) {
     return summary.error ? (

@@ -13,11 +13,16 @@ from unapply.api.deps import AllowAPI, Context, Ctx
 from unapply.api.models import JobAd, JobSummary, NewJob, RubricExtraction, RubricForm
 from unapply.app import demo
 from unapply.jobs.board import closing_date
+from unapply.jobs.employers import Employer, employer_jobs, employers, job_employer
 from unapply.jobs.extract import extract_job
 from unapply.jobs.sheet import apply_rubric_sheet
 from unapply.schemas import Job, Rubric
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+accounts = APIRouter(prefix="/employers", tags=["jobs"])
+
+DEMO_EMPLOYER = "Fjord Grocery ApS"
+"""The company in the Fjord Grocery demo's ad, whose account its demos open."""
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -25,7 +30,11 @@ def create_job(body: NewJob, ctx: Ctx) -> JobSummary:
     """Create a job with its ad, before the rubric is extracted."""
     try:
         ctx.repo.create_job(
-            body.name, ad=body.ad, company=body.company, title=body.title
+            body.name,
+            ad=body.ad,
+            company=body.company,
+            title=body.title,
+            employer=body.employer,
         )
     except ValueError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
@@ -33,9 +42,21 @@ def create_job(body: NewJob, ctx: Ctx) -> JobSummary:
 
 
 @router.get("")
-def list_jobs(ctx: Ctx) -> list[str]:
-    """List the jobs' names."""
-    return ctx.repo.job_names()
+def list_jobs(ctx: Ctx, employer: str | None = None) -> list[str]:
+    """List the jobs' names, all or one employer's.
+
+    `employer` is a company, compared without case; a job belongs to the account
+    that created it, or else to the company in its ad.
+    """
+    if employer is None:
+        return ctx.repo.job_names()
+    return employer_jobs(ctx.repo, employer)
+
+
+@accounts.get("")
+def list_employers(ctx: Ctx) -> list[Employer]:
+    """List the employer accounts: each company with a job, and its jobs."""
+    return employers(ctx.repo)
 
 
 @router.get("/{name}")
@@ -122,17 +143,25 @@ def save_rubric(name: str, body: RubricForm, ctx: Ctx) -> Rubric:
 
 
 @demos.post("/job", status_code=status.HTTP_201_CREATED, tags=["demos"])
-def create_demo_job(ctx: Ctx) -> JobSummary:
+def create_demo_job(ctx: Ctx, employer: str | None = None) -> JobSummary:
     """Create a Fjord Grocery demo job, which replays a recorded rubric for free.
 
     Named "fjord-grocery-demo", or with a number if taken. Its ad is fixed, so the
-    recording fits it.
+    recording fits it. It belongs to `employer`, the signed-in company, or else
+    to Fjord Grocery ApS.
     """
     if not demo.available():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't installed.")
     name = free_name(ctx.repo.job_names(), "fjord-grocery-demo")
     ad = (demo.JOB_FIXTURE / "ad.md").read_text(encoding="utf-8")
-    ctx.repo.create_job(name, demo=True, ad=ad, company=None, title=None)
+    ctx.repo.create_job(
+        name,
+        demo=True,
+        ad=ad,
+        company=None,
+        title=None,
+        employer=employer or DEMO_EMPLOYER,
+    )
     return summary(ctx, name)
 
 
@@ -167,6 +196,7 @@ def summary(ctx: Context, name: str) -> JobSummary:
     )
     return JobSummary(
         name=name,
+        employer=job_employer(settings, job),
         demo=bool(settings.get("demo")),
         ad=ad,
         has_rubric=job is not None,
