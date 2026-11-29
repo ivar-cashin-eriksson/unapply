@@ -34,6 +34,16 @@ describe('the dashboard', () => {
     expect(numbers).toHaveTextContent('Compared with12other candidates')
   })
 
+  it('names the skills that build on each', async () => {
+    const data = dashboard()
+    data.areas[0].skills[0].subskills = ['pandas', 'pytorch']
+    open(data)
+    const tech = await screen.findByRole('list', { name: 'Technology' })
+    const [python, lightgbm] = within(tech).getAllByRole('listitem')
+    expect(python).toHaveTextContent('Your skills that build on it: pandas, pytorch')
+    expect(lightgbm).not.toHaveTextContent('build on it')
+  })
+
   it('changes own levels and saves them once confirmed', async () => {
     const { user } = open()
     vi.spyOn(api, 'review').mockResolvedValue(

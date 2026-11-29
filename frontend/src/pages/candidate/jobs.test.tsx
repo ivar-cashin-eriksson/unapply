@@ -294,6 +294,16 @@ describe('the job board', () => {
     expect(document.querySelector('main')?.textContent).not.toMatch(HIDDEN)
   })
 
+  it('says when an ad names a skill filtered by only through a subskill', async () => {
+    approved()
+    const via = listing({ skills_via: { 'machine learning': ['lightgbm', 'xgboost'] } })
+    vi.spyOn(api, 'board').mockResolvedValue(board({ listings: [via, DAIRY] }))
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    renderApp('/candidates/john-doe/jobs?skill=machine+learning')
+    expect(await screen.findByText('machine learning via lightgbm, xgboost')).toBeInTheDocument()
+    expect(screen.getAllByText(/ via /)).toHaveLength(1)
+  })
+
   it('opens the advanced section by itself when the address has its filters', async () => {
     approved()
     const search = vi.spyOn(api, 'board').mockResolvedValue(board())

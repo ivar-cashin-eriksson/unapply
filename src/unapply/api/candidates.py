@@ -44,6 +44,7 @@ from unapply.interview.questions import (
     MAX_QUESTIONS,
     WHY,
     Reason,
+    parent_questions,
     select_topics,
     write_questions,
 )
@@ -52,6 +53,7 @@ from unapply.llm import LLMError, StructuredLLM
 from unapply.matching.filters import experience_kind
 from unapply.review import apply_review_sheet, export_review_sheet
 from unapply.schemas import Profile
+from unapply.taxonomy import default_taxonomy
 from unapply.workspace import data_dir
 
 log = logging.getLogger(__name__)
@@ -232,7 +234,9 @@ def prepare_questions(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Quest
     """Prepare questions about skills the documents say little about (model calls).
 
     Needs an approved profile. Up to 8 questions, never about a skill asked
-    about before; none if the documents cover what the candidate rated.
+    about before; none if the documents cover what the candidate rated. Then,
+    up to 8 in all, questions about skills the candidate's skills build on but
+    that aren't in their profile (templates, no model call).
     """
     profile = _need_profile(ctx, name)
     if profile.approved_by_candidate_at is None:
@@ -251,8 +255,10 @@ def prepare_questions(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Quest
         profile = assess(profile, estimator, missing)
         ctx.repo.save_profile(name, profile, "assessed")
     topics = select_topics(profile, MAX_QUESTIONS)
-    if topics:
-        written = write_questions(profile, topics, writer)
+    written = write_questions(profile, topics, writer) if topics else []
+    # Then skills theirs build on but that they don't list, from the taxonomy.
+    written += parent_questions(profile, MAX_QUESTIONS - len(written))
+    if written:
         ctx.repo.save_pending_questions(
             name,
             [
@@ -429,7 +435,10 @@ def questions(ctx: Context, name: str) -> Questions:
         (`unapply.interview.questions.WHY`), never the finding behind it.
     """
     profile = ctx.repo.profile(name)
-    category = {s.name: s.category for s in profile.skills} if profile else {}
+    taxonomy = default_taxonomy()
+    # A question can be about a skill not in the profile yet (`parent_questions`).
+    category = {s.name: s.category for s in taxonomy.skills if s.category}
+    category |= {s.name: s.category for s in profile.skills} if profile else {}
     return Questions(
         waiting=[
             Question(
@@ -516,7 +525,7 @@ def review_sheet(profile: Profile, form: ReviewForm) -> str:
             mode="json",
             exclude={
                 "experiences": {"__all__": {"evidence", "kind"}},
-                "skills": {"__all__": {"evidence"}},
+                "skills": {"__all__": {"evidence", "parents"}},
                 "achievements": {"__all__": {"evidence"}},
             },
         ),
@@ -551,6 +560,11 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
     experiences = {str(x.id): x for x in profile.experiences}
     skills = {s.name: s for s in profile.skills}
     achievements = {str(a.id): a for a in profile.achievements}
+    taxonomy = default_taxonomy()
+    # Parents are found by canonical name and shown by the name in the sheet.
+    by_canonical = {
+        taxonomy.canonical(s["name"]): s["name"] for s in sheet.get("skills") or []
+    }
     return ReviewForm(
         approve=bool(sheet.get("approve")),
         headline=sheet.get("headline") or "",
@@ -578,6 +592,10 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
                 level=s["level"] or None,
                 keep=s["keep"],
                 evidence=forms.evidence_lines(profile, skills[s["name"]].evidence_ids),
+                parents=[
+                    by_canonical[p]
+                    for p in taxonomy.nearest_parents(s["name"], set(by_canonical))
+                ],
             )
             for s in sheet.get("skills") or []
         ],

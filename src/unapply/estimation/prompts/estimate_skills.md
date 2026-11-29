@@ -5,7 +5,12 @@ candidate will see every estimate with your reason, so be fair, specific and cal
 You get the candidate's roles with dates, then each skill with its evidence: quotes
 with an `id` such as `E3` and a `source`. A source of `candidate statement` is the
 candidate's own claim with nothing in their documents behind it; when it answers an
-interview question, the question is given too.
+interview question, the question is given too. Evidence marked with a `subskill` is
+the evidence of a more specific skill that builds on this one: "pytorch" under
+"python", "lightgbm" under "gradient boosting". It counts for the skill too, since
+using the subskill means using the skill, but often shows only part of it: years of
+pytorch show solid python, while a short pandas script shows little more python than
+the script itself.
 
 Candidate statements are claims, not proof. A specific answer that names what was
 done, at what scale, in which role and when is more credible than a vague one, and
@@ -50,6 +55,7 @@ For spoken languages, use the candidate's stated proficiency: 1 basic words, 2 b
   Use 0.8 or more for direct, specific evidence of use.
 - `rationale`: one or two sentences the candidate can read, naming what the evidence
   shows and what would raise the level. Address the evidence, not the person.
-- `evidence`: the ids of the quotes your estimate rests on, only from that skill.
+- `evidence`: the ids of the quotes your estimate rests on, only from that skill
+  (its own quotes and its subskills').
 
 Give exactly one estimate for every skill, using the skill's name as given.

@@ -201,6 +201,9 @@ class Listing(BaseModel):
     skill_categories : dict of str to SkillCategory
         The taxonomy's category of each of `skills` that has one, so skills can be
         coloured by category as everywhere else.
+    skills_via : dict of str to list of str
+        For each skill filtered by that the ad doesn't name itself, the subskills
+        it names instead ({"python": ["pytorch"]}). Empty unless filtered by skill.
     posted_at : datetime
         When the job was posted, local time.
     closes_on : date or None
@@ -224,6 +227,7 @@ class Listing(BaseModel):
     seniority: Seniority
     skills: list[str] = []
     skill_categories: dict[str, SkillCategory] = {}
+    skills_via: dict[str, list[str]] = {}
     posted_at: datetime
     closes_on: date | None = None
     demo: bool = False
@@ -250,7 +254,8 @@ class Board(BaseModel):
     vacancies : list of int
         Every number of vacancies on the board, smallest first.
     skills : list of str
-        Every skill a listing names, sorted.
+        Every skill a listing names, and every skill those build on (a filter by
+        one finds ads naming its subskills), sorted.
     skill_categories : dict of str to SkillCategory
         The category of each of `skills` that has one.
     """
@@ -429,18 +434,22 @@ def search(
         Only jobs hiring at least this many people.
     skills : list of str or None, optional
         Only jobs whose ad names every one of these skills, by any name the
-        taxonomy knows ("sklearn" finds "scikit-learn").
+        taxonomy knows ("sklearn" finds "scikit-learn"), or a subskill of it
+        ("pytorch" for "python", see `Taxonomy.supporting`), noted in the
+        listing's `skills_via`.
     taxonomy : Taxonomy or None, optional
         To read the skill names, by default `default_taxonomy()`.
 
     Returns
     -------
     Board
-        The listings that match, in the order given, and the filter options.
+        The listings that match, in the order given, and the filter options:
+        among them the skills the ads name and the skills those build on.
     """
     words = query.casefold().split()
     tax = taxonomy or default_taxonomy()
     wanted = {tax.canonical(s) for s in skills or []}
+    subskills = {w: tax.supporting(w) for w in wanted}
     permit = (work_permit or "").strip().upper()
 
     def matches(x: Listing) -> bool:
@@ -461,20 +470,29 @@ def search(
             return False
         if min_vacancies is not None and x.vacancies < min_vacancies:
             return False
-        if not wanted <= set(x.skills):
+        named = set(x.skills)
+        if any(w not in named and not subskills[w] & named for w in wanted):
             return False
         return level is None or x.seniority == level
 
+    def via(x: Listing) -> Listing:
+        """Note which subskills stand in for skills the ad doesn't name itself."""
+        named = [w for w in sorted(wanted) if w not in x.skills]
+        through = {w: [s for s in x.skills if s in subskills[w]] for w in named}
+        return x.model_copy(update={"skills_via": through}) if through else x
+
+    named = {s for x in found for s in x.skills}
+    options = named | {p for s in named for p in tax.implied(s)}
     return Board(
-        listings=[x for x in found if matches(x)],
+        listings=[via(x) for x in found if matches(x)],
         total=len(found),
         locations=sorted({p for x in found for p in x.locations}),
         work_modes=[m for m in WorkMode if any(m in x.work_modes for x in found)],
         seniorities=[s for s in Seniority if any(x.seniority == s for x in found)],
         work_permits=sorted({p for x in found for p in x.work_permits}),
         vacancies=sorted({x.vacancies for x in found}),
-        skills=sorted({s for x in found for s in x.skills}),
-        skill_categories={k: v for x in found for k, v in x.skill_categories.items()},
+        skills=sorted(options),
+        skill_categories=skill_categories(sorted(options), tax),
     )
 
 

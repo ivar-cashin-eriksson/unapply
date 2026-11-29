@@ -135,6 +135,14 @@ def test_johns_skills_by_area_with_his_levels_and_his_quotes(client, repo):
             ]
             assert s["statements"] == len(statements)
             assert s["documents"] == len(skill.evidence_ids) - len(statements)
+    # Subskills are counted under the skills they build on, their levels unchanged.
+    sub = {s["name"]: s["subskills"] for a in d["areas"] for s in a["skills"]}
+    held = set(sub)
+    for parent, children in sub.items():
+        for child in children:
+            assert parent in taxonomy.nearest_parents(child, held)
+    assert "pandas" in sub["python"]
+    assert sub["pandas"] == []
 
 
 def test_without_five_others_nothing_is_compared(client):

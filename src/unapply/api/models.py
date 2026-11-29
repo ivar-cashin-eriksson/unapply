@@ -288,6 +288,11 @@ class SkillEdit(BaseModel):
     evidence : list of str
         The quotes behind it, as "source: quote" lines. Shown only; ignored when
         the form is sent back.
+    parents : list of str
+        The nearest skills in the profile it builds on, by the taxonomy
+        (`Taxonomy.nearest_parents`), such as ["python"] for "pytorch": the form
+        lists it under each. From the taxonomy, not stored; ignored when the form
+        is sent back.
     """
 
     name: str
@@ -295,6 +300,7 @@ class SkillEdit(BaseModel):
     level: int | None = Field(default=None, ge=1, le=5)
     keep: bool = True
     evidence: list[str] = Field(default_factory=list)
+    parents: list[str] = Field(default_factory=list)
 
 
 class NewSkill(BaseModel):

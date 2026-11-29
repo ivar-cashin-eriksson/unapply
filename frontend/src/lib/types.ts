@@ -139,6 +139,8 @@ export interface SkillEdit {
   level: SkillLevel | null
   keep: boolean
   evidence: string[]
+  /** The nearest skills in the profile it builds on, by the taxonomy; it is listed under each. */
+  parents?: string[]
 }
 
 export interface NewSkill {
@@ -480,6 +482,8 @@ export interface Listing {
   skills: string[]
   /** The category of each of `skills` that has one; the others count as "Other". */
   skill_categories: Partial<Record<string, SkillCategory>>
+  /** Skills filtered by that the ad doesn't name itself, with the subskills it names instead. */
+  skills_via?: Record<string, string[]>
   posted_at: string
   /** The day the job closes, as an ISO date; null if the employer set none. */
   closes_on: string | null
@@ -497,6 +501,7 @@ export interface Board {
   work_permits: string[]
   /** Every number of vacancies on the board, smallest first. */
   vacancies: number[]
+  /** The skills the ads name, and the skills those build on. */
   skills: string[]
   /** The category of each of `skills` that has one. */
   skill_categories: Partial<Record<string, SkillCategory>>
@@ -730,6 +735,8 @@ export interface DashboardSkill {
   /** Their own statements about it: answers and review notes. */
   statements: number
   comparison: Comparison | null
+  /** The candidate's skills that build on it, by the taxonomy. */
+  subskills?: string[]
 }
 
 export interface DashboardArea {

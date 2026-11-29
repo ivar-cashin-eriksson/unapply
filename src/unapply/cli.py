@@ -21,7 +21,12 @@ from unapply.estimation.skills import (
 from unapply.ingest.documents import SkippedFile, SourceDocument, load_path
 from unapply.ingest.extract import extract_profile
 from unapply.ingest.github import cached_fetcher, fetch_github
-from unapply.interview.questions import MAX_QUESTIONS, select_topics, write_questions
+from unapply.interview.questions import (
+    MAX_QUESTIONS,
+    parent_questions,
+    select_topics,
+    write_questions,
+)
 from unapply.interview.sheet import (
     InterviewError,
     apply_interview_sheet,
@@ -410,12 +415,14 @@ def _interview(args: argparse.Namespace) -> int:
         except ValueError as e:
             print(f"Can't write questions: {e}", file=sys.stderr)
             return 2
-        if not topics:
+        parents = parent_questions(profile, args.max_questions - len(topics))
+        if not topics and not parents:
             print(
                 "Nothing to ask: every rated skill is supported or already asked about."
             )
             return 0
-        questions = write_questions(profile, topics, _llm(args))
+        questions = write_questions(profile, topics, _llm(args)) if topics else []
+        questions += parents
         args.sheet.parent.mkdir(parents=True, exist_ok=True)
         args.sheet.write_text(
             export_interview_sheet(profile, questions), encoding="utf-8"

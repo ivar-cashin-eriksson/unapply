@@ -20,6 +20,7 @@ import { categoryBorder } from '@/lib/categoryColour'
 import { byKind, EXPERIENCE_KINDS } from '@/lib/experienceKind'
 import { api, describeError } from '@/lib/api'
 import { CATEGORIES, categoryLabel, LEVELS } from '@/lib/format'
+import { type SkillNode, skillTree, treeSkills } from '@/lib/skillTree'
 import type {
   AchievementEdit,
   AchievementKind,
@@ -205,13 +206,16 @@ function Skills({
   const filtering = filter.trim() !== ''
   const groups = useMemo(() => {
     const needle = filter.trim().toLowerCase()
-    const indexed = skills.map((s, i) => [s, i] as const)
-    return SKILL_GROUPS.map((category) => ({
-      category,
-      all: indexed.filter(([s]) => (s.category ?? null) === category),
-    }))
-      .map((g) => ({ ...g, shown: g.all.filter(([s]) => s.name.includes(needle)) }))
-      .filter((g) => g.shown.length)
+    // While filtering, every match is listed flat; otherwise subskills sit under
+    // each skill they build on, and only skills with no parent in the list are at
+    // the top of their category.
+    const nodes: SkillNode<SkillEdit>[] = needle
+      ? skills.flatMap((skill, index) => (skill.name.includes(needle) ? [{ skill, index, children: [] }] : []))
+      : skillTree(skills)
+    return SKILL_GROUPS.map((category) => {
+      const top = nodes.filter((n) => (n.skill.category ?? null) === category)
+      return { category, top, all: treeSkills(top) }
+    }).filter((g) => g.top.length)
   }, [skills, filter])
   const set = (i: number, patch: Partial<SkillEdit>) =>
     onChange(skills.map((s, j) => (j === i ? { ...s, ...patch } : s)))
@@ -228,7 +232,8 @@ function Skills({
         <p className="text-sm text-muted-foreground">
           Your level:{' '}
           {LEVELS.map((l) => `${l.value} ${l.name.toLowerCase()}`).join(', ')}. Leave it at
-          Not rated for skills you don't want to rate.
+          Not rated for skills you don't want to rate. Skills that build on another are
+          listed under it.
         </p>
         <div className="relative sm:w-64">
           <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -244,10 +249,10 @@ function Skills({
       {groups.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">No skill matches “{filter}”.</p>
       )}
-      {groups.map(({ category, all, shown }) => {
+      {groups.map(({ category, top, all }) => {
         const label = categoryLabel(category)
-        const kept = all.filter(([s]) => s.keep)
-        const rated = kept.filter(([s]) => s.level !== null).length
+        const kept = all.filter((s) => s.keep)
+        const rated = kept.filter((s) => s.level !== null).length
         // A filter shows every match, so a folded group opens while filtering.
         const open = filtering || !folded.has(category)
         const listId = `skill-group-${category ?? 'other'}`
@@ -272,40 +277,8 @@ function Skills({
             </h3>
             {open && (
               <ul id={listId} className="space-y-2">
-                {shown.map(([s, i]) => (
-                  <li key={s.name}>
-                    <Card className={cn('py-0 transition-opacity', categoryBorder(s.category), !s.keep && 'opacity-55')}>
-                      <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-start">
-                        <div className="flex min-w-0 flex-1 items-start gap-3">
-                          <Checkbox
-                            className="mt-0.5"
-                            checked={s.keep}
-                            aria-label={`Keep ${s.name}`}
-                            onCheckedChange={(v) => set(i, { keep: v === true })}
-                          />
-                          <div className="min-w-0 space-y-1.5">
-                            <p className={cn('font-medium', !s.keep && 'line-through')}>{s.name}</p>
-                            <Quotes lines={s.evidence} label="From your material" />
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3 md:justify-end">
-                          <CategorySelect
-                            value={s.category}
-                            label={`Category of ${s.name}`}
-                            disabled={!s.keep}
-                            onChange={(category) => set(i, { category })}
-                          />
-                          <LevelPicker
-                            value={s.level}
-                            none="Not rated"
-                            label={`Your level in ${s.name}`}
-                            disabled={!s.keep}
-                            onChange={(level) => set(i, { level })}
-                          />
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </li>
+                {top.map((n) => (
+                  <SkillItem key={n.skill.name} node={n} onSet={set} />
                 ))}
               </ul>
             )}
@@ -313,6 +286,68 @@ function Skills({
         )
       })}
     </div>
+  )
+}
+
+/**
+ * One skill in the review list, with the skills that build on it below.
+ *
+ * A subskill under several parents is shown under each; its controls are named
+ * after the parent (`Your level in pytorch, under python`), so each copy has its
+ * own name. All copies edit the same skill.
+ */
+function SkillItem({
+  node,
+  under,
+  onSet,
+}: {
+  node: SkillNode<SkillEdit>
+  under?: string
+  onSet: (i: number, patch: Partial<SkillEdit>) => void
+}) {
+  const { skill: s, index: i, children } = node
+  const named = under ? `${s.name}, under ${under}` : s.name
+  return (
+    <li>
+      <Card className={cn('py-0 transition-opacity', categoryBorder(s.category), !s.keep && 'opacity-55')}>
+        <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-start">
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <Checkbox
+              className="mt-0.5"
+              checked={s.keep}
+              aria-label={`Keep ${named}`}
+              onCheckedChange={(v) => onSet(i, { keep: v === true })}
+            />
+            <div className="min-w-0 space-y-1.5">
+              <p className={cn('font-medium', !s.keep && 'line-through')}>{s.name}</p>
+              <Quotes lines={s.evidence} label="From your material" />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 md:justify-end">
+            <CategorySelect
+              value={s.category}
+              label={`Category of ${named}`}
+              disabled={!s.keep}
+              onChange={(category) => onSet(i, { category })}
+            />
+            <LevelPicker
+              value={s.level}
+              none="Not rated"
+              label={`Your level in ${named}`}
+              disabled={!s.keep}
+              onChange={(level) => onSet(i, { level })}
+            />
+          </div>
+        </CardContent>
+      </Card>
+      {children.length > 0 && (
+        <ul aria-label={`Skills that build on ${s.name}`} className="mt-2 ml-4 space-y-2 border-l pl-4 md:ml-6">
+          {children.map((c) => (
+            <SkillItem key={c.skill.name} node={c} under={s.name} onSet={onSet} />
+          ))}
+        </ul>
+      )}
+    </li>
   )
 }
 
