@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from unapply.app.forms import candidate_view
 from unapply.db.repository import Repository
-from unapply.jobs.board import listings
+from unapply.jobs.board import listings, skill_categories
 from unapply.matching.shortlist import rubric_skills
 from unapply.schemas import Profile, SkillCategory, SkillLevel, SourceKind
 from unapply.taxonomy import Taxonomy, default_taxonomy
@@ -143,6 +143,9 @@ class Dashboard(BaseModel):
     in_demand : list of str
         Skills the jobs on the board ask for that the profile doesn't list and that
         don't follow from its skills, most asked for first.
+    skill_categories : dict of str to SkillCategory
+        The category of each skill in `in_demand` that has one; the others count as
+        "Other".
     following : list of FollowingSkill
         Skills that follow from the candidate's, which the profile doesn't list;
         those following from most of their skills first.
@@ -158,6 +161,7 @@ class Dashboard(BaseModel):
     compared_with: int
     min_group: int = MIN_GROUP
     in_demand: list[str] = Field(default_factory=list)
+    skill_categories: dict[str, SkillCategory] = Field(default_factory=dict)
     following: list[FollowingSkill] = Field(default_factory=list)
 
 
@@ -348,5 +352,6 @@ def dashboard(
         areas=areas,
         compared_with=len(group) if compared else 0,
         in_demand=in_demand,
+        skill_categories=skill_categories(in_demand, taxonomy),
         following=following,
     )

@@ -663,6 +663,8 @@ export interface GroupComparison {
   missing: string[]
   /** Common skills the candidate rated below the group's median. */
   lower: string[]
+  /** The category of each skill in the four lists that has one; the others count as "Other". */
+  skill_categories: Partial<Record<string, SkillCategory>>
 }
 
 /** A job the candidate is connected to, how far they got and their fit. */
@@ -791,6 +793,8 @@ export interface Dashboard {
   compared_with: number
   min_group: number
   in_demand: string[]
+  /** The category of each of `in_demand` that has one; the others count as "Other". */
+  skill_categories: Partial<Record<string, SkillCategory>>
   following: FollowingSkill[]
 }
 

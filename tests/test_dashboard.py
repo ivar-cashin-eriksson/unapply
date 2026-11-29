@@ -236,6 +236,11 @@ def test_tips_name_skills_from_the_board_and_the_taxonomy(client, repo):
     assert counts == sorted(counts, reverse=True)
     for skill in d["in_demand"]:
         assert skill not in own and skill not in following
+    # Each tip carries its category where the taxonomy has one, for its colour.
+    assert set(d["skill_categories"]) <= set(d["in_demand"])
+    for skill in d["in_demand"]:
+        known = taxonomy.get(skill)
+        assert d["skill_categories"].get(skill) == (known and known.category)
     # The most asked-for skill John lacks is among the tips.
     missing = {s: len(j) for s, j in asked.items() if s not in own | set(following)}
     assert max(missing.values()) == counts[0]

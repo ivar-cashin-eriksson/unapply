@@ -90,6 +90,7 @@ describe('the dashboard', () => {
     open()
     const board = await screen.findByRole('list', { name: 'Asked for on the job board' })
     expect(within(board).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['excel', 'databricks'])
+    expect(within(board).getByText('excel').querySelector('[data-category="technology"]')).not.toBeNull()
     expect(screen.getByRole('list', { name: 'Follow from your skills' })).toHaveTextContent(
       'gradient boosting · from lightgbm',
     )
@@ -173,6 +174,19 @@ describe('compared on jobs', () => {
     expect(within(group).getByRole('list', { name: 'You list, few of them do' })).toHaveTextContent('lightgbm')
     expect(within(group).getByRole('list', { name: 'Not in your profile' })).toHaveTextContent('kafkadbt')
     expect(within(group).getByRole('list', { name: 'You rated lower than most of them' })).toHaveTextContent('sql')
+  })
+
+  it("shows the skills as the job board's pills, each with its category's dot", async () => {
+    open(dashboard(), candidateJobs(), 'compare')
+    const group = await screen.findByRole('group', { name: 'Compared with: Revealed' })
+    const higher = within(group).getByRole('list', { name: 'You rated higher than most of them' })
+    const python = within(higher).getByText('python')
+    expect(python).toHaveAttribute('title', 'Technology')
+    expect(python).toHaveClass('border-dashed')
+    expect(python.querySelector('[data-category="technology"]')).not.toBeNull()
+    // A skill without a category counts as Other.
+    const rare = within(group).getByRole('list', { name: 'You list, few of them do' })
+    expect(within(rare).getByText('lightgbm').querySelector('[data-category="other"]')).not.toBeNull()
   })
 
   it('draws a spider chart of own levels against the group median, with a table', async () => {
