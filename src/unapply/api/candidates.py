@@ -44,6 +44,7 @@ from unapply.interview.questions import (
     MAX_QUESTIONS,
     WHY,
     Reason,
+    parent_questions,
     select_topics,
     write_questions,
 )
@@ -233,7 +234,9 @@ def prepare_questions(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Quest
     """Prepare questions about skills the documents say little about (model calls).
 
     Needs an approved profile. Up to 8 questions, never about a skill asked
-    about before; none if the documents cover what the candidate rated.
+    about before; none if the documents cover what the candidate rated. Then,
+    up to 8 in all, questions about skills the candidate's skills build on but
+    that aren't in their profile (templates, no model call).
     """
     profile = _need_profile(ctx, name)
     if profile.approved_by_candidate_at is None:
@@ -252,8 +255,10 @@ def prepare_questions(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Quest
         profile = assess(profile, estimator, missing)
         ctx.repo.save_profile(name, profile, "assessed")
     topics = select_topics(profile, MAX_QUESTIONS)
-    if topics:
-        written = write_questions(profile, topics, writer)
+    written = write_questions(profile, topics, writer) if topics else []
+    # Then skills theirs build on but that they don't list, from the taxonomy.
+    written += parent_questions(profile, MAX_QUESTIONS - len(written))
+    if written:
         ctx.repo.save_pending_questions(
             name,
             [
@@ -430,7 +435,10 @@ def questions(ctx: Context, name: str) -> Questions:
         (`unapply.interview.questions.WHY`), never the finding behind it.
     """
     profile = ctx.repo.profile(name)
-    category = {s.name: s.category for s in profile.skills} if profile else {}
+    taxonomy = default_taxonomy()
+    # A question can be about a skill not in the profile yet (`parent_questions`).
+    category = {s.name: s.category for s in taxonomy.skills if s.category}
+    category |= {s.name: s.category for s in profile.skills} if profile else {}
     return Questions(
         waiting=[
             Question(

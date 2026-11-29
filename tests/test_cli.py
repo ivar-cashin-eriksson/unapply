@@ -11,7 +11,8 @@ import pytest
 
 from unapply.cli import main
 from unapply.evaluation import load_pool
-from unapply.schemas import Profile
+from unapply.interview.questions import parent_questions
+from unapply.schemas import Profile, Skill
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXTRACTION = FIXTURES / "john_doe" / "extraction.json"
@@ -24,7 +25,7 @@ def pool():
 
 @pytest.fixture
 def profile_path(tmp_path, pool) -> Path:
-    """Astrid Holm's estimated profile: every skill estimated, nothing to ask."""
+    """Astrid Holm's estimated profile: every skill estimated and supported."""
     path = tmp_path / "profile.json"
     profile = pool.candidates["astrid-holm"].profile
     path.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
@@ -62,8 +63,28 @@ def test_interview_export_needs_claim_support(profile_path, tmp_path, capsys):
     assert not sheet.exists()
 
 
+def test_interview_export_asks_about_missing_parents_without_a_model(
+    profile_path, tmp_path, capsys
+):
+    # Astrid's skills are all supported, but some build on skills she doesn't
+    # list. Those questions are templates: no --replay or --allow-api needed.
+    sheet = tmp_path / "interview.yaml"
+    assert run("interview", "export", profile_path, "--sheet", sheet) == 0
+    assert "[parent]" in capsys.readouterr().out
+    assert "which build" in sheet.read_text(encoding="utf-8")
+
+
 def test_interview_export_with_nothing_to_ask(profile_path, tmp_path, capsys):
-    # No --replay or --allow-api: with nothing to ask, no model is needed.
+    # Give her the skills hers build on: then nothing is left to ask, and no model
+    # is needed.
+    profile = Profile.model_validate_json(profile_path.read_text(encoding="utf-8"))
+    parents = {q.skill for q in parent_questions(profile)}
+    assert parents
+    skills = [*profile.skills, *(Skill(name=name) for name in sorted(parents))]
+    profile_path.write_text(
+        profile.model_copy(update={"skills": skills}).model_dump_json(),
+        encoding="utf-8",
+    )
     sheet = tmp_path / "interview.yaml"
     assert run("interview", "export", profile_path, "--sheet", sheet) == 0
     assert "Nothing to ask" in capsys.readouterr().out

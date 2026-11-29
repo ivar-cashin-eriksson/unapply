@@ -22,7 +22,17 @@ from unapply.db.repository import Repository
 from unapply.llm import API_SWITCH, ReplayLLM
 from unapply.matching.audit import AuditKind, check_ranking
 from unapply.matching.filters import years_of_experience
-from unapply.schemas import Match
+from unapply.schemas import (
+    ClaimSupport,
+    Evidence,
+    Match,
+    Profile,
+    Skill,
+    SkillEstimate,
+    SkillLevel,
+    Source,
+    SourceKind,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures"
 JOHN = FIXTURES / "john_doe"
@@ -362,6 +372,49 @@ def test_questions_and_answers_without_allow(client, fake):
     summary = ok(client.get("/candidates/jane"))
     assert summary["history"][-1] == "interviewed"
     assert summary["questions_waiting"] == 0
+
+
+def test_questions_ask_about_skills_theirs_build_on(client, repo, fake):
+    """Skills the candidate's build on but that they don't list are asked about."""
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    cv = Source(kind=SourceKind.CV)
+    quote = Evidence(source_id=cv.id, quote="Trained models in PyTorch.")
+    estimate = SkillEstimate(
+        level=SkillLevel(3), confidence=0.8, rationale="", model="t"
+    )
+    pytorch = Skill(
+        name="pytorch",
+        self_level=SkillLevel(3),
+        estimate=estimate,
+        evidence_ids=[quote.id],
+    )
+    profile = Profile(
+        sources=[cv],
+        evidence=[quote],
+        skills=[pytorch],
+        claim_support=ClaimSupport(rated=1),
+        approved_by_candidate_at=datetime.now(),
+    )
+    repo.save_profile("jane", profile, "reviewed")
+
+    waiting = ok(client.post("/candidates/jane/questions?allow_api=true"))["waiting"]
+    # Nothing the documents leave open, so no model call: templates only.
+    assert fake.calls == [("estimate", True), ("questions", True)]
+    assert [(q["skill"], q["category"]) for q in waiting] == [
+        ("deep learning", "method"),
+        ("python", "technology"),
+    ]
+    assert all("pytorch" in q["text"] and q["why"] for q in waiting)
+    assert_no_assessment(waiting)
+
+    answer = "Built a CNN for defect detection from scratch."
+    ok(client.post("/candidates/jane/answers", json={"answers": {"python": answer}}))
+    skills = {
+        s["name"]: s for s in ok(client.get("/candidates/jane/profile"))["skills"]
+    }
+    assert set(skills) == {"pytorch", "python"}
+    assert skills["python"]["category"] == "technology"
+    assert skills["python"]["self_level"] is None
 
 
 def test_demos_never_need_allow(client, fake):

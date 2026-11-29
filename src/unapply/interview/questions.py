@@ -4,6 +4,11 @@ Rules decide which skills to ask about, in what order and how many, so the choic
 predictable and explainable. A model writes each question so it fits what the
 documents already show; a template question stands in for any skill the model
 skips, so a round never fails because of the model.
+
+After those, the candidate is asked about skills their own skills build on but that
+aren't in their profile (pytorch, but no python), by the taxonomy. These questions
+are templates, with no model: what to ask follows from the taxonomy alone. An answer
+adds the skill to the profile (see `unapply.interview.sheet`).
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ from pydantic import BaseModel, Field
 from unapply.estimation.skills import render_roles
 from unapply.llm import StructuredLLM
 from unapply.schemas import Profile, SourceKind
+from unapply.taxonomy import Taxonomy, default_taxonomy
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +39,7 @@ class Reason(StrEnum):
     UNVERIFIED = "unverified"  # The documents don't show the level either way
     STATEMENT_ONLY = "statement_only"  # Only the candidate's own statement backs it
     OVERCLAIM = "overclaim"  # Rated higher than the documents show
+    PARENT = "parent"  # Not in the profile, but skills in it build on it
 
 
 # Shown to the candidate. Deliberately neutral: the assessment behind the choice of
@@ -41,6 +48,7 @@ WHY = {
     Reason.UNVERIFIED: "Your documents say little about how you've used this.",
     Reason.STATEMENT_ONLY: "Nothing in your documents shows this yet.",
     Reason.OVERCLAIM: "Your documents say little about how you've used this.",
+    Reason.PARENT: "Skills you list build on this one, which isn't in your profile.",
 }
 
 TEMPLATES = {
@@ -57,6 +65,11 @@ TEMPLATES = {
         "Your documents show less {skill} than your own rating. Is there work with "
         "{skill} they leave out? Describe one example: what you did, at what scale "
         "and in which role."
+    ),
+    Reason.PARENT: (
+        "You list {subskills}, which {build} on {skill}, but {skill} itself isn't in "
+        "your profile. How have you used {skill}: what did you do with it, at "
+        "roughly what scale, and in which role? Leave this empty if you haven't."
     ),
 }
 
@@ -122,6 +135,57 @@ def select_topics(
         candidates.sort(key=lambda n: -int(profile.skill(n).self_level or 0))
         topics += [(n, reason) for n in candidates]
     return topics[:limit]
+
+
+def parent_questions(
+    profile: Profile, limit: int = MAX_QUESTIONS, taxonomy: Taxonomy | None = None
+) -> list[Question]:
+    """Ask about skills the candidate's skills build on that aren't in the profile.
+
+    A skill's parents are the skills it directly implies or is a kind of in the
+    taxonomy ("pytorch" builds on "python" and "deep learning"). Parents with the
+    most subskills in the profile come first, then by name. The questions are
+    templates: no model is called.
+
+    Parameters
+    ----------
+    profile : Profile
+        The candidate's profile.
+    limit : int, optional
+        The most questions, by default `MAX_QUESTIONS`.
+    taxonomy : Taxonomy or None, optional
+        The taxonomy, by default `default_taxonomy()`.
+
+    Returns
+    -------
+    list of Question
+        One question per missing parent, with reason `Reason.PARENT`.
+    """
+    tax = taxonomy or default_taxonomy()
+    held = {tax.canonical(s.name) for s in profile.skills}
+    subskills: dict[str, list[str]] = {}
+    for s in profile.skills:
+        for parent in tax.parents(s.name):
+            if parent not in held:
+                subskills.setdefault(parent, []).append(s.name)
+    order = sorted(subskills, key=lambda p: (-len(subskills[p]), p))
+    return [
+        Question(
+            skill=parent,
+            reason=Reason.PARENT,
+            text=TEMPLATES[Reason.PARENT].format(
+                skill=parent,
+                subskills=_and(sorted(subskills[parent])),
+                build="builds" if len(subskills[parent]) == 1 else "build",
+            ),
+        )
+        for parent in order[: max(limit, 0)]
+    ]
+
+
+def _and(names: list[str]) -> str:
+    """Join names as "a", "a and b" or "a, b and c"."""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
 class WrittenQuestion(BaseModel):

@@ -180,8 +180,8 @@ export function Questions() {
   return (
     <>
       <PageHeader title="A few questions">
-        We ask about skills your documents say little about. Specific answers help
-        most: what you did, at roughly what scale, in which role and when. Answers
+        We ask about skills your documents say little about, and about skills yours
+        build on that your profile doesn't list. Specific answers help most: what you did, at roughly what scale, in which role and when. Answers
         are kept as your own statements, next to the question.
       </PageHeader>
       <div className="space-y-6">

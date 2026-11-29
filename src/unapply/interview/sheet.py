@@ -14,7 +14,8 @@ import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from unapply.interview.questions import INTERVIEW_URI, WHY, Question
-from unapply.schemas import Evidence, Profile, Source, SourceKind
+from unapply.schemas import Evidence, Profile, Skill, Source, SourceKind
+from unapply.taxonomy import default_taxonomy
 
 
 class InterviewError(ValueError):
@@ -88,7 +89,10 @@ def apply_interview_sheet(profile: Profile, sheet_text: str) -> tuple[Profile, i
     Profile
         The profile with each answer as evidence from an interview source, its
         question as the evidence's locator. Answered skills lose their estimate and
-        the profile its claim support, until estimated again.
+        the profile its claim support, until estimated again. An answered question
+        about a skill not in the profile, but in the taxonomy (one the candidate's
+        skills build on, see `parent_questions`), adds that skill, with the
+        taxonomy's category and no level.
     int
         How many questions were answered.
 
@@ -96,15 +100,17 @@ def apply_interview_sheet(profile: Profile, sheet_text: str) -> tuple[Profile, i
     ------
     InterviewError
         If the sheet isn't valid YAML, is for another profile, or names a skill
-        that isn't in the profile, or the same skill twice.
+        that is neither in the profile nor in the taxonomy, or the same skill
+        twice.
     """
     sheet = _parse(sheet_text)
     if sheet.profile != str(profile.id):
         raise InterviewError(
             f"this sheet is for profile {sheet.profile}, not {profile.id}"
         )
+    taxonomy = default_taxonomy()
     names = [row.skill for row in sheet.questions]
-    unknown = [n for n in names if profile.skill(n) is None]
+    unknown = [n for n in names if profile.skill(n) is None and taxonomy.get(n) is None]
     if unknown:
         raise InterviewError(f"skills not in the profile: {unknown}")
     duplicates = sorted({n for n in names if names.count(n) > 1})
@@ -133,6 +139,12 @@ def apply_interview_sheet(profile: Profile, sheet_text: str) -> tuple[Profile, i
         else s
         for s in profile.skills
     ]
+    for name, ids in new_ids.items():
+        if profile.skill(name) is None:
+            known = taxonomy.get(name)
+            skills.append(
+                Skill(name=known.name, category=known.category, evidence_ids=ids)
+            )
     updated = profile.model_copy(
         update={
             "sources": [*profile.sources, interview],
