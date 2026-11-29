@@ -808,8 +808,8 @@ class Shortlist(BaseModel):
     rubric : Rubric
         The rubric version they were ranked against, for the criteria's words.
     skills : list of str
-        The skills the rubric asks for, canonical and in rubric order: what
-        candidates are compared on.
+        The skills the rubric asks for, canonical and in chart order (grouped by
+        category, related skills together): what candidates are compared on.
     candidates : list of ShortlistCandidate
         Each ranked candidate's alias, roles and levels, how far they got, and
         once revealed who they are and their quotes, in ranking order. A

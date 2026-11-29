@@ -219,7 +219,8 @@ class AnonymousCandidate(BaseModel):
         hidden (on the shortlist, until the candidate is revealed). Role
         summaries are empty there too.
     skills : list of SkillLevels
-        Levels in each skill the rubric asks for, in rubric order.
+        Levels in each skill the rubric asks for, in chart order
+        (`chart_skills`).
     achievements : list of AnonymousAchievement
         Their awards and certifications; empty where quotes are hidden, like the
         role summaries.
@@ -390,6 +391,26 @@ def rubric_skills(rubric: Rubric, taxonomy: Taxonomy | None = None) -> list[str]
     return skills
 
 
+def chart_skills(rubric: Rubric, taxonomy: Taxonomy | None = None) -> list[str]:
+    """List the skills a rubric asks for in the order of the shortlist's chart.
+
+    Parameters
+    ----------
+    rubric : Rubric
+        The rubric.
+    taxonomy : Taxonomy or None, optional
+        To canonicalise and relate the names, by default `default_taxonomy()`.
+
+    Returns
+    -------
+    list of str
+        `rubric_skills`, grouped by category with related skills together
+        (`Taxonomy.chart_order`).
+    """
+    taxonomy = taxonomy or default_taxonomy()
+    return taxonomy.chart_order(rubric_skills(rubric, taxonomy))
+
+
 def skill_levels(
     profile: Profile, skill: str, taxonomy: Taxonomy | None = None
 ) -> SkillLevels:
@@ -500,7 +521,7 @@ def anonymous_candidate(
         if quotes
         else [],
         skills=[
-            skill_levels(profile, s, taxonomy) for s in rubric_skills(rubric, taxonomy)
+            skill_levels(profile, s, taxonomy) for s in chart_skills(rubric, taxonomy)
         ],
         achievements=[
             AnonymousAchievement(
