@@ -393,6 +393,12 @@ def test_john_doe_demo_journey(client, fake):
     assert review["approve"] is False
     assert len(review["skills"]) == 45
     assert all(s["evidence"] for s in review["skills"])
+    # Each skill names the nearest skills in the profile it builds on.
+    names = {s["name"] for s in review["skills"]}
+    parents = {s["name"]: s["parents"] for s in review["skills"]}
+    assert all(set(p) <= names - {n} for n, p in parents.items())
+    assert parents["python"] == []
+    assert any(parents.values())
     assert_no_assessment(review)
 
     john = ok(client.get(f"/candidates/{name}/demo/review"))

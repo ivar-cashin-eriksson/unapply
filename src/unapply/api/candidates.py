@@ -52,6 +52,7 @@ from unapply.llm import LLMError, StructuredLLM
 from unapply.matching.filters import experience_kind
 from unapply.review import apply_review_sheet, export_review_sheet
 from unapply.schemas import Profile
+from unapply.taxonomy import default_taxonomy
 from unapply.workspace import data_dir
 
 log = logging.getLogger(__name__)
@@ -516,7 +517,7 @@ def review_sheet(profile: Profile, form: ReviewForm) -> str:
             mode="json",
             exclude={
                 "experiences": {"__all__": {"evidence", "kind"}},
-                "skills": {"__all__": {"evidence"}},
+                "skills": {"__all__": {"evidence", "parents"}},
                 "achievements": {"__all__": {"evidence"}},
             },
         ),
@@ -551,6 +552,11 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
     experiences = {str(x.id): x for x in profile.experiences}
     skills = {s.name: s for s in profile.skills}
     achievements = {str(a.id): a for a in profile.achievements}
+    taxonomy = default_taxonomy()
+    # Parents are found by canonical name and shown by the name in the sheet.
+    by_canonical = {
+        taxonomy.canonical(s["name"]): s["name"] for s in sheet.get("skills") or []
+    }
     return ReviewForm(
         approve=bool(sheet.get("approve")),
         headline=sheet.get("headline") or "",
@@ -578,6 +584,10 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
                 level=s["level"] or None,
                 keep=s["keep"],
                 evidence=forms.evidence_lines(profile, skills[s["name"]].evidence_ids),
+                parents=[
+                    by_canonical[p]
+                    for p in taxonomy.nearest_parents(s["name"], set(by_canonical))
+                ],
             )
             for s in sheet.get("skills") or []
         ],

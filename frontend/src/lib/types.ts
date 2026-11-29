@@ -139,6 +139,8 @@ export interface SkillEdit {
   level: SkillLevel | null
   keep: boolean
   evidence: string[]
+  /** The nearest skills in the profile it builds on, by the taxonomy; it is listed under each. */
+  parents?: string[]
 }
 
 export interface NewSkill {

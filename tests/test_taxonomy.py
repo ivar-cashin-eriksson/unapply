@@ -102,6 +102,21 @@ def test_implied_skills_are_found_transitively(taxonomy):
     assert "machine learning" not in taxonomy.supporting("machine learning")
 
 
+def test_a_skill_is_placed_under_its_nearest_parents_the_candidate_has(taxonomy):
+    assert taxonomy.parents("Torch") == ["deep learning", "python"]
+    held = {"python", "deep learning", "machine learning"}
+    # Under every parent held, not the grandparent above one of them.
+    assert taxonomy.nearest_parents("pytorch", held) == ["deep learning", "python"]
+    # Without deep learning, the grandparent takes its place.
+    assert taxonomy.nearest_parents("pytorch", {"python", "machine learning"}) == [
+        "machine learning",
+        "python",
+    ]
+    assert taxonomy.nearest_parents("pytorch", {"pandas"}) == []
+    assert taxonomy.nearest_parents("a skill nobody listed", held) == []
+    assert taxonomy.nearest_parents("python", held) == []
+
+
 def test_skills_are_found_by_any_name(taxonomy):
     skill = taxonomy.get("radiation therapy planning")
     assert skill.name == "radiotherapy planning"
