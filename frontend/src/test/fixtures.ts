@@ -496,6 +496,7 @@ export function dashboard(patch: Partial<Dashboard> = {}): Dashboard {
     compared_with: 12,
     min_group: 5,
     in_demand: ['excel', 'databricks'],
+    skill_categories: { excel: 'technology', databricks: 'technology' },
     following: [{ skill: 'gradient boosting', because: ['lightgbm'] }],
     ...patch,
   }
@@ -525,6 +526,7 @@ export function candidateJobs(patch: Partial<CandidateJobs> = {}): CandidateJobs
             rare: ['lightgbm'],
             missing: ['kafka', 'dbt'],
             lower: ['sql'],
+            skill_categories: { python: 'technology', sql: 'technology', kafka: 'technology', dbt: 'technology' },
           },
           {
             group: 'requested',
@@ -537,6 +539,7 @@ export function candidateJobs(patch: Partial<CandidateJobs> = {}): CandidateJobs
             rare: ['lightgbm', 'retail analytics'],
             missing: ['kafka'],
             lower: ['sql'],
+            skill_categories: { sql: 'technology', kafka: 'technology', 'retail analytics': 'domain' },
           },
         ],
       },

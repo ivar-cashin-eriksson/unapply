@@ -29,7 +29,14 @@ from unapply.jobs.outcomes import (
     compare_group,
     group_profiles,
 )
-from unapply.schemas import ClaimSupport, Profile, Skill, SkillEstimate, SkillLevel
+from unapply.schemas import (
+    ClaimSupport,
+    Profile,
+    Skill,
+    SkillCategory,
+    SkillEstimate,
+    SkillLevel,
+)
 from unapply.taxonomy import default_taxonomy
 
 BOARD_SIZE = 11
@@ -300,6 +307,19 @@ def test_higher_and_rare_are_where_the_candidate_stands_out():
     assert found.lower == [] and found.missing == []
     others[1] = own_levels({"python": 3, "sql": 3, "kafka": 4})
     assert compared(me, others).rare == ["rust"]
+
+
+def test_the_tips_carry_their_skills_categories():
+    me = own_levels({"python": 5, "rust": 3})
+    others = [own_levels({"python": 3, "kafka": 3}) for _ in range(5)]
+    found = compared(me, others)
+    assert found.higher == ["python"] and found.rare == ["rust"]
+    assert found.missing == ["kafka"]
+    # Rust isn't in the taxonomy, so it has no category: the app shows it as Other.
+    assert found.skill_categories == {
+        "python": SkillCategory.TECHNOLOGY,
+        "kafka": SkillCategory.TECHNOLOGY,
+    }
 
 
 def test_common_means_at_least_half_of_the_group():

@@ -32,10 +32,10 @@ from pydantic import BaseModel, Field
 
 from unapply.app.forms import candidate_view
 from unapply.dashboard import MIN_GROUP
-from unapply.jobs.board import Listing, connected, find_listing
+from unapply.jobs.board import Listing, connected, find_listing, skill_categories
 from unapply.jobs.fit import Fit, fit
 from unapply.jobs.hiring import Stage
-from unapply.schemas import Profile, SkillLevel
+from unapply.schemas import Profile, SkillCategory, SkillLevel
 from unapply.taxonomy import Taxonomy, default_taxonomy
 
 if TYPE_CHECKING:
@@ -117,6 +117,9 @@ class GroupComparison(BaseModel):
     lower : list of str
         Common skills the candidate rated below the group's median; most common
         first.
+    skill_categories : dict of str to SkillCategory
+        The category of each skill in `higher`, `rare`, `missing` and `lower` that
+        has one; the others count as "Other".
     """
 
     group: Group
@@ -125,6 +128,7 @@ class GroupComparison(BaseModel):
     rare: list[str] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
     lower: list[str] = Field(default_factory=list)
+    skill_categories: dict[str, SkillCategory] = Field(default_factory=dict)
 
 
 class JobOutcome(BaseModel):
@@ -307,17 +311,23 @@ def compare_group(
         (s for s in own if listed[s] <= RARE_SHARE * len(others)),
         key=lambda s: (-rated.get(s, 0), listed[s], s),
     )
+    tips = {
+        "higher": higher[:MAX_TIPS],
+        "rare": rare[:MAX_TIPS],
+        "missing": [s for s in common if s not in own and s not in implied][:MAX_TIPS],
+        "lower": [
+            s for s in common if s in rated and s in medians and rated[s] < medians[s]
+        ][:MAX_TIPS],
+    }
     return GroupComparison(
         group=group,
         skills=[
             GroupSkill(skill=s, own_level=own.get(s), median=medians[s]) for s in axes
         ],
-        higher=higher[:MAX_TIPS],
-        rare=rare[:MAX_TIPS],
-        missing=[s for s in common if s not in own and s not in implied][:MAX_TIPS],
-        lower=[
-            s for s in common if s in rated and s in medians and rated[s] < medians[s]
-        ][:MAX_TIPS],
+        **tips,
+        skill_categories=skill_categories(
+            sorted({s for shown in tips.values() for s in shown}), taxonomy
+        ),
     )
 
 

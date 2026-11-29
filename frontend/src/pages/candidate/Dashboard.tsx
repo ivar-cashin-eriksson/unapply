@@ -2,7 +2,7 @@ import { type ReactNode, useId, useState } from 'react'
 import { ArrowDown, ArrowUp, Briefcase, FileUp, Lightbulb, Sprout, Users } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 
-import { CategoryHeading } from '@/components/CategoryColour'
+import { CategoryHeading, SkillBadge } from '@/components/CategoryColour'
 import { FitBadge } from '@/components/FitBadge'
 import { GroupSpider } from '@/components/GroupSpider'
 import { EditableLevel, PendingLevels } from '@/components/LevelEdits'
@@ -11,7 +11,6 @@ import { StageBadge } from '@/components/StageBadge'
 import { Stat } from '@/components/Stat'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -244,7 +243,7 @@ function Tips({ data }: { data: DashboardData }) {
               <ol aria-label="Asked for on the job board" className="flex flex-wrap gap-2">
                 {data.in_demand.map((s) => (
                   <li key={s}>
-                    <Badge variant="secondary">{s}</Badge>
+                    <SkillBadge skill={s} category={data.skill_categories[s] ?? null} />
                   </li>
                 ))}
               </ol>
@@ -438,8 +437,8 @@ function GroupView({ group: g, label, them }: { group: GroupComparison; label: s
             <CardDescription>Compared with {them}.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <SkillList label="You rated higher than most of them" skills={g.higher} />
-            <SkillList label="You list, few of them do" skills={g.rare} />
+            <SkillList label="You rated higher than most of them" skills={g.higher} categories={g.skill_categories} />
+            <SkillList label="You list, few of them do" skills={g.rare} categories={g.skill_categories} />
             {!g.higher.length && !g.rare.length && (
               <p className="text-sm text-muted-foreground">
                 Nothing yet: most of them list your skills, at your levels or higher.
@@ -455,8 +454,8 @@ function GroupView({ group: g, label, them }: { group: GroupComparison; label: s
             <CardDescription>Skills common among {them}.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <SkillList label="Not in your profile" skills={g.missing} />
-            <SkillList label="You rated lower than most of them" skills={g.lower} />
+            <SkillList label="Not in your profile" skills={g.missing} categories={g.skill_categories} />
+            <SkillList label="You rated lower than most of them" skills={g.lower} categories={g.skill_categories} />
             {!g.missing.length && !g.lower.length && (
               <p className="text-sm text-muted-foreground">None: you list them all, at their levels or higher.</p>
             )}
@@ -474,7 +473,16 @@ function GroupView({ group: g, label, them }: { group: GroupComparison; label: s
   )
 }
 
-function SkillList({ label, skills }: { label: string; skills: string[] }) {
+/** Skills as pills in their category's colour, after a label; nothing without skills. */
+function SkillList({
+  label,
+  skills,
+  categories,
+}: {
+  label: string
+  skills: string[]
+  categories: GroupComparison['skill_categories']
+}) {
   if (!skills.length) return null
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -482,7 +490,7 @@ function SkillList({ label, skills }: { label: string; skills: string[] }) {
       <ul aria-label={label} className="flex flex-wrap gap-1.5">
         {skills.map((s) => (
           <li key={s}>
-            <Badge variant="secondary">{s}</Badge>
+            <SkillBadge skill={s} category={categories[s] ?? null} />
           </li>
         ))}
       </ul>

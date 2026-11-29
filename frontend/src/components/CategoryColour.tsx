@@ -15,10 +15,13 @@ export function CategoryDot({ category, className }: { category: SkillCategory |
   )
 }
 
-/** A skill's name as a badge with its category's dot; the category is named on hover. */
+/**
+ * A skill's name as a pill with its category's dot, the category named on hover: the
+ * same pill as the job board's skills.
+ */
 export function SkillBadge({ skill, category }: { skill: string; category: SkillCategory | null }) {
   return (
-    <Badge variant="secondary" title={categoryLabel(category)}>
+    <Badge variant="outline" className="border-dashed" title={categoryLabel(category)}>
       <CategoryDot category={category} />
       {skill}
     </Badge>
