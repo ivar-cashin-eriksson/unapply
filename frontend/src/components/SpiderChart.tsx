@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { LevelChip } from '@/components/LevelChips'
+import { LevelBadge, LevelChip } from '@/components/LevelChips'
 import { SERIES_COLOURS, type LevelView } from '@/lib/chart'
 import { LEVELS } from '@/lib/format'
 import type { SkillLevels } from '@/lib/types'
@@ -190,7 +190,7 @@ export function SpiderChart({ skills, series, view }: Props) {
         </svg>
         {hover && <Tooltip hover={hover} />}
       </div>
-      <LevelsTable skills={skills} series={series} />
+      <LevelsTable skills={skills} series={series} view={view} />
     </figure>
   )
 }
@@ -262,23 +262,28 @@ function wrap(label: string): string[] {
   return lines
 }
 
-/** Every value of the chart, as a table. */
-export function LevelsTable({ skills, series }: { skills: string[]; series: Series[] }) {
+/**
+ * Every value of the chart, as a table: the levels the chart shows (estimated, own
+ * or both), each as its number in a circle so many candidates fit side by side.
+ */
+export function LevelsTable({ skills, series, view }: { skills: string[]; series: Series[]; view: LevelView }) {
+  const scale = LEVELS.map((l) => `${l.value} ${l.name}`).join(', ')
+  const shown = view === 'both' ? 'estimated / own' : view
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="pb-2 text-left text-xs text-muted-foreground">
-          Levels 1 to 5: estimated / own.
+          Levels ({shown}): {scale}. Hover a level for its meaning.
         </caption>
         <thead>
           <tr className="border-b text-left text-muted-foreground">
-            <th scope="col" className="py-2 pr-4 font-medium">
+            <th scope="col" className="py-2 pr-3 font-medium">
               Skill
             </th>
             {series.map((s) => (
-              <th key={s.id} scope="col" className="py-2 pr-4 font-medium">
+              <th key={s.id} scope="col" className="py-2 pr-3 font-medium">
                 <span className="flex items-center gap-1.5">
-                  <span className="size-2 rounded-full" style={{ background: SERIES_COLOURS[s.slot] }} aria-hidden />
+                  <span className="size-2 shrink-0 rounded-full" style={{ background: SERIES_COLOURS[s.slot] }} aria-hidden />
                   {s.label}
                 </span>
               </th>
@@ -288,27 +293,36 @@ export function LevelsTable({ skills, series }: { skills: string[]; series: Seri
         <tbody>
           {skills.map((skill, k) => (
             <tr key={skill} className="border-b last:border-0">
-              <th scope="row" className="py-1.5 pr-4 text-left font-normal">
+              <th scope="row" className="py-1.5 pr-3 text-left font-normal">
                 {skill}
               </th>
               {series.map((s) => {
                 const l = s.levels[k]
+                const estimated = l?.estimated_level ?? null
+                const own = l?.own_level ?? null
+                const label = [
+                  view !== 'own' && `estimated ${estimated ?? 'none'}`,
+                  view !== 'estimated' && `own ${own ?? 'none'}`,
+                ]
+                  .filter(Boolean)
+                  .join(', ')
                 return (
                   <td
                     key={s.id}
-                    className="py-1.5 pr-4"
-                    aria-label={`estimated ${l?.estimated_level ?? 'none'}, own ${l?.own_level ?? 'none'}${l?.via ? `, via ${l.via}` : ''}`}
+                    className="py-1.5 pr-3 whitespace-nowrap"
+                    aria-label={`${label}${l?.via ? `, via ${l.via}` : ''}`}
                   >
-                    <span className="inline-flex flex-wrap items-center gap-1">
-                      <LevelChip level={l?.estimated_level ?? null} none="None" />
-                      <span className="text-muted-foreground" aria-hidden>
-                        /
-                      </span>
-                      <LevelChip level={l?.own_level ?? null} none="None" />
+                    <span className="inline-flex items-center gap-1">
+                      {view !== 'own' && <LevelBadge level={estimated} />}
+                      {view === 'both' && (
+                        <span className="text-muted-foreground" aria-hidden>
+                          /
+                        </span>
+                      )}
+                      {view !== 'estimated' && <LevelBadge level={own} />}
                     </span>
                     {l?.via && (
-                      <span className="text-xs text-muted-foreground" title={`From their ${l.via}`}>
-                        {' '}
+                      <span className="block text-xs text-muted-foreground" title={`From their ${l.via}`}>
                         via {l.via}
                       </span>
                     )}

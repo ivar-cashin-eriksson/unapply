@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { SpiderChart, type Series } from '@/components/SpiderChart'
 import { SERIES_COLOURS } from '@/lib/chart'
@@ -26,7 +26,12 @@ describe('spider chart', () => {
     expect(screen.getAllByText('Candidate AAAA')).toHaveLength(2) // legend and table
     expect(screen.getByText('estimated')).toBeInTheDocument()
     expect(screen.queryByText('own')).toBeNull()
-    expect(screen.getByRole('row', { name: /^spark/ })).toHaveTextContent('None/None')
+    // The table shows only the levels the chart does, each as its number.
+    const python = screen.getByRole('row', { name: /^python/ })
+    expect(python).toHaveTextContent(/^python4$/)
+    expect(within(python).getByTitle(/^4 Advanced: /)).toHaveTextContent('4')
+    expect(screen.getByRole('row', { name: /^spark/ })).toHaveTextContent(/^spark–$/)
+    expect(screen.getByRole('table')).toHaveTextContent('Levels (estimated): 1 Aware, 2 Basic')
   })
 
   it('tells the values of a point on hover', () => {

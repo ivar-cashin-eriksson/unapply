@@ -144,7 +144,8 @@ npm run dev                   # http://localhost:5173
   or a photo), with a score per
   criterion, its reason and how many quotes support it, and the hard filter
   outcomes. A **spider chart** compares up to three candidates on the rubric's
-  skills, with estimated levels, own levels or both, and a table of every value.
+  skills, with estimated levels, own levels or both, and a table of every value it
+  shows (each level as its number in a circle).
   **One button** on each card steps through **Reveal** (the candidate's name,
   contact details, awards and certifications, what they wrote about themselves as
   a person, and the quotes behind each score; no payment is taken, a charge
