@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { AttachDocuments } from '@/components/AttachDocuments'
 import { CategoryDot } from '@/components/CategoryColour'
 import { Field, LinesInput, ListInput, Quotes, WorkModes } from '@/components/fields'
 import { LevelPicker } from '@/components/LevelChips'
@@ -435,6 +436,7 @@ function Experiences({
 const NEW_SKILL: NewSkill = { name: '', level: null, note: '' }
 
 function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: NewSkill[]) => void }) {
+  const { name, summary, refresh } = useCandidate()
   const set = (i: number, patch: Partial<NewSkill>) =>
     onChange(skills.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   return (
@@ -470,6 +472,16 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
                     {(id) => <Textarea id={id} rows={2} value={s.note} onChange={(e) => set(i, { note: e.target.value })} />}
                   </Field>
                 </div>
+                {/* The demo's material is fixed, so nothing can be uploaded to it. */}
+                {!summary.demo && (
+                  <AttachDocuments
+                    name={name}
+                    documents={s.documents ?? []}
+                    what={s.name || 'the new skill'}
+                    onChange={(documents) => set(i, { documents })}
+                    onUploaded={refresh}
+                  />
+                )}
                 <div>
                   <Button
                     variant="ghost"
@@ -504,6 +516,7 @@ function Achievements({
   achievements: AchievementEdit[]
   onChange: (a: AchievementEdit[]) => void
 }) {
+  const { name, summary, refresh } = useCandidate()
   const set = (i: number, patch: Partial<AchievementEdit>) =>
     onChange(achievements.map((a, j) => (j === i ? { ...a, ...patch } : a)))
   return (
@@ -597,6 +610,15 @@ function Achievements({
                     </div>
                   </fieldset>
                   <Quotes lines={a.evidence} label="From your material" />
+                  {!summary.demo && a.keep && (
+                    <AttachDocuments
+                      name={name}
+                      documents={a.documents ?? []}
+                      what={what}
+                      onChange={(documents) => set(i, { documents })}
+                      onUploaded={refresh}
+                    />
+                  )}
                   {a.id === null && (
                     <Button
                       variant="ghost"

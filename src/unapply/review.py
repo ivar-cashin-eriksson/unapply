@@ -5,6 +5,9 @@ own level per skill, what to remove, corrections to experiences, skills to add,
 their awards and certifications, and whether they approve. `apply_review_sheet` checks the sheet and returns the reviewed
 profile. Skills the candidate adds are recorded as their own statements, in a source
 of kind `interview`, so they stay distinguishable from evidence found in documents.
+A document the candidate attaches to an added skill or to an award or certification
+(`documents`, file names in their material) is recorded as evidence that names it,
+from a source pointing to the file (see `ATTACHED`).
 """
 
 from __future__ import annotations
@@ -35,6 +38,8 @@ from unapply.taxonomy import canonical_skill, default_taxonomy, normalise_skill_
 
 LEVELS = "1 aware, 2 basic, 3 working, 4 advanced, 5 expert"
 CATEGORIES = ", ".join(c.value for c in SkillCategory)
+# The locator of evidence that is a document the candidate attached in the review.
+ATTACHED = "attached in the review"
 
 
 class ReviewError(ValueError):
@@ -71,6 +76,7 @@ class _NewSkill(_Strict):
     category: SkillCategory | None = None
     level: int | None = Field(default=None, ge=1, le=5)
     note: str
+    documents: list[str] = Field(default_factory=list)
 
     @field_validator("note")
     @classmethod
@@ -89,6 +95,7 @@ class _AchievementRow(_Strict):
     issuer: str = ""
     received: int | str | None = None
     description: str = ""
+    documents: list[str] = Field(default_factory=list)
 
 
 class _Sheet(_Strict):
@@ -224,6 +231,8 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
         longer referenced is dropped; every source is kept. Skill names are
         canonical (see `unapply.taxonomy`): skills that turn out to be synonyms are
         merged, and an added skill that is a synonym of a kept one is refused.
+        Documents attached to an added skill or to an award or certification
+        become evidence for it (see `ATTACHED`); the caller checks the files exist.
 
     Raises
     ------
@@ -292,6 +301,7 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
 
     sources = list(profile.sources)
     evidence = list(profile.evidence)
+    attach = _Attacher(sources, evidence)
     if sheet.add_skills:
         statement = Source(kind=SourceKind.INTERVIEW, uri="review sheet")
         taxonomy = default_taxonomy()
@@ -311,12 +321,12 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
                     if (known := taxonomy.get(name)) and known.category
                     else new.category,
                     self_level=SkillLevel(new.level) if new.level else None,
-                    evidence_ids=[note.id],
+                    evidence_ids=[note.id, *attach(new.documents)],
                 )
             )
 
     achievements = (
-        _achievements(profile, sheet.achievements or [])
+        _achievements(profile, sheet.achievements or [], attach)
         if "achievements" in sheet.model_fields_set
         else list(profile.achievements)
     )
@@ -337,11 +347,51 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     )
 
 
-def _achievements(profile: Profile, rows: list[_AchievementRow]) -> list[Achievement]:
+class _Attacher:
+    """Turn attached documents into evidence, one source per file.
+
+    Adds to `sources` and `evidence` in place. A file that already has a source
+    (attached before, or to another entry) reuses it; a file already attached to
+    the same entry adds nothing.
+    """
+
+    def __init__(self, sources: list[Source], evidence: list[Evidence]) -> None:
+        self.sources = sources
+        self.evidence = evidence
+
+    def __call__(self, filenames: list[str], have: list | None = None) -> list:
+        """Return the ids of new evidence for `filenames`, not already in `have`."""
+        ids = []
+        for filename in dict.fromkeys(f.strip() for f in filenames if f.strip()):
+            source = next((s for s in self.sources if s.uri == filename), None)
+            if source is None:
+                source = Source(kind=SourceKind.FREE_TEXT, uri=filename)
+                self.sources.append(source)
+            attached = {
+                e.id
+                for e in self.evidence
+                if e.source_id == source.id and e.locator == ATTACHED
+            }
+            if attached & set(have or []):
+                continue
+            e = Evidence(
+                source_id=source.id,
+                quote=f"Attached document: {filename}",
+                locator=ATTACHED,
+            )
+            self.evidence.append(e)
+            ids.append(e.id)
+        return ids
+
+
+def _achievements(
+    profile: Profile, rows: list[_AchievementRow], attach: _Attacher
+) -> list[Achievement]:
     """Apply the sheet's awards and certifications: edits, removals and new ones.
 
     A row with an `id` edits that entry and keeps its evidence; one without adds a
-    new entry, which has no evidence: it is the candidate's own statement.
+    new entry, whose only evidence is the documents attached to it, if any: it is
+    the candidate's own statement. Attached documents are added to either.
     """
     known = {str(a.id): a for a in profile.achievements}
     ids = [row.id for row in rows if row.id]
@@ -367,6 +417,8 @@ def _achievements(profile: Profile, rows: list[_AchievementRow]) -> list[Achieve
             "received_precision": precision,
             "description": row.description.strip(),
         }
+        have = known[row.id].evidence_ids if row.id else []
+        fields["evidence_ids"] = have + attach(row.documents, have)
         if row.id:
             result.append(known[row.id].model_copy(update=fields))
         else:

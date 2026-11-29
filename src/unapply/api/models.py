@@ -318,12 +318,16 @@ class NewSkill(BaseModel):
         The candidate's own level, 1 to 5, if they give one.
     note : str
         Where they used it. Required.
+    documents : list of str
+        Files in the candidate's material that back it, attached as evidence when
+        the review is saved.
     """
 
     name: str
     category: SkillCategory | None = None
     level: int | None = Field(default=None, ge=1, le=5)
     note: str
+    documents: list[str] = Field(default_factory=list)
 
 
 class AchievementEdit(BaseModel):
@@ -348,6 +352,9 @@ class AchievementEdit(BaseModel):
     evidence : list of str
         The quotes behind it, as "source: quote" lines. Shown only; ignored when
         the form is sent back.
+    documents : list of str
+        Files in the candidate's material to attach to it as evidence when the
+        review is saved. Documents attached before are in `evidence`.
     """
 
     id: str | None = None
@@ -358,6 +365,7 @@ class AchievementEdit(BaseModel):
     received: str | None = None
     description: str = ""
     evidence: list[str] = Field(default_factory=list)
+    documents: list[str] = Field(default_factory=list)
 
 
 class ReviewForm(BaseModel):

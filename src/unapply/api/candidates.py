@@ -210,9 +210,21 @@ def save_review(name: str, body: ReviewForm, ctx: Ctx) -> CandidateProfile:
 
     Every skill and experience of the profile must be in the form; set `keep`
     to false to remove one. Skill names are mapped to their canonical names, so
-    synonyms merge. Employers only see approved profiles.
+    synonyms merge. Employers only see approved profiles. Documents attached to
+    an added skill or an award or certification must be uploaded to the
+    candidate's material first (422 otherwise).
     """
     profile = _need_profile(ctx, name)
+    attached = [f for s in body.add_skills for f in s.documents]
+    attached += [f for a in body.achievements for f in a.documents]
+    for filename in attached:
+        try:
+            _own_file(ctx, name, filename)
+        except HTTPException as e:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                f"{filename!r} isn't in your material; upload it first",
+            ) from e
     reviewed = apply_review_sheet(profile, review_sheet(profile, body))
     # Levels may have changed, so findings are recomputed (no model call).
     if any(s.estimate for s in reviewed.skills):

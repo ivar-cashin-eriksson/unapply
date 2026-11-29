@@ -149,6 +149,8 @@ export interface NewSkill {
   category?: SkillCategory | null
   level: SkillLevel | null
   note: string
+  /** Files in the candidate's material to attach as evidence when saved. */
+  documents?: string[]
 }
 
 export interface AchievementEdit {
@@ -163,6 +165,8 @@ export interface AchievementEdit {
   description: string
   /** "source: quote" lines; shown only. */
   evidence: string[]
+  /** Files in the candidate's material to attach as evidence when saved. */
+  documents?: string[]
 }
 
 export interface ReviewForm {

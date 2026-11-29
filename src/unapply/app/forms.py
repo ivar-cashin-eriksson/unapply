@@ -16,6 +16,7 @@ import yaml
 from unapply.dates import format_partial_date
 from unapply.interview.questions import Question, Reason
 from unapply.interview.sheet import export_interview_sheet
+from unapply.review import ATTACHED
 from unapply.schemas import Experience, Job, Profile, SourceKind
 
 LEVEL_NAMES = {1: "aware", 2: "basic", 3: "working", 4: "advanced", 5: "expert"}
@@ -79,7 +80,7 @@ def evidence_lines(profile: Profile, ids: list) -> list[str]:
     -------
     list of str
         One line per piece of evidence; candidate statements are labelled
-        "your statement".
+        "your statement", and documents attached in the review "your document".
     """
     kinds = {s.id: s.kind for s in profile.sources}
     evidence = {e.id: e for e in profile.evidence}
@@ -87,7 +88,12 @@ def evidence_lines(profile: Profile, ids: list) -> list[str]:
     for i in ids:
         e = evidence[i]
         kind = kinds[e.source_id]
-        label = "your statement" if kind == SourceKind.INTERVIEW else kind.value
+        if e.locator == ATTACHED:
+            label = "your document"
+        elif kind == SourceKind.INTERVIEW:
+            label = "your statement"
+        else:
+            label = kind.value
         lines.append(f"{label}: {' '.join(e.quote.split())}")
     return lines
 

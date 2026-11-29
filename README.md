@@ -90,7 +90,8 @@ npm run dev                   # http://localhost:5173
 - **Candidates:** upload and download material (drag and drop), review the draft
   profile (edit experience, rate skills with level chips and add missing ones with a
   level and where they were used, in the same Skills tab, list awards and
-  certifications in their own tab, set preferences, approve),
+  certifications in their own tab, attach supporting documents such as a
+  certificate to a skill, award or certification they add, set preferences, approve),
   answer a few questions, and see the profile as employers will. The assessment is
   never shown. Then the **job board**: browse and search the jobs (free text over
   title, company and ad; filters for location, work mode, seniority and their own

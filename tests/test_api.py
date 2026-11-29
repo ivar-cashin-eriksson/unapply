@@ -560,6 +560,40 @@ def test_profile_counts_years_of_work_as_the_filter_does(client, repo):
     assert shown["years_of_experience"] == pytest.approx(years)
 
 
+def test_review_attaches_uploaded_documents(client):
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    ok(upload_john(client), 201)
+    # A fake model answers, so allowing calls costs nothing.
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    review = ok(client.get("/candidates/jane/review"))
+    review["add_skills"] = [
+        {"name": "matlab", "note": "Thesis, 2019.", "documents": ["thesis.pdf"]}
+    ]
+    review["achievements"] = [
+        {"kind": "award", "name": "Best thesis award", "documents": ["thesis.pdf"]}
+    ]
+    # Only files in the candidate's own material can be attached.
+    response = client.put("/candidates/jane/review", json=review)
+    assert response.status_code == 422
+    assert "thesis.pdf" in response.json()["detail"]
+    for path in ["../other/thesis.pdf", ".hidden"]:
+        review["achievements"][0]["documents"] = [path]
+        response = client.put("/candidates/jane/review", json=review)
+        assert response.status_code == 422, path
+    review["achievements"][0]["documents"] = ["thesis.pdf"]
+
+    files = [("files", ("thesis.pdf", b"%PDF-1.4 synthetic", "application/pdf"))]
+    ok(client.post("/candidates/jane/material", files=files), 201)
+    ok(client.put("/candidates/jane/review", json=review))
+    review = ok(client.get("/candidates/jane/review"))
+    matlab = next(s for s in review["skills"] if s["name"] == "matlab")
+    attached = "your document: Attached document: thesis.pdf"
+    assert matlab["evidence"] == ["your statement: Thesis, 2019.", attached]
+    [award] = review["achievements"]
+    assert award["evidence"] == [attached]
+    assert award["documents"] == []
+
+
 def test_review_adds_edits_and_removes_achievements(client):
     name = demo_candidate(client)
     ok(client.post(f"/candidates/{name}/extract"))
