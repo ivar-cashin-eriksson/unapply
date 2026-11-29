@@ -14,6 +14,14 @@ candidate's skill, or skills whose evidence counts for it through the taxonomy
 - **Evidence factor** counts the quotes from the candidate's documents behind the
   skill: none (only their own statements) 0.5, one 0.9, two or more 1.
 
+A certification the candidate lists (an `Achievement` of kind certification) counts
+too when its name maps to the criterion's skill, or to a skill whose evidence counts
+for it: as a skill at CERTIFICATION_LEVEL (working), whatever `levels` is, since a
+certificate shows a passed exam rather than how well the candidate does the work.
+Its evidence factor counts the quotes behind the entry, so one the candidate typed in
+themselves counts for half. The reason doesn't name the certification or its issuer,
+which employers see only once they reveal the candidate. The skill or the certification that scores higher wins.
+
 Criteria that name no skill, such as "retail experience", aren't scored: the
 baseline can't read them. `Match.total` then averages over the others.
 
@@ -29,6 +37,8 @@ from uuid import UUID
 
 from unapply.matching.scoring import ScoringResult
 from unapply.schemas import (
+    Achievement,
+    AchievementKind,
     Criterion,
     CriterionScore,
     Profile,
@@ -46,6 +56,9 @@ DEFAULT_MIN_LEVEL = SkillLevel.WORKING
 EVIDENCE_FACTORS = (0.5, 0.9, 1.0)
 # Evidence for a related skill ("dbt" for "sql") counts for less than direct evidence.
 RELATED_FACTOR = 0.75
+# The level a certification counts as for its skill: it shows a passed exam, so it
+# meets "experience with X" but not "advanced X" on its own.
+CERTIFICATION_LEVEL = SkillLevel.WORKING
 
 # Which levels the baseline uses: both, blended by the estimate's confidence, or one.
 Levels = Literal["blend", "own", "estimated"]
@@ -141,6 +154,18 @@ class BaselineScorer:
                 or (score == best[0] and direct > best[2])
             ):
                 best = (score, s, direct)
+        certified = self._best_certification(profile, wanted, need, documents)
+        # A certification wins only if it scores higher than the best skill.
+        if certified is not None and (best is None or certified[0] > best[0]):
+            score, entry, direct = certified
+            return CriterionScore(
+                criterion_id=criterion.id,
+                score=round(score, 2),
+                rationale=_certification_rationale(
+                    entry, wanted, need, direct, documents
+                ),
+                evidence_ids=list(entry.evidence_ids),
+            )
         if best is None:
             return CriterionScore(
                 criterion_id=criterion.id,
@@ -154,6 +179,52 @@ class BaselineScorer:
             rationale=_rationale(skill, wanted, need, direct, documents, self.levels),
             evidence_ids=_evidence(skill),
         )
+
+    def _best_certification(
+        self, profile: Profile, wanted: str, need: int, documents: set[UUID]
+    ) -> tuple[float, Achievement, bool] | None:
+        """Find the certification that scores highest for a skill, if any.
+
+        Parameters
+        ----------
+        profile : Profile
+            The candidate's profile.
+        wanted : str
+            The criterion's skill, canonical.
+        need : int
+            The level the criterion asks for.
+        documents : set of UUID
+            Evidence from the candidate's documents.
+
+        Returns
+        -------
+        tuple of (float, Achievement, bool) or None
+            The score, the certification and whether it is for the skill itself
+            rather than a related one; None if no certification counts.
+        """
+        related = self.taxonomy.supporting(wanted)
+        best: tuple[float, Achievement, bool] | None = None
+        for a in profile.achievements:
+            if a.kind != AchievementKind.CERTIFICATION:
+                continue
+            name = self.taxonomy.canonical(a.name)
+            if name != wanted and name not in related:
+                continue
+            direct = name == wanted
+            n = sum(i in documents for i in a.evidence_ids)
+            score = (
+                _fit(float(CERTIFICATION_LEVEL), need)
+                * EVIDENCE_FACTORS[min(n, len(EVIDENCE_FACTORS) - 1)]
+            )
+            if not direct:
+                score *= RELATED_FACTOR
+            if (
+                best is None
+                or score > best[0]
+                or (score == best[0] and direct > best[2])
+            ):
+                best = (score, a, direct)
+        return best
 
 
 def level(skill: Skill, levels: Levels = "blend") -> float:
@@ -232,6 +303,27 @@ def _rationale(
         f"{skill.name}{via}: {own}, {estimate}, needs {need}; {quotes}; "
         f"level used {level(skill, levels):.1f}"
         f"{'' if levels == 'blend' else f' ({levels} only)'}."
+    )
+
+
+def _certification_rationale(
+    entry: Achievement, wanted: str, need: int, direct: bool, documents: set[UUID]
+) -> str:
+    """Say why a certification counts, without its name or issuer.
+
+    Employers see the rationale on the shortlist, before they reveal the candidate,
+    and a certification's name or issuer can identify someone (see
+    `unapply.matching.shortlist`), so it is called by the criterion's skill.
+    """
+    n = sum(i in documents for i in entry.evidence_ids)
+    quotes = f"{n} quote{'s' if n != 1 else ''} from documents"
+    kind = (
+        f"A {wanted} certification"
+        if direct
+        else (f"A certification in a related skill (counts for {wanted}, discounted)")
+    )
+    return (
+        f"{kind}: counts as level {int(CERTIFICATION_LEVEL)}, needs {need}; {quotes}."
     )
 
 

@@ -66,6 +66,8 @@ from unapply.matching.llm_scorer import (
 from unapply.matching.places import place_ids
 from unapply.matching.run import match_job
 from unapply.schemas import (
+    Achievement,
+    AchievementKind,
     Criterion,
     CriterionKind,
     CriterionScore,
@@ -511,6 +513,97 @@ def test_baseline_matches_synonyms():
     profile = _with_skills(("scikit learn", 4, 4, 1.0))
     score = BaselineScorer().score_criterion(profile, _criterion("scikit-learn", 4))
     assert score.score == 1.0
+
+
+def _certified(*entries, skills=()):
+    """A profile with achievements, each backed by its own quotes (or none)."""
+    quotes = [q for _, _, qs in entries for q in qs]
+    profile = _profile(skills=skills, quotes=quotes or ("Unrelated.",))
+    by_quote = {e.quote: e.id for e in profile.evidence}
+    achievements = [
+        Achievement(
+            kind=kind,
+            name=name,
+            issuer="Axelos",
+            received=date(2023, 5, 1),
+            evidence_ids=[by_quote[q] for q in qs],
+        )
+        for kind, name, qs in entries
+    ]
+    return profile.model_copy(update={"achievements": achievements})
+
+
+CERT = AchievementKind.CERTIFICATION
+
+
+def test_baseline_counts_a_certification_for_its_skill():
+    scorer = BaselineScorer()
+    profile = _certified((CERT, "PRINCE2", ["PRINCE2 Practitioner, 2023."]))
+    score = scorer.score_criterion(profile, _criterion("prince2", 3))
+    # A certification counts as working (3), with one quote: 1 x 0.9.
+    assert score.score == 0.9
+    assert score.evidence_ids == profile.achievements[0].evidence_ids
+    assert score.rationale.startswith("A prince2 certification: counts as level 3")
+    # Employers see reasons before a reveal: no certification name or issuer.
+    assert "Axelos" not in score.rationale
+    # Not by itself advanced: (3/4) ** 2 x 0.9.
+    assert scorer.score_criterion(profile, _criterion("prince2", 4)).score == 0.51
+    # The same on own or estimated levels only: it isn't a rating.
+    for levels in ("own", "estimated"):
+        scorer = BaselineScorer(levels=levels)
+        assert scorer.score_criterion(profile, _criterion("prince2", 3)).score == 0.9
+
+
+def test_baseline_certifications_need_evidence_and_the_right_kind():
+    scorer = BaselineScorer()
+    typed_in = _certified((CERT, "PRINCE2", []))
+    assert scorer.score_criterion(typed_in, _criterion("prince2", 3)).score == 0.5
+    award = _certified((AchievementKind.AWARD, "PRINCE2", ["PRINCE2 prize."]))
+    assert scorer.score_criterion(award, _criterion("prince2", 3)).score == 0.0
+    other = _certified((CERT, "ITIL 4 Foundation", ["ITIL 4 Foundation."]))
+    assert scorer.score_criterion(other, _criterion("prince2", 3)).score == 0.0
+
+
+def test_baseline_counts_certifications_through_the_taxonomy():
+    profile = _certified((CERT, "Amazon S3", ["Amazon S3 certificate."]))
+    score = BaselineScorer().score_criterion(profile, _criterion("aws", 3))
+    assert score.score == round(0.9 * RELATED_FACTOR, 2)
+    assert "(counts for aws, discounted)" in score.rationale
+    assert "S3" not in score.rationale
+
+
+def test_baseline_takes_the_better_of_skill_and_certification():
+    scorer = BaselineScorer()
+    strong = _with_skills(("prince2", 5, 5, 1.0))
+    weak = _with_skills(("prince2", 1, None, 0.0))
+    entry = _certified((CERT, "PRINCE2", ["PRINCE2 Practitioner, 2023."]))
+    for skills, expected, kind in ((strong, 1.0, "prince2:"), (weak, 0.9, "A prince2")):
+        profile = entry.model_copy(
+            update={
+                "skills": skills.skills,
+                "evidence": entry.evidence + skills.evidence,
+            }
+        )
+        score = scorer.score_criterion(profile, _criterion("prince2", 3))
+        assert (score.score, score.rationale.startswith(kind)) == (expected, True)
+
+
+def test_the_llm_sees_certifications_but_not_awards(fjord):
+    profile = _certified(
+        (CERT, "Jane Roe's PRINCE2 <Practitioner>", ["PRINCE2 Practitioner, 2023."]),
+        (AchievementKind.AWARD, "Best poster", ["Best poster award."]),
+    )
+    prompt, evidence, _ = render_match_prompt(profile, fjord.rubric, ["Jane Roe"])
+    line = next(x for x in prompt.splitlines() if x.startswith("<certification "))
+    assert line == (
+        '<certification name="[redacted]\'s PRINCE2 &lt;Practitioner&gt;" '
+        'issuer="Axelos" received="2023-05" evidence="E1"></certification>'
+    )
+    assert evidence["E1"] == profile.achievements[0].evidence_ids[0]
+    assert "Best poster" not in prompt.split("<evidence>")[0]
+    # Candidates without certifications get no certifications block.
+    plain, _, _ = render_match_prompt(_profile(), fjord.rubric)
+    assert "<certifications>" not in plain
 
 
 # The LLM scorer
