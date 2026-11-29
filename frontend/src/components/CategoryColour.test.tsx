@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 
-import { CategoryDot, CategoryHeading } from '@/components/CategoryColour'
+import { CategoryDot, CategoryHeading, SkillBadge } from '@/components/CategoryColour'
 import { categoryBorder, categoryColour } from '@/lib/categoryColour'
 import { CATEGORIES } from '@/lib/format'
 
@@ -20,5 +20,12 @@ describe('category colours', () => {
     render(<CategoryHeading category="soft_skill" />)
     expect(screen.getByRole('heading', { name: 'Soft skill' })).toBeInTheDocument()
     expect(document.querySelector('[data-category="soft_skill"]')).toHaveAttribute('aria-hidden')
+  })
+
+  it("shows a skill with its category's dot, naming the category on hover", () => {
+    render(<SkillBadge skill="sql" category="technology" />)
+    const badge = screen.getByText('sql')
+    expect(badge).toHaveAttribute('title', 'Technology')
+    expect(badge.querySelector('[data-category="technology"]')).not.toBeNull()
   })
 })

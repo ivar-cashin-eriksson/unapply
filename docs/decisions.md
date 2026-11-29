@@ -50,3 +50,8 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   skills already asked about are marked, in the question's own neutral words, so it
   shows nothing the questions don't already; before questions are prepared nothing
   is marked, since that would show the assessment.
+- **Skills are coloured by category** (2026-11-29, issue #64): wherever a skill is
+  shown as a pill, chip or badge, it carries its category's dot (`CategoryDot`), with
+  the category named next to it or on hover. The job board takes categories from the
+  taxonomy, the candidate's own pages from their profile; a skill with none is
+  "Other".

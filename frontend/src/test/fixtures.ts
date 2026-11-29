@@ -126,11 +126,13 @@ export function questions(patch: Partial<Questions> = {}): Questions {
         skill: 'sql',
         why: 'Your documents mention it but say little about how you used it.',
         text: 'Tell us about a SQL query you wrote that you are proud of.',
+        category: 'technology',
       },
       {
         skill: 'spark',
         why: 'Your documents mention it but say little about how you used it.',
         text: 'Where have you used Spark, and on how much data?',
+        category: 'technology',
       },
     ],
     answered: [],
@@ -352,6 +354,7 @@ export function listing(patch: Partial<Listing> = {}): Listing {
     work_permits: ['EU'],
     seniority: 'senior',
     skills: ['python', 'sql', 'time series forecasting'],
+    skill_categories: { python: 'technology', sql: 'technology', 'time series forecasting': 'method' },
     posted_at: '2026-11-27T09:00:00',
     closes_on: null,
     demo: true,
@@ -368,6 +371,7 @@ export const DAIRY = listing({
   vacancies: 2,
   seniority: 'junior',
   skills: ['demand forecasting'],
+  skill_categories: { 'demand forecasting': 'method' },
   posted_at: '2026-11-27T08:50:00',
 })
 
@@ -381,6 +385,12 @@ export function board(patch: Partial<Board> = {}): Board {
     work_permits: ['EU'],
     vacancies: [1, 2],
     skills: ['demand forecasting', 'python', 'sql', 'time series forecasting'],
+    skill_categories: {
+      'demand forecasting': 'method',
+      python: 'technology',
+      sql: 'technology',
+      'time series forecasting': 'method',
+    },
     ...patch,
   }
 }

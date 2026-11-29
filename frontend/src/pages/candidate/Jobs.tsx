@@ -28,6 +28,7 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { AdText } from '@/components/AdText'
+import { CategoryDot } from '@/components/CategoryColour'
 import { Counts } from '@/components/Counts'
 import { FitBadge, FitSummary, MissedFilters } from '@/components/FitBadge'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
@@ -45,6 +46,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
 import {
   adSummary,
+  categoryLabel,
   closing,
   day,
   FIT_FILTERS,
@@ -56,7 +58,7 @@ import {
   vacancies,
   workModeLabel,
 } from '@/lib/format'
-import type { Board, BoardQuery, BoardSort, Connection, Fit, FitFilter, Listing } from '@/lib/types'
+import type { Board, BoardQuery, BoardSort, Connection, Fit, FitFilter, Listing, SkillCategory } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import {
@@ -370,6 +372,7 @@ export function JobBoard() {
             <SkillSearch
               label="Skills in the ad"
               skills={b.skills.filter((s) => !params.getAll('skill').includes(s))}
+              categories={b.skill_categories}
               onPick={(s) => setParams(withFilter(latest.current, 'skill', s))}
             />
           </div>
@@ -377,7 +380,11 @@ export function JobBoard() {
       </div>
 
       {active.length > 0 && (
-        <Chips filters={active} onRemove={(f) => setParams(withoutFilter(latest.current, f.key, f.value))} />
+        <Chips
+          filters={active}
+          categories={b.skill_categories}
+          onRemove={(f) => setParams(withoutFilter(latest.current, f.key, f.value))}
+        />
       )}
 
       <div className="mb-3 flex items-center justify-between gap-2 text-sm text-muted-foreground">
@@ -470,7 +477,16 @@ function Filter({
 }
 
 /** The active filters as chips, each with a button to remove it. */
-function Chips({ filters, onRemove }: { filters: ActiveFilter[]; onRemove: (filter: ActiveFilter) => void }) {
+function Chips({
+  filters,
+  categories,
+  onRemove,
+}: {
+  filters: ActiveFilter[]
+  /** Skills' categories, to colour a skill's chip as the skill is coloured elsewhere. */
+  categories: SkillCategories
+  onRemove: (filter: ActiveFilter) => void
+}) {
   return (
     <ul aria-label="Active filters" className="mb-3 flex flex-wrap gap-1.5">
       {filters.map((f) => {
@@ -478,6 +494,7 @@ function Chips({ filters, onRemove }: { filters: ActiveFilter[]; onRemove: (filt
         return (
           <li key={`${f.key}=${f.value}`}>
             <span className="inline-flex h-7 items-center gap-1 rounded-full border border-primary/40 bg-accent/40 pr-1 pl-2.5 text-xs font-medium">
+              {f.key === 'skill' && <SkillDot category={categories[f.value]} />}
               {label}
               <button
                 type="button"
@@ -503,16 +520,18 @@ function FilterPill({
   to,
   variant = 'outline',
   className,
+  title = 'Show the jobs with this',
   children,
 }: {
   to: string
   variant?: 'outline' | 'secondary'
   className?: string
+  title?: string
   children: ReactNode
 }) {
   return (
     <Badge variant={variant} className={cn('hover:border-primary/60', className)} asChild>
-      <Link to={to} title="Show the jobs with this">
+      <Link to={to} title={title}>
         {children}
       </Link>
     </Badge>
@@ -543,14 +562,45 @@ function Pills({ listing: x, filterTo }: { listing: Listing; filterTo: FilterTo 
   )
 }
 
-/** The skills an ad names, as pills; `limit` shows only the first few. */
-function SkillPills({ skills, filterTo, limit }: { skills: string[]; filterTo: FilterTo; limit?: number }) {
+/** Skills' categories by name, as the board and its listings carry them. */
+type SkillCategories = Partial<Record<string, SkillCategory>>
+
+/** A skill's category dot, its category named on hover; a skill without one is "Other". */
+function SkillDot({ category }: { category: SkillCategory | undefined }) {
+  return (
+    <span title={categoryLabel(category ?? null)} className="inline-flex">
+      <CategoryDot category={category ?? null} />
+    </span>
+  )
+}
+
+/**
+ * The skills an ad names, as pills in their category's colour like skills everywhere
+ * else; `limit` shows only the first few.
+ */
+function SkillPills({
+  skills,
+  categories,
+  filterTo,
+  limit,
+}: {
+  skills: string[]
+  categories: SkillCategories
+  filterTo: FilterTo
+  limit?: number
+}) {
   if (!skills.length) return null
   const shown = limit === undefined ? skills : skills.slice(0, limit)
   return (
     <div role="group" aria-label="Named in the ad" className="flex flex-wrap items-center gap-1.5">
       {shown.map((s) => (
-        <FilterPill key={s} to={filterTo('skill', s)} className="border-dashed">
+        <FilterPill
+          key={s}
+          to={filterTo('skill', s)}
+          className="border-dashed"
+          title={`${categoryLabel(categories[s] ?? null)}: show the jobs with this`}
+        >
+          <CategoryDot category={categories[s] ?? null} />
           {s}
         </FilterPill>
       ))}
@@ -686,7 +736,7 @@ function ListingCard({
         <div className="flex flex-wrap gap-1.5">
           <Pills listing={x} filterTo={filterTo} />
         </div>
-        <SkillPills skills={x.skills} filterTo={filterTo} limit={CARD_SKILLS} />
+        <SkillPills skills={x.skills} categories={x.skill_categories} filterTo={filterTo} limit={CARD_SKILLS} />
         {fit && <FitSummary fit={fit} fitTo={(band) => filterTo('fit', band)} />}
         {x.counts && <Counts counts={x.counts} className="text-xs" />}
         {action}
@@ -882,7 +932,7 @@ export function JobListing() {
               {x.skills.length > 0 && (
                 <div className="mt-3 space-y-1.5">
                   <p className="text-sm text-muted-foreground">Skills the ad names</p>
-                  <SkillPills skills={x.skills} filterTo={boardFilteredBy} />
+                  <SkillPills skills={x.skills} categories={x.skill_categories} filterTo={boardFilteredBy} />
                 </div>
               )}
               {x.counts && <Counts counts={x.counts} className="mt-3 flex-col" />}

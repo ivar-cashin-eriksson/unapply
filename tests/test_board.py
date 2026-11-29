@@ -38,6 +38,7 @@ from unapply.jobs.board import (
     listings,
     search,
     seniority,
+    skill_categories,
     withdraw,
 )
 from unapply.jobs.extract import extract_job
@@ -45,7 +46,7 @@ from unapply.jobs.fit import BoardSort, arrange
 from unapply.llm import ReplayLLM
 from unapply.matching import BaselineScorer, match_candidate, rank
 from unapply.matching.audit import AuditKind
-from unapply.schemas import Job, WorkMode
+from unapply.schemas import Job, SkillCategory, WorkMode
 
 FIXTURES = Path(__file__).parent / "fixtures"
 JOBS = FIXTURES / "jobs"
@@ -415,6 +416,20 @@ def test_search_by_work_permit_vacancies_and_skills(found):
     ]
     assert titles(skills=["pytorch", "typescript"]) == []
     assert titles(skills=["r", "danish"]) == ["Øresund Business Academy"]
+
+
+def test_skills_carry_their_category(found):
+    """Every skill on the board and on a listing has its taxonomy category."""
+    everything = search(found)
+    assert set(everything.skill_categories) == set(everything.skills)
+    assert everything.skill_categories["pytorch"] == SkillCategory.TECHNOLOGY
+    assert everything.skill_categories["danish"] == SkillCategory.LANGUAGE
+    for x in found:
+        assert set(x.skill_categories) == set(x.skills)
+    # A skill the taxonomy doesn't know has no category, rather than a made-up one.
+    assert skill_categories(["python", "cobol on mars"]) == {
+        "python": SkillCategory.TECHNOLOGY
+    }
 
 
 # Sorting the board

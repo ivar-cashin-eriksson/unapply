@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { SkillBadge } from '@/components/CategoryColour'
 import { EmptyState, ErrorAlert, Loading, PageHeader, Working } from '@/components/states'
 import { WhyDisabled } from '@/components/WhyDisabled'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -139,7 +139,7 @@ export function Questions() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <span className="text-muted-foreground">{i + 1}.</span>
-                  <Badge variant="secondary">{q.skill}</Badge>
+                  <SkillBadge skill={q.skill} category={q.category} />
                 </CardTitle>
                 <CardDescription>{q.why}</CardDescription>
               </CardHeader>
@@ -217,7 +217,7 @@ function Answered({ data }: { data: QuestionsData }) {
       {data.answered.map((q, i) => (
         <Card key={i} className="py-0">
           <CardContent className="space-y-2 p-5">
-            <Badge variant="secondary">{q.skill}</Badge>
+            <SkillBadge skill={q.skill} category={q.category} />
             <p className="text-sm text-muted-foreground">{q.text}</p>
             <p>{q.answer}</p>
           </CardContent>

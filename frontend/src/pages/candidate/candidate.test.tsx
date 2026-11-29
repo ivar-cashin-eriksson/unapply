@@ -367,7 +367,10 @@ describe('questions', () => {
 
   it('shows earlier answers, and offers more questions', async () => {
     openQuestions(
-      questions({ waiting: [], answered: [{ skill: 'sql', text: 'About SQL?', answer: 'Lots of it.' }] }),
+      questions({
+        waiting: [],
+        answered: [{ skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' }],
+      }),
       ['extracted', 'approved', 'interviewed'],
     )
     expect(await screen.findByText('Lots of it.')).toBeInTheDocument()
@@ -431,8 +434,13 @@ describe('profile', () => {
     vi.spyOn(api, 'questions').mockResolvedValue(
       questions({
         waiting: [
-          { skill: 'sql', why: 'Not on the profile.', text: 'About SQL?' },
-          { skill: 'python', why: 'Your documents say little about how you have used this.', text: 'About Python?' },
+          { skill: 'sql', why: 'Not on the profile.', text: 'About SQL?', category: 'technology' },
+          {
+            skill: 'python',
+            why: 'Your documents say little about how you have used this.',
+            text: 'About Python?',
+            category: 'technology',
+          },
         ],
       }),
     )
