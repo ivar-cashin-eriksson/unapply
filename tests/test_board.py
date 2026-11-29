@@ -6,7 +6,7 @@ the baseline scorer, so nothing here makes a paid call.
 """
 
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -29,6 +29,7 @@ from unapply.evaluation.pool import (
 from unapply.jobs.board import (
     ConnectError,
     Listing,
+    ListingCounts,
     Seniority,
     ad_skills,
     connect,
@@ -40,6 +41,7 @@ from unapply.jobs.board import (
     withdraw,
 )
 from unapply.jobs.extract import extract_job
+from unapply.jobs.fit import BoardSort, arrange
 from unapply.llm import ReplayLLM
 from unapply.matching import BaselineScorer, match_candidate, rank
 from unapply.matching.audit import AuditKind
@@ -268,6 +270,28 @@ def test_the_employer_sets_vacancies_with_the_ad(client):
     assert ok(client.get(f"/jobs/{name}"))["ad"]["vacancies"] == 2
 
 
+def test_the_employer_sets_a_closing_date_with_the_ad(client, repo, board):
+    name = ok(client.post("/demos/job"), 201)["name"]
+    ad = ok(client.get(f"/jobs/{name}"))["ad"]
+    assert ad["closes_on"] is None
+    # A demo's ad is fixed, but its closing date can change, and be taken away.
+    dated = {**ad, "closes_on": "2026-12-24"}
+    assert ok(client.put(f"/jobs/{name}/ad", json=dated))["ad"]["closes_on"] == (
+        "2026-12-24"
+    )
+    assert client.put(
+        f"/jobs/{name}/ad", json={**ad, "closes_on": "not a date"}
+    ).status_code == (422)
+    repo.save_job(name, board[1][0].job, "rubric")  # Approved, so on the board.
+    assert ok(client.get(f"/board/{name}"))["closes_on"] == "2026-12-24"
+    ok(client.put(f"/jobs/{name}/ad", json={**dated, "closes_on": None}))
+    assert ok(client.get(f"/board/{name}"))["closes_on"] is None
+    # Another employer's own ad keeps its closing date too.
+    ok(client.post("/jobs", json={"name": "own", "ad": "x"}), 201)
+    own = {"ad": "An ad.", "vacancies": 1, "closes_on": "2027-01-15"}
+    assert ok(client.put("/jobs/own/ad", json=own))["ad"]["closes_on"] == ("2027-01-15")
+
+
 # Listings and search
 
 
@@ -391,6 +415,82 @@ def test_search_by_work_permit_vacancies_and_skills(found):
     ]
     assert titles(skills=["pytorch", "typescript"]) == []
     assert titles(skills=["r", "danish"]) == ["Øresund Business Academy"]
+
+
+# Sorting the board
+
+
+def names(found: list[Listing]) -> list[str]:
+    return [x.name.removeprefix(BOARD_PREFIX) for x in found]
+
+
+@pytest.fixture
+def sortable(found) -> list[Listing]:
+    """Five listings, newest first, with closing dates, counts and vacancies."""
+    today = date(2026, 11, 27)
+    days = [10, None, 3, -1, 10]  # One closed yesterday; two tie.
+    connected = [4, 0, None, 7, 4]
+    return [
+        x.model_copy(
+            update={
+                "closes_on": None if d is None else today + timedelta(d),
+                "counts": None
+                if c is None
+                else ListingCounts(connected=c, revealed=0, requested=0, applied=0),
+            }
+        )
+        for x, d, c in zip(found[:5], days, connected, strict=True)
+    ]
+
+
+SORTED = {
+    # Ties keep board order (newest first); jobs with nothing to sort by go last.
+    (BoardSort.NEWEST, False): [0, 1, 2, 3, 4],
+    (BoardSort.NEWEST, True): [4, 3, 2, 1, 0],
+    (BoardSort.CLOSING, False): [2, 0, 4, 1, 3],
+    (BoardSort.CLOSING, True): [0, 4, 2, 1, 3],
+    (BoardSort.APPLICANTS, False): [1, 0, 4, 3, 2],
+    (BoardSort.APPLICANTS, True): [3, 0, 4, 1, 2],
+}
+
+
+@pytest.mark.parametrize(("order", "reverse"), list(SORTED))
+def test_the_board_sorts_each_way(sortable, order, reverse):
+    got = arrange(sortable, {}, order=order, reverse=reverse, today=date(2026, 11, 27))
+    assert got == [sortable[i] for i in SORTED[order, reverse]]
+
+
+def test_the_board_sorts_by_vacancies(sortable):
+    vacancies = [x.vacancies for x in sortable]
+    most = arrange(sortable, {}, order=BoardSort.VACANCIES)
+    assert [x.vacancies for x in most] == sorted(vacancies, reverse=True)
+    fewest = arrange(sortable, {}, order=BoardSort.VACANCIES, reverse=True)
+    assert [x.vacancies for x in fewest] == sorted(vacancies)
+    # Ties stay newest first both ways.
+    for ordered in (most, fewest):
+        for n in set(vacancies):
+            within = [x for x in ordered if x.vacancies == n]
+            assert within == [x for x in sortable if x.vacancies == n]
+
+
+def test_the_demo_board_has_closing_dates_ahead(client):
+    board_demo(client)
+    listed = ok(client.get("/board"))["listings"]
+    dates = [x["closes_on"] for x in listed]
+    assert None in dates
+    assert all(d > date.today().isoformat() for d in dates if d)
+    soonest = ok(client.get("/board", params={"sort": "closing"}))["listings"]
+    ahead = sorted(d for d in dates if d)
+    assert [x["closes_on"] for x in soonest] == ahead + [None] * dates.count(None)
+    latest = ok(client.get("/board", params={"sort": "closing", "reverse": True}))
+    assert [x["closes_on"] for x in latest["listings"]][: len(ahead)] == ahead[::-1]
+    oldest = ok(client.get("/board", params={"reverse": True}))["listings"]
+    assert oldest == listed[::-1]
+    most = ok(client.get("/board", params={"sort": "vacancies"}))["listings"]
+    assert most[0]["company"] == "Havnelys Logistics ApS"
+    # Sorting by fit still needs a candidate; the other sorts don't.
+    assert client.get("/board", params={"sort": "fit"}).status_code == 422
+    ok(client.get("/board", params={"sort": "applicants", "q": "data"}))
 
 
 def test_only_jobs_with_an_approved_rubric_are_listed(repo, board):

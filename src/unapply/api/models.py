@@ -7,7 +7,7 @@ carry the assessment (estimates, claim support or why a question was chosen).
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -494,12 +494,15 @@ class JobAd(BaseModel):
         Job title; read from the ad if None.
     vacancies : int
         How many people the job hires, 1 or more; shown to candidates.
+    closes_on : date or None
+        The day the job closes, shown to candidates; None for no closing date.
     """
 
     ad: str
     company: str | None = None
     title: str | None = None
     vacancies: int = Field(default=1, ge=1, le=1000)
+    closes_on: date | None = None
 
 
 class JobSummary(BaseModel):

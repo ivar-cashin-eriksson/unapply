@@ -482,11 +482,15 @@ class BoardJob:
         The job, with its rubric approved and its vacancies set.
     llm : bool
         Whether the pool has recorded LLM scorer answers for it.
+    closes_in : int or None
+        How many days after the board is stored the job closes; None for no
+        closing date.
     """
 
     folder: str
     job: Job
     llm: bool = False
+    closes_in: int | None = None
 
     @property
     def name(self) -> str:
@@ -525,7 +529,15 @@ def load_board(path: Path = DEFAULT_BOARD) -> tuple[date, list[BoardJob]]:
     for entry in spec["jobs"]:
         job = _approved_job(path.parent / entry["folder"])
         job = job.model_copy(update={"vacancies": int(entry.get("vacancies", 1))})
-        jobs.append(BoardJob(entry["folder"], job, bool(entry.get("llm", False))))
+        closes_in = entry.get("closes_in")
+        jobs.append(
+            BoardJob(
+                entry["folder"],
+                job,
+                bool(entry.get("llm", False)),
+                None if closes_in is None else int(closes_in),
+            )
+        )
     return today, jobs
 
 
@@ -538,7 +550,8 @@ def store_board(repo: Repository, pool: Pool, path: Path = DEFAULT_BOARD) -> lis
     `store_pool` does; as demo candidates they count as connected to every board
     job. Jobs are posted a minute
     apart in the file's order, the first newest, so the board lists them in that
-    order.
+    order. A job's closing date is counted from the day it is stored, so it is
+    always ahead.
 
     Parameters
     ----------
@@ -570,6 +583,11 @@ def store_board(repo: Repository, pool: Pool, path: Path = DEFAULT_BOARD) -> lis
             if repo.job_settings(name).get("board") != board_job.folder:
                 raise ValueError(f"{name!r} is taken by a job not from the board")
         else:
+            closes_on = (
+                None
+                if board_job.closes_in is None
+                else (now.date() + timedelta(days=board_job.closes_in)).isoformat()
+            )
             repo.create_job(
                 name,
                 demo=True,
@@ -579,6 +597,7 @@ def store_board(repo: Repository, pool: Pool, path: Path = DEFAULT_BOARD) -> lis
                 today=today.isoformat(),
                 ad=board_job.job.ad_text,
                 vacancies=board_job.job.vacancies,
+                closes_on=closes_on,
                 company=None,
                 title=None,
             )

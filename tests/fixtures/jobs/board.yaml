@@ -9,25 +9,33 @@
 #   vacancies  how many people the job hires, as the employer would set it
 #   llm        whether the pool has recorded LLM scorer answers for the job; only
 #              Fjord Grocery does, so the other jobs are matched with the baseline
+#   closes_in  how many days after the board is stored the job closes; left out
+#              for a job without a closing date
 today: '2026-11-26'
 jobs:
 - folder: fjord_grocery
   vacancies: 1
+  closes_in: 21
   llm: true
 - folder: lynfjord_power
   vacancies: 2
+  closes_in: 9
 - folder: havnelys_logistics
   vacancies: 3
+  closes_in: 30
 - folder: ravnekaer_mobility
   vacancies: 1
 - folder: kornmod_foods
   vacancies: 2
+  closes_in: 14
 - folder: tidevand_software
   vacancies: 2
+  closes_in: 5
 - folder: kloevermark_supermarkets
   vacancies: 1
 - folder: oresund_academy
   vacancies: 1
+  closes_in: 45
 - folder: kaveri_retail
   vacancies: 2
 - folder: bogreol_online

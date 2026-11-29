@@ -85,18 +85,24 @@ def board(
     sort: Annotated[
         BoardSort,
         Query(
-            description="`newest` first, or best `fit` first (ties newest first). "
-            "`fit` needs `candidate`."
+            description="`newest` first, `closing` soonest first, best `fit` "
+            "first, fewest connected (`applicants`) first, or most `vacancies` "
+            "first. Ties are newest first, and jobs with nothing to sort by "
+            "last. `fit` needs `candidate`."
         ),
     ] = BoardSort.NEWEST,
+    reverse: Annotated[
+        bool, Query(description="Sort the other way; ties stay newest first.")
+    ] = False,
 ) -> Board:
     """Browse and search the job board: jobs whose rubric is approved, newest first.
 
-    Each listing has the ad, vacancies, place, work modes, work permits, seniority
-    and the skills the ad names, never the rubric. With a candidate, it can also keep
-    the jobs by their fit band, or the jobs whose requirements they don't meet, and
-    sort best fit first; the fit is worked out on their own levels and nothing is
-    stored.
+    Each listing has the ad, vacancies, closing date, place, work modes, work
+    permits, seniority and the skills the ad names, never the rubric. It can be
+    sorted by date posted, closing date, connected candidates or vacancies. With a
+    candidate, it can also keep the jobs by their fit band, or the jobs whose
+    requirements they don't meet, and sort best fit first; the fit is worked out on
+    their own levels and nothing is stored.
     """
     found = search(
         listings(ctx.repo),
@@ -108,16 +114,16 @@ def board(
         min_vacancies=min_vacancies,
         skills=skill,
     )
-    if fit is None and sort is BoardSort.NEWEST:
-        return found
-    if candidate is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Filtering or sorting by fit needs a candidate.",
-        )
-    by_job = {f.job: f for f in fits(ctx.repo, candidate)}
+    by_job: dict[str, Fit] = {}
+    if fit is not None or sort is BoardSort.FIT:
+        if candidate is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Filtering or sorting by fit needs a candidate.",
+            )
+        by_job = {f.job: f for f in fits(ctx.repo, candidate)}
     return found.model_copy(
-        update={"listings": arrange(found.listings, by_job, fit, sort)}
+        update={"listings": arrange(found.listings, by_job, fit, sort, reverse)}
     )
 
 

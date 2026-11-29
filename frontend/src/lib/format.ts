@@ -99,6 +99,26 @@ export function permitLabel(permit: string): string {
   return `${permit} work permit`
 }
 
+/** Today's date in local time, as an ISO date ("2026-11-27"). */
+export function today(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/**
+ * When a job closes, from its ISO date: "Closes today", "Closes tomorrow", "Closes
+ * in 5 days" within two weeks, else "Closes 24 Dec 2026"; "Closed 3 Dec 2026" once
+ * past.
+ */
+export function closing(iso: string, now: string = today()): string {
+  const days = Math.round((Date.parse(iso) - Date.parse(now)) / 86_400_000)
+  if (days < 0) return `Closed ${day(iso)}`
+  if (days === 0) return 'Closes today'
+  if (days === 1) return 'Closes tomorrow'
+  if (days <= 14) return `Closes in ${days} days`
+  return `Closes ${day(iso)}`
+}
+
 /** An ISO date and time as "27 Nov 2026". */
 export function day(iso: string): string {
   const [date] = iso.split('T')

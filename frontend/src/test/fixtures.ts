@@ -353,6 +353,7 @@ export function listing(patch: Partial<Listing> = {}): Listing {
     seniority: 'senior',
     skills: ['python', 'sql', 'time series forecasting'],
     posted_at: '2026-11-27T09:00:00',
+    closes_on: null,
     demo: true,
     counts: { connected: 13, revealed: 2, requested: 1, applied: 0 },
     ...patch,

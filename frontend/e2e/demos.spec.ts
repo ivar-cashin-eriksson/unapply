@@ -442,6 +442,13 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   expect(ordered.at(-1)).toBe(3) // Kløvermark is a low fit.
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '16b-job-board-best-fit-first')
+  // Closing soonest first (Tidevand closes in 5 days), then the other way round.
+  await page.getByLabel('Sort', { exact: true }).selectOption('closing')
+  await expect(jobs.getByRole('listitem').first()).toContainText('Closes in 5 days')
+  await page.getByRole('button', { name: 'Reverse the order' }).click()
+  await expect(page.getByLabel('Sort', { exact: true }).locator('option:checked')).toHaveText('Closing latest')
+  await expect(jobs.getByRole('listitem').first()).toContainText(/Closes [0-9]+ [A-Z][a-z]{2} [0-9]{4}/)
+  await page.getByRole('button', { name: 'Reverse the order' }).click()
   await page.getByLabel('Sort', { exact: true }).selectOption('newest')
   await expect(jobs.getByRole('listitem').first().getByRole('group', { name: 'Your fit' })).toBeVisible()
 

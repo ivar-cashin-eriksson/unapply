@@ -712,13 +712,25 @@ def test_edit_and_approve_a_rubric(client):
 
 def test_create_and_set_a_job_ad(client, fake):
     created = ok(client.post("/jobs", json={"name": "acme"}), 201)
-    assert created["ad"] == {"ad": "", "company": None, "title": None, "vacancies": 1}
+    assert created["ad"] == {
+        "ad": "",
+        "company": None,
+        "title": None,
+        "vacancies": 1,
+        "closes_on": None,
+    }
     assert client.post("/jobs", json={"name": "acme"}).status_code == 409
     assert client.get("/jobs/acme/rubric").status_code == 409
     assert client.post("/jobs/acme/extract?allow_api=true").status_code == 409
 
     ad = (FJORD / "ad.md").read_text(encoding="utf-8")
-    body = {"ad": ad, "company": "Fjord Grocery A/S", "title": None, "vacancies": 2}
+    body = {
+        "ad": ad,
+        "company": "Fjord Grocery A/S",
+        "title": None,
+        "vacancies": 2,
+        "closes_on": None,
+    }
     assert ok(client.put("/jobs/acme/ad", json=body))["ad"] == body
     assert ok(client.get("/jobs")) == ["acme"]
     job = ok(client.post("/jobs/acme/extract?allow_api=true"))["job"]

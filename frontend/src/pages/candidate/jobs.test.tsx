@@ -351,7 +351,61 @@ describe('the job board', () => {
     await screen.findByRole('list', { name: 'Jobs' })
     await screen.findByLabelText('Seniority')
     expect(screen.queryByLabelText('Fit')).toBeNull()
-    expect(screen.queryByLabelText('Sort')).toBeNull()
+    // The other orders need no profile.
+    const sort = screen.getByLabelText('Sort')
+    expect(within(sort).queryByRole('option', { name: 'Best fit first' })).toBeNull()
+    expect(within(sort).getAllByRole('option')).toHaveLength(4)
+  })
+
+  it('sorts by each order, both ways', async () => {
+    approved()
+    const search = vi.spyOn(api, 'board').mockResolvedValue(
+      board({ listings: [listing({ closes_on: '2026-12-24' }), DAIRY] }),
+    )
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    vi.spyOn(api, 'fits').mockResolvedValue([fit({ band: 'good' })])
+    const { user } = renderApp('/candidates/john-doe/jobs')
+
+    const sort = await screen.findByLabelText('Sort')
+    await waitFor(() =>
+      expect(within(sort).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Newest first',
+        'Closing soonest',
+        'Best fit first',
+        'Fewest connected',
+        'Most vacancies',
+      ]),
+    )
+    // A card says when the job closes.
+    expect(screen.getByText(/^Closes /)).toBeInTheDocument()
+
+    for (const order of ['closing', 'applicants', 'vacancies'] as const) {
+      await user.selectOptions(sort, order)
+      // Only the fit needs the candidate.
+      await waitFor(() => expect(search).toHaveBeenLastCalledWith({ sort: order }))
+    }
+    const turn = screen.getByRole('button', { name: 'Reverse the order' })
+    expect(turn).toHaveAttribute('aria-pressed', 'false')
+    expect(turn).toHaveAttribute('title', 'Reverse: fewest vacancies')
+    await user.click(turn)
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ sort: 'vacancies', reverse: true }))
+    expect(turn).toHaveAttribute('aria-pressed', 'true')
+    expect(within(sort).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Oldest first',
+      'Closing latest',
+      'Weakest fit first',
+      'Most connected',
+      'Fewest vacancies',
+    ])
+    // The direction stays as the order changes.
+    await user.selectOptions(sort, 'newest')
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ reverse: true }))
+    await user.selectOptions(sort, 'fit')
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith({ candidate: 'john-doe', sort: 'fit', reverse: true }),
+    )
+    await user.click(turn)
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ candidate: 'john-doe', sort: 'fit' }))
   })
 
   it('says when nothing matches', async () => {

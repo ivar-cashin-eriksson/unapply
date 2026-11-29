@@ -20,9 +20,9 @@ demo job, so the demos always have people to rank.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -173,6 +173,9 @@ class Listing(BaseModel):
         the order the ad names them.
     posted_at : datetime
         When the job was posted, local time.
+    closes_on : date or None
+        The day the job closes, as the employer set it; None if they set none.
+        Shown to candidates and sorted by; connecting stays open after it.
     demo : bool
         Whether it is a demo job, with an invented company.
     counts : ListingCounts or None
@@ -191,6 +194,7 @@ class Listing(BaseModel):
     seniority: Seniority
     skills: list[str] = []
     posted_at: datetime
+    closes_on: date | None = None
     demo: bool = False
     counts: ListingCounts | None = None
 
@@ -233,7 +237,11 @@ class ConnectError(ValueError):
 
 
 def listing(
-    name: str, job: Job, demo: bool = False, counts: ListingCounts | None = None
+    name: str,
+    job: Job,
+    demo: bool = False,
+    counts: ListingCounts | None = None,
+    closes_on: date | None = None,
 ) -> Listing:
     """Make a job's listing: what candidates may read about it.
 
@@ -248,6 +256,8 @@ def listing(
         Whether it is a demo job.
     counts : ListingCounts or None, optional
         How far its candidates got, if counted.
+    closes_on : date or None, optional
+        The day the job closes, if the employer set one.
 
     Returns
     -------
@@ -267,6 +277,7 @@ def listing(
         seniority=seniority(job.title),
         skills=ad_skills(job.ad_text),
         posted_at=job.created_at,
+        closes_on=closes_on,
         demo=demo,
         counts=counts,
     )
@@ -292,8 +303,7 @@ def listings(repo: Repository) -> list[Listing]:
     for name in repo.job_names():
         job = repo.job(name)
         if job is not None and job.rubric.approved_at is not None:
-            demo = bool(repo.job_settings(name).get("demo"))
-            found.append(listing(name, job, demo, count(repo, name)))
+            found.append(_listing(repo, name, job))
     return sorted(found, key=lambda x: (-x.posted_at.timestamp(), x.name))
 
 
@@ -317,8 +327,36 @@ def find_listing(repo: Repository, name: str) -> Listing | None:
     job = repo.job(name)
     if job is None or job.rubric.approved_at is None:
         return None
-    demo = bool(repo.job_settings(name).get("demo"))
-    return listing(name, job, demo, count(repo, name))
+    return _listing(repo, name, job)
+
+
+def _listing(repo: Repository, name: str, job: Job) -> Listing:
+    """Make a stored job's listing, with its settings and counts."""
+    settings = repo.job_settings(name)
+    return listing(
+        name,
+        job,
+        bool(settings.get("demo")),
+        count(repo, name),
+        closing_date(settings),
+    )
+
+
+def closing_date(settings: dict[str, Any]) -> date | None:
+    """Read a job's closing date from its settings.
+
+    Parameters
+    ----------
+    settings : dict
+        The job's settings, where `closes_on` is an ISO date or missing.
+
+    Returns
+    -------
+    date or None
+        The day the job closes, or None if none is set.
+    """
+    value = settings.get("closes_on")
+    return date.fromisoformat(value) if value else None
 
 
 def search(

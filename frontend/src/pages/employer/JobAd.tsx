@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
+import { day } from '@/lib/format'
 import { useJob } from '@/pages/employer/context'
 
 /** Step 1: the job ad, and drafting a rubric from it. */
@@ -21,13 +22,16 @@ export function JobAd() {
   const [company, setCompany] = useState(summary.ad.company ?? '')
   const [title, setTitle] = useState(summary.ad.title ?? '')
   const [openings, setOpenings] = useState(String(summary.ad.vacancies))
+  const [closesOn, setClosesOn] = useState(summary.ad.closes_on ?? '')
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const fixed = summary.demo
   const count = Number(openings)
   const validCount = Number.isInteger(count) && count >= 1 && count <= 1000
-  const countChanged = validCount && count !== summary.ad.vacancies
+  // What shows on the job board at once, without drafting the rubric again.
+  const boardChanged = validCount && (count !== summary.ad.vacancies || closesOn !== (summary.ad.closes_on ?? ''))
+  const boardFields = { vacancies: count, closes_on: closesOn || null }
 
   async function extract() {
     setBusy(true)
@@ -38,10 +42,10 @@ export function JobAd() {
           ad,
           company: company.trim() || null,
           title: title.trim() || null,
-          vacancies: count,
+          ...boardFields,
         })
-      } else if (countChanged) {
-        await api.setAd(name, { ...summary.ad, vacancies: count })
+      } else if (boardChanged) {
+        await api.setAd(name, { ...summary.ad, ...boardFields })
       }
       const result = await api.extractRubric(name)
       const r = result.job.rubric
@@ -57,14 +61,17 @@ export function JobAd() {
     }
   }
 
-  /** Save only the vacancies: they show on the job board at once. */
-  async function saveVacancies() {
+  /** Save only the vacancies and closing date: they show on the job board at once. */
+  async function saveBoardFields() {
     setSaving(true)
     setError(null)
     try {
       const base = fixed ? summary.ad : { ad, company: company.trim() || null, title: title.trim() || null }
-      await api.setAd(name, { ...base, vacancies: count })
-      toast.success(`Saved: ${count === 1 ? '1 vacancy' : `${count} vacancies`}.`)
+      await api.setAd(name, { ...base, ...boardFields })
+      toast.success(
+        `Saved: ${count === 1 ? '1 vacancy' : `${count} vacancies`}, ` +
+          (closesOn ? `closing ${day(closesOn)}.` : 'no closing date.'),
+      )
       await refresh()
     } catch (e) {
       setError(e)
@@ -97,9 +104,9 @@ export function JobAd() {
             {(id) => <Input id={id} value={company} disabled={fixed} onChange={(e) => setCompany(e.target.value)} />}
           </Field>
         </div>
-        <Field label="Vacancies" hint="How many people you hire for this job. Candidates see it on the job board.">
-          {(id) => (
-            <div className="flex items-center gap-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Field label="Vacancies" hint="How many people you hire for this job. Candidates see it on the job board.">
+            {(id) => (
               <Input
                 id={id}
                 type="number"
@@ -111,14 +118,28 @@ export function JobAd() {
                 className="w-24"
                 onChange={(e) => setOpenings(e.target.value)}
               />
-              {summary.has_rubric && countChanged && (
-                <Button variant="outline" size="sm" disabled={saving} onClick={saveVacancies}>
-                  Save vacancies
-                </Button>
-              )}
-            </div>
-          )}
-        </Field>
+            )}
+          </Field>
+          <Field
+            label="Closing date"
+            hint="Optional. Candidates see it on the job board and can sort by it; they can still connect after it."
+          >
+            {(id) => (
+              <Input
+                id={id}
+                type="date"
+                value={closesOn}
+                className="w-44"
+                onChange={(e) => setClosesOn(e.target.value)}
+              />
+            )}
+          </Field>
+        </div>
+        {summary.has_rubric && boardChanged && (
+          <Button variant="outline" size="sm" disabled={saving} onClick={saveBoardFields}>
+            Save vacancies and closing date
+          </Button>
+        )}
         <Field label="Ad">
           {(id) => (
             <Textarea

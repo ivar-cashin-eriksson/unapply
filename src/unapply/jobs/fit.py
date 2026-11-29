@@ -16,9 +16,10 @@ it is asked for.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
@@ -326,10 +327,18 @@ class FitFilter(StrEnum):
 
 
 class BoardSort(StrEnum):
-    """The order of the board's listings: newest first, or best fit first."""
+    """The order of the board's listings, each with a natural direction.
+
+    `NEWEST` first, `CLOSING` soonest first, best `FIT` first, `APPLICANTS`: fewest
+    connected candidates first, and most `VACANCIES` first. Reversed, each goes the
+    other way.
+    """
 
     NEWEST = "newest"
+    CLOSING = "closing"
     FIT = "fit"
+    APPLICANTS = "applicants"
+    VACANCIES = "vacancies"
 
 
 # Best band first; a job without a band (no profile yet) sorts after every band.
@@ -364,20 +373,31 @@ def arrange(
     by_job: dict[str, Fit],
     wanted: FitFilter | None = None,
     order: BoardSort = BoardSort.NEWEST,
+    reverse: bool = False,
+    today: date | None = None,
 ) -> list[Listing]:
-    """Filter listings by the candidate's fit and sort them by it.
+    """Filter listings by the candidate's fit, and sort them.
 
     Parameters
     ----------
     found : list of Listing
         Listings in board order: newest first, then by name.
     by_job : dict of str to Fit
-        The candidate's fit for each job, by job name.
+        The candidate's fit for each job, by job name; only `wanted` and `FIT` use
+        it.
     wanted : FitFilter or None, optional
         Keep only the jobs that pass this filter; None keeps every job.
     order : BoardSort, optional
-        `NEWEST` keeps board order; `FIT` puts the best band first, ties (and jobs
-        without a band, last) in board order, so ties are newest first.
+        How to sort, in its natural direction (see `BoardSort`). Ties keep board
+        order, so they are newest first. Jobs with nothing to sort by go last: no
+        band for `FIT`, no closing date or one already past for `CLOSING`, not
+        counted for `APPLICANTS`.
+    reverse : bool, optional
+        Sort the other way: oldest, closing latest, weakest fit, most connected or
+        fewest vacancies first. Ties stay newest first, and jobs with nothing to
+        sort by stay last.
+    today : date or None, optional
+        The day closing dates are compared with; by default today.
 
     Returns
     -------
@@ -385,14 +405,32 @@ def arrange(
         The listings kept, in the order asked for.
     """
     kept = [x for x in found if wanted is None or keeps(by_job.get(x.name), wanted)]
+    if order is BoardSort.NEWEST:
+        return kept[::-1] if reverse else kept
+    key = _sort_key(order, by_job, today or date.today())
+    present = [x for x in kept if key(x) is not None]
+    missing = [x for x in kept if key(x) is None]
+    # Python's sort is stable, also reversed, so ties keep board order.
+    return sorted(present, key=key, reverse=reverse) + missing
+
+
+def _sort_key(
+    order: BoardSort, by_job: dict[str, Fit], today: date
+) -> Callable[[Listing], Any]:
+    """Make the key a listing sorts by in `order`'s direction; None goes last."""
     if order is BoardSort.FIT:
-        # A stable sort keeps board order (newest first) within each band.
-        return sorted(kept, key=lambda x: _rank(by_job.get(x.name)))
-    return kept
+        return lambda x: _rank(by_job.get(x.name))
+    if order is BoardSort.CLOSING:
+        return lambda x: (
+            x.closes_on if x.closes_on is not None and x.closes_on >= today else None
+        )
+    if order is BoardSort.APPLICANTS:
+        return lambda x: x.counts.connected if x.counts is not None else None
+    return lambda x: -x.vacancies
 
 
-def _rank(found: Fit | None) -> int:
-    """Where a fit's band sorts: 0 for strong, and after every band for none."""
+def _rank(found: Fit | None) -> int | None:
+    """Where a fit's band sorts: 0 for strong, and None for no band."""
     if found is None or found.band is None:
-        return len(_BAND_ORDER)
+        return None
     return _BAND_ORDER[found.band]
