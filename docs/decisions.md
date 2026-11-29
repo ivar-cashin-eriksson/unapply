@@ -37,3 +37,11 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   matching yet, and extraction doesn't find them in material yet: the candidate
   enters them. A certification can still also be a skill (category
   `certification`) with a level.
+- **One look for skill levels** (2026-11-29, issue #45): a level is always shown as
+  the same pill of five dots with its number and name ("4 Advanced"), and changed by
+  opening that pill into the list of levels with their meanings. The candidate's own
+  levels can be changed wherever their skills are listed (Review, Profile,
+  Dashboard); outside Review, changes stay pending until the candidate confirms them
+  all at once in one dialog, then they are saved through the review, so approval
+  stays. Estimated levels, other candidates' levels and group medians are shown,
+  never edited; medians stay numbers since they can fall between levels.

@@ -2,7 +2,8 @@ import { fireEvent, screen, within } from '@testing-library/react'
 
 import { placeAmong } from '@/lib/format'
 import { api } from '@/lib/api'
-import { candidate, candidateJobs, dashboard } from '@/test/fixtures'
+import type { ReviewForm } from '@/lib/types'
+import { candidate, candidateJobs, dashboard, profile, reviewForm } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 
 // The assessment and the rubric: neither is ever shown on a candidate page.
@@ -31,6 +32,20 @@ describe('the dashboard', () => {
     expect(within(screen.getByRole('list', { name: 'Domain' })).getByText('Not rated')).toBeInTheDocument()
     const numbers = screen.getByLabelText('Your profile in numbers')
     expect(numbers).toHaveTextContent('Compared with12other candidates')
+  })
+
+  it('changes own levels and saves them once confirmed', async () => {
+    const { user } = open()
+    vi.spyOn(api, 'review').mockResolvedValue(
+      reviewForm({ skills: [{ name: 'python', category: 'technology', level: 4, keep: true, evidence: [] }] }),
+    )
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile())
+    await user.click(await screen.findByRole('combobox', { name: 'Your level in python' }))
+    await user.click(screen.getByRole('option', { name: /^5 Expert/ }))
+    expect(screen.getByRole('region', { name: 'Unsaved levels' })).toHaveTextContent('1 level changed')
+    await user.click(screen.getByRole('button', { name: 'Save…' }))
+    await user.click(screen.getByRole('button', { name: 'Save 1 level' }))
+    expect((save.mock.calls[0][1] as ReviewForm).skills[0].level).toBe(5)
   })
 
   it("compares with others' own levels only where enough rated the skill", async () => {
@@ -156,8 +171,8 @@ describe('compared on jobs', () => {
     expect(screen.getByTestId('shape-you')).toBeInTheDocument()
     expect(screen.getByTestId('shape-group')).toBeInTheDocument()
     const rows = within(screen.getByRole('table')).getAllByRole('row')
-    expect(rows[1]).toHaveTextContent('python43')
-    expect(rows[3]).toHaveTextContent('kafka–3.5')
+    expect(rows[1]).toHaveTextContent('python4 Advanced3')
+    expect(rows[3]).toHaveTextContent('kafkaNone3.5')
   })
 
   it('switches between the groups there are enough of', async () => {

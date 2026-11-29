@@ -5,16 +5,16 @@ import { AchievementList } from '@/components/AchievementList'
 import { AreaSpider } from '@/components/AreaSpider'
 import { CategoryHeading } from '@/components/CategoryColour'
 import { ContactCard } from '@/components/ContactCard'
-import { LevelChip } from '@/components/LevelChips'
+import { EditableLevel, PendingLevels } from '@/components/LevelEdits'
 import { Stat } from '@/components/Stat'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { categoryBorder } from '@/lib/categoryColour'
 import { byKind, EXPERIENCE_KINDS, KIND_ORDER } from '@/lib/experienceKind'
 import { api } from '@/lib/api'
+import { type LevelEdits, useLevelEdits } from '@/lib/levelEdits'
 import { CATEGORIES, period, WORK_MODES } from '@/lib/format'
 import { skillsByArea, yearsText } from '@/lib/profileStats'
 import type { CandidateProfile, CandidateSkill, Experience, ExperienceKind } from '@/lib/types'
@@ -24,8 +24,9 @@ import { TRANSPARENCY, useCandidate } from '@/pages/candidate/context'
 
 /** Step 4: the profile as employers will see it once approved. No assessment. */
 export function Profile() {
-  const { name, summary } = useCandidate()
+  const { name, summary, refresh } = useCandidate()
   const loaded = useResource(() => api.profile(name), `${name}:${summary.history.length}`)
+  const edits = useLevelEdits()
 
   if (!summary.has_profile) {
     return (
@@ -124,7 +125,18 @@ export function Profile() {
           </h2>
           <EditLink tab="skills" label="Edit your skills" />
         </div>
-        <SkillGroups skills={profile.skills} />
+        <p className="text-sm text-muted-foreground">
+          Change a level here and save them all at once, or rate and change skills in Review.
+        </p>
+        <SkillGroups skills={profile.skills} edits={edits} />
+        <PendingLevels
+          edits={edits}
+          candidate={name}
+          onSaved={async () => {
+            await refresh()
+            await loaded.reload()
+          }}
+        />
       </section>
       <p className="mt-8 text-sm text-muted-foreground">{TRANSPARENCY}</p>
     </>
@@ -309,7 +321,7 @@ function LookingFor({ profile }: { profile: CandidateProfile }) {
   )
 }
 
-function SkillGroups({ skills }: { skills: CandidateSkill[] }) {
+function SkillGroups({ skills, edits }: { skills: CandidateSkill[]; edits: LevelEdits }) {
   const groups = [...CATEGORIES.map((c) => c.value), null]
     .map((category) => ({
       category,
@@ -334,7 +346,7 @@ function SkillGroups({ skills }: { skills: CandidateSkill[] }) {
                   >
                     {s.name}
                   </Link>
-                  {s.self_level ? <LevelChip level={s.self_level} /> : <Badge variant="outline">Not rated</Badge>}
+                  <EditableLevel edits={edits} skill={s.name} saved={s.self_level} />
                 </li>
               ))}
             </ul>
