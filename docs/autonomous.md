@@ -14,9 +14,11 @@ Product decisions that hold for every task are in [decisions.md](decisions.md).
 - `priority: high`, `priority: low`: the order Ivar wants; no label is normal. Only
   Ivar sets these.
 - `claude`: an issue Claude opened itself (see "Claude's own issues").
-- `review`: don't merge into `dev`; Ivar reviews the branch, merges it and closes the
-  issue himself. Ivar puts it on his own issues; Claude puts it on its own issues
-  when they are done.
+- `review`: don't merge into `dev` until Ivar approves it. Ivar reviews the branch,
+  then either merges it and closes the issue himself, or adds `approved`. Ivar puts
+  `review` on his own issues; Claude puts it on its own issues when they are done.
+- `approved`: Ivar has reviewed the branch and it looks good: merge it into `dev` (see
+  "Merging an approved issue"). Only Ivar sets it; never add it yourself.
 - `blocked`: can't go on without Ivar (or without another issue). `question`: it asks
   Ivar something.
 - `idea`: Ivar's ideas for later. Never take an `idea` issue, and never remove the
@@ -31,9 +33,9 @@ gh issue list --state open --limit 200 --json number,title,labels,createdAt
 ```
 
 1. **Skip** every issue labelled `idea`, and every issue that is **waiting for
-   review**: labelled `review` with your `Ready for review` comment as its latest
-   comment. (If Ivar commented after it, he wants changes: it can be taken again, on
-   the same branch.)
+   review**: labelled `review`, not `approved`, with your `Ready for review` comment
+   as its latest comment. (If Ivar commented after it, he wants changes: it can be
+   taken again, on the same branch.)
 2. **Blocked issues:** skip issues labelled `blocked`, unless you can see the block is
    gone: Ivar has answered the question in a comment after it, or the issue it waited
    for is closed. Then remove `blocked` (and `question` if it was answered), comment
@@ -41,10 +43,12 @@ gh issue list --state open --limit 200 --json number,title,labels,createdAt
 3. Take the first issue left, by these levels:
    1. labelled `in-progress` (an unfinished task: read its comments,
       `gh issue view <n> --comments`, to see where the last session stopped);
-   2. `priority: high`;
-   3. no priority label;
-   4. `priority: low`;
-   5. `claude` (whatever its priority label).
+   2. `approved` (merge it as "Merging an approved issue" says; that is the whole
+      task);
+   3. `priority: high`;
+   4. no priority label;
+   5. `priority: low`;
+   6. `claude` (whatever its priority label).
 
    Within a level, the **oldest** issue first (earliest `createdAt`).
 4. If no issue is left, think of the next thing worth doing (see "Coming up with
@@ -63,7 +67,31 @@ comment the question, and leave the issue open with `blocked` and `question`.
 |---|---|---|
 | Ivar's issue | `dev` | Merge into `dev`, delete the branch, close the issue |
 | Ivar's issue labelled `review` | `dev` | Push the branch, don't merge; leave the issue open for Ivar |
-| `claude` issue | `user/claude` (or commit straight on it if it's small) | Merge into `user/claude`, add `review`; leave the issue open for Ivar |
+| `claude` issue | `dev`, as `feat/claude/<task>` (or `fix/claude/`, `docs/claude/`, ...) | Push the branch, don't merge; add `review`, leave the issue open for Ivar |
+| Any issue labelled `approved` | (its existing branch) | Merge into `dev`, delete the branch, close the issue |
+
+Each `claude` issue gets its own branch, so Ivar can approve one without the others.
+If one builds on another `claude` issue that isn't in `dev` yet, branch from that
+issue's branch instead and say so in both issues' comments.
+
+## Merging an approved issue
+
+1. Add `in-progress`. Find the issue's branch in its comments and check it out. If it
+   builds on another issue's branch that isn't merged into `dev` yet, skip it until
+   that one is merged.
+2. Bring it up to date: `git merge --no-ff dev` on the branch. Resolve conflicts that
+   are mechanical; if one needs a judgment call, comment it, add `blocked` and
+   `question`, remove `in-progress`, and stop.
+3. Run every check (below). If one fails, fix it on the branch only if the fix is small
+   and clearly within what Ivar approved; otherwise block the issue as in step 2.
+4. Merge the branch into `dev` with `--no-ff`, push, delete the branch locally and on
+   GitHub, comment what was merged, remove `in-progress` and close the issue
+   (`gh issue close <n> --reason completed`).
+
+**Older `claude` work on `user/claude`** (done before 2026-11-29, #65 and #66): those
+issues share the one branch, so merge `user/claude` into `dev` only once every open
+`review` issue whose work is on it has `approved`; then close them all and delete
+`user/claude`. Until then, skip them. Put no new work on `user/claude`.
 
 ## Claude's own issues
 
@@ -91,10 +119,8 @@ For every `claude` issue:
   would change a product decision or needs Ivar's choice, open it with `claude`,
   `blocked` and `question` instead of doing it.
 
-`claude` issues come last, after all of Ivar's. They never go into `dev`: Ivar
-reviews `user/claude`, merges it into `dev` himself and closes the issues. Before
-starting one, bring `user/claude` up to date with `dev` (`git merge --no-ff dev` on
-`user/claude`; create `user/claude` from `dev` if it doesn't exist).
+`claude` issues come last, after all of Ivar's. They go into `dev` only after Ivar's
+review: he merges the branch himself, or adds `approved` and you merge it.
 
 ## Ground rules
 
@@ -114,12 +140,14 @@ These apply to every task. If a rule and an issue disagree, the rule wins.
 ### Git
 
 - One `feat/<task>` (or `fix/`, `chore/`, `docs/`, `test/`) branch per issue, from the
-  branch the table above says. Merge with `--no-ff`, only once every check passes
+  branch the table above says; for a `claude` issue, `feat/claude/<task>` (or
+  `fix/claude/<task>`, and so on). Merge with `--no-ff`, only once every check passes
   (below), push, then delete the task branch locally and on GitHub. A branch left for
   Ivar's review is pushed and kept.
 - Never merge `user/claude`, or any branch with work for a `claude` or `review`
-  issue, into `dev`. Only Ivar does that, after his review. (Merging `dev` into
-  `user/claude` to keep it current is fine.)
+  issue, into `dev` unless Ivar has added `approved` to every issue whose work it
+  holds (see "Merging an approved issue"). Merging `dev` into such a branch to keep it
+  current is fine.
 - Never commit to, merge into or push `main`. Never force-push. Never rewrite history.
 - Commit messages: `<type>: <Summary>`, mentioning the issue (`(#17)`), ending with
   the co-author line. Commits use the repo's local git email (the GitHub noreply
