@@ -588,7 +588,7 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
         skills=[
             SkillEdit(
                 name=s["name"],
-                category=s["category"] or None,
+                category=skills[s["name"]].category,
                 level=s["level"] or None,
                 keep=s["keep"],
                 evidence=forms.evidence_lines(profile, skills[s["name"]].evidence_ids),

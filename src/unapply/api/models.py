@@ -280,7 +280,8 @@ class SkillEdit(BaseModel):
     name : str
         The skill's name in the profile.
     category : SkillCategory or None
-        What kind of skill it is.
+        What kind of skill it is. Shown only; ignored when the form is sent back,
+        since a skill's category isn't the candidate's to change.
     level : int or None
         The candidate's own level, 1 (aware) to 5 (expert), or None for no level.
     keep : bool
@@ -310,8 +311,9 @@ class NewSkill(BaseModel):
     ----------
     name : str
         The skill.
-    category : SkillCategory
-        What kind of skill it is.
+    category : SkillCategory or None
+        What kind of skill it is. The taxonomy's category wins; this one is used
+        only for a skill the taxonomy doesn't know. The web app doesn't send it.
     level : int or None
         The candidate's own level, 1 to 5, if they give one.
     note : str
@@ -319,7 +321,7 @@ class NewSkill(BaseModel):
     """
 
     name: str
-    category: SkillCategory
+    category: SkillCategory | None = None
     level: int | None = Field(default=None, ge=1, le=5)
     note: str
 

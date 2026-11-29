@@ -145,7 +145,8 @@ export interface SkillEdit {
 
 export interface NewSkill {
   name: string
-  category: SkillCategory
+  /** Only for a skill the taxonomy doesn't know; the app doesn't send it. */
+  category?: SkillCategory | null
   level: SkillLevel | null
   note: string
 }
