@@ -55,3 +55,9 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   the category named next to it or on hover. The job board takes categories from the
   taxonomy, the candidate's own pages from their profile; a skill with none is
   "Other".
+- **Skills form a hierarchy, as a graph** (2026-11-29, issue #60): the taxonomy's
+  `implies` and `broader` relations make a graph without cycles, not a tree. A
+  subskill is shown under every parent the candidate has (pytorch under python and
+  under deep learning). A parent the candidate lacks isn't shown; the questions ask
+  about it instead, and an answer adds it. A parent's estimate draws on its
+  subskills' evidence too; its own level is never made up from theirs.
