@@ -1,3 +1,4 @@
+import { LevelChip } from '@/components/LevelChips'
 import { SERIES_COLOURS } from '@/lib/chart'
 import { LEVELS } from '@/lib/format'
 import type { GroupSkill } from '@/lib/types'
@@ -170,7 +171,7 @@ export function GroupSpider({ skills, label }: Props) {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="pb-2 text-left text-xs text-muted-foreground">
-            Own levels 1 to 5. A dash means you don&apos;t list it or gave no level.
+            Own levels 1 to 5. None means you don&apos;t list it or gave no level.
           </caption>
           <thead>
             <tr className="border-b text-left text-muted-foreground">
@@ -191,7 +192,9 @@ export function GroupSpider({ skills, label }: Props) {
                 <th scope="row" className="py-1.5 pr-4 text-left font-normal">
                   {s.skill}
                 </th>
-                <td className="py-1.5 pr-4 tabular-nums">{s.own_level ?? '–'}</td>
+                <td className="py-1.5 pr-4">
+                  <LevelChip level={s.own_level} none="None" />
+                </td>
                 <td className="py-1.5 pr-4 tabular-nums">{s.median}</td>
               </tr>
             ))}

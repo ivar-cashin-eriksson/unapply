@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
+import { LevelChip } from '@/components/LevelChips'
 import { SERIES_COLOURS, type LevelView } from '@/lib/chart'
 import { LEVELS } from '@/lib/format'
-import type { SkillLevel, SkillLevels } from '@/lib/types'
+import type { SkillLevels } from '@/lib/types'
 
 export interface Series {
   /** Stable key, such as the profile id. */
@@ -238,8 +239,13 @@ function Tooltip({ hover }: { hover: Hover }) {
         <span className="size-2 rounded-full" style={{ background: hover.colour }} aria-hidden />
         {hover.series.label} · {l.skill}
       </p>
-      <p>Estimated: {describe(l.estimated_level)}{l.confidence !== null && ` (confidence ${l.confidence.toFixed(2)})`}</p>
-      <p>Own: {describe(l.own_level)}</p>
+      <p className="flex flex-wrap items-center gap-1">
+        Estimated: <LevelChip level={l.estimated_level} none="none" />
+        {l.confidence !== null && ` (confidence ${l.confidence.toFixed(2)})`}
+      </p>
+      <p className="flex flex-wrap items-center gap-1">
+        Own: <LevelChip level={l.own_level} none="none" />
+      </p>
       {l.via && <p className="text-muted-foreground">From their {l.via}</p>}
     </div>
   )
@@ -256,18 +262,13 @@ function wrap(label: string): string[] {
   return lines
 }
 
-function describe(level: SkillLevel | null): string {
-  const l = LEVELS.find((x) => x.value === level)
-  return l ? `${l.value} ${l.name}` : 'none'
-}
-
 /** Every value of the chart, as a table. */
 export function LevelsTable({ skills, series }: { skills: string[]; series: Series[] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="pb-2 text-left text-xs text-muted-foreground">
-          Levels 1 to 5: estimated / own. A dash means none.
+          Levels 1 to 5: estimated / own.
         </caption>
         <thead>
           <tr className="border-b text-left text-muted-foreground">
@@ -295,10 +296,16 @@ export function LevelsTable({ skills, series }: { skills: string[]; series: Seri
                 return (
                   <td
                     key={s.id}
-                    className="py-1.5 pr-4 tabular-nums"
+                    className="py-1.5 pr-4"
                     aria-label={`estimated ${l?.estimated_level ?? 'none'}, own ${l?.own_level ?? 'none'}${l?.via ? `, via ${l.via}` : ''}`}
                   >
-                    {l?.estimated_level ?? '–'} / {l?.own_level ?? '–'}
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <LevelChip level={l?.estimated_level ?? null} none="None" />
+                      <span className="text-muted-foreground" aria-hidden>
+                        /
+                      </span>
+                      <LevelChip level={l?.own_level ?? null} none="None" />
+                    </span>
                     {l?.via && (
                       <span className="text-xs text-muted-foreground" title={`From their ${l.via}`}>
                         {' '}

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { CategoryDot } from '@/components/CategoryColour'
 import { Field, LinesInput, ListInput, Quotes, WorkModes } from '@/components/fields'
-import { LevelChips } from '@/components/LevelChips'
+import { LevelPicker } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -227,8 +227,8 @@ function Skills({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
           Your level:{' '}
-          {LEVELS.map((l) => `${l.value} ${l.name.toLowerCase()}`).join(', ')}. Leave it
-          empty for skills you don't want to rate.
+          {LEVELS.map((l) => `${l.value} ${l.name.toLowerCase()}`).join(', ')}. Leave it at
+          Not rated for skills you don't want to rate.
         </p>
         <div className="relative sm:w-64">
           <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -295,8 +295,9 @@ function Skills({
                             disabled={!s.keep}
                             onChange={(category) => set(i, { category })}
                           />
-                          <LevelChips
+                          <LevelPicker
                             value={s.level}
+                            none="Not rated"
                             label={`Your level in ${s.name}`}
                             disabled={!s.keep}
                             onChange={(level) => set(i, { level })}
@@ -460,7 +461,12 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <span className="text-sm font-medium">Your level</span>
-                  <LevelChips value={s.level} label={`Your level in ${s.name || 'the new skill'}`} onChange={(level) => set(i, { level })} />
+                  <LevelPicker
+                    value={s.level}
+                    none="Not rated"
+                    label={`Your level in ${s.name || 'the new skill'}`}
+                    onChange={(level) => set(i, { level })}
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <Field label="Where you used it" hint="Required: a role, project or course, and when.">

@@ -176,9 +176,9 @@ describe('shortlist', () => {
     // The table has every value, including where a level comes from a related skill.
     const table = screen.getByRole('table')
     const sql = within(table).getByRole('row', { name: /^sql/ })
-    expect(sql).toHaveTextContent('4 / 4')
-    expect(sql).toHaveTextContent('3 / 3 via dbt')
-    expect(within(table).getByRole('row', { name: /^spark/ })).toHaveTextContent('– / –')
+    expect(sql).toHaveTextContent('4 Advanced/4 Advanced')
+    expect(sql).toHaveTextContent('3 Working/3 Working via dbt')
+    expect(within(table).getByRole('row', { name: /^spark/ })).toHaveTextContent('None/None')
 
     // Only own levels.
     await user.click(screen.getByRole('radio', { name: 'Own' }))

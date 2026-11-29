@@ -118,8 +118,8 @@ describe('review', () => {
       candidate({ has_profile: true, approved: true, history: ['extracted', 'approved'] }),
     )
 
-    const python = await screen.findByRole('radiogroup', { name: 'Your level in python' })
-    await user.click(within(python).getByRole('radio', { name: '3 Working' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Your level in python' }))
+    await user.click(screen.getByRole('option', { name: /^3 Working/ }))
     await user.click(screen.getByRole('checkbox', { name: 'Keep cobol' }))
     expect(screen.getByText(/2 of 2 skills rated/)).toBeInTheDocument()
     await user.click(screen.getByLabelText(/I approve this profile/))
@@ -213,8 +213,8 @@ describe('review', () => {
     expect(add.compareDocumentPosition(firstFound) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await user.click(add)
     await user.type(screen.getByLabelText('Skill'), 'matlab')
-    const level = screen.getByRole('radiogroup', { name: 'Your level in matlab' })
-    await user.click(within(level).getByRole('radio', { name: /^3 / }))
+    await user.click(screen.getByRole('combobox', { name: 'Your level in matlab' }))
+    await user.click(screen.getByRole('option', { name: /^3 / }))
     await user.type(screen.getByLabelText('Where you used it'), 'Thesis, 2018')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -465,6 +465,88 @@ describe('profile', () => {
       'AwardBest thesis award · DTU · Jun 2021For the best master’s thesis in statistics.',
       'CertificationCertified Scrum Master · Scrum Alliance · 2020',
     ])
+  })
+
+  describe('changing levels on the page', () => {
+    // The review as the server returns it for the profile fixture's skills.
+    const form = () =>
+      reviewForm({
+        approve: true,
+        skills: [
+          { name: 'python', category: 'technology', level: 4, keep: true, evidence: [] },
+          { name: 'forecasting', category: 'method', level: 5, keep: true, evidence: ['cv: Built demand forecasts'] },
+          { name: 'git', category: 'technology', level: null, keep: true, evidence: [] },
+        ],
+      })
+
+    function openProfile() {
+      vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+      vi.spyOn(api, 'profile').mockResolvedValue(profile())
+      vi.spyOn(api, 'review').mockResolvedValue(form())
+      const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile())
+      return { save, ...renderApp('/candidates/john-doe/profile') }
+    }
+
+    async function choose(user: ReturnType<typeof renderApp>['user'], skill: string, level: RegExp) {
+      await user.click(screen.getByRole('combobox', { name: `Your level in ${skill}` }))
+      await user.click(screen.getByRole('option', { name: level }))
+    }
+
+    it('keeps changes until all are confirmed at once, then saves them through the review', async () => {
+      const { user, save } = openProfile()
+      const python = await screen.findByRole('combobox', { name: 'Your level in python' })
+      expect(python).toHaveTextContent('4 Advanced')
+      expect(screen.queryByRole('region', { name: 'Unsaved levels' })).toBeNull()
+
+      await choose(user, 'python', /^3 Working/)
+      await choose(user, 'git', /^2 Basic/)
+      const bar = screen.getByRole('region', { name: 'Unsaved levels' })
+      expect(bar).toHaveTextContent('2 levels changed')
+      // Changed back to the saved level, a change is no change.
+      await choose(user, 'python', /^4 Advanced/)
+      expect(bar).toHaveTextContent('1 level changed')
+      expect(screen.getByRole('combobox', { name: 'Your level in git' })).toHaveAttribute('data-changed', 'true')
+
+      // Saving asks first, listing every change; going back saves nothing.
+      await user.click(within(bar).getByRole('button', { name: 'Save…' }))
+      const dialog = screen.getByRole('alertdialog', { name: 'Save this level?' })
+      expect(within(dialog).getByRole('list', { name: 'Changed levels' })).toHaveTextContent('gitNot rated2 Basic')
+      await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+      expect(save).not.toHaveBeenCalled()
+
+      await user.click(within(bar).getByRole('button', { name: 'Save…' }))
+      await user.click(screen.getByRole('button', { name: 'Save 1 level' }))
+      expect(save).toHaveBeenCalledTimes(1)
+      const sent = save.mock.calls[0][1] as ReviewForm
+      expect(sent).toEqual({
+        ...form(),
+        skills: form().skills.map((s) => (s.name === 'git' ? { ...s, level: 2 } : s)),
+      })
+      expect(await screen.findByText('Your level is saved.')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Unsaved levels' })).toBeNull()
+    })
+
+    it('discards the changes', async () => {
+      const { user, save } = openProfile()
+      await screen.findByRole('combobox', { name: 'Your level in python' })
+      await choose(user, 'python', /^1 Aware/)
+      await user.click(screen.getByRole('button', { name: 'Discard' }))
+      expect(screen.getByRole('combobox', { name: 'Your level in python' })).toHaveTextContent('4 Advanced')
+      expect(screen.queryByRole('region', { name: 'Unsaved levels' })).toBeNull()
+      expect(save).not.toHaveBeenCalled()
+    })
+
+    it('saves nothing if a changed skill is no longer in the profile', async () => {
+      const { user, save } = openProfile()
+      vi.mocked(api.review).mockResolvedValue(reviewForm({ skills: [] }))
+      await screen.findByRole('combobox', { name: 'Your level in python' })
+      await choose(user, 'python', /^1 Aware/)
+      await user.click(screen.getByRole('button', { name: 'Save…' }))
+      await user.click(screen.getByRole('button', { name: 'Save 1 level' }))
+      expect(await screen.findByText(/Not in your profile any more: python/)).toBeInTheDocument()
+      expect(save).not.toHaveBeenCalled()
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    })
   })
 
   it('links each section and each skill to where it is edited', async () => {
