@@ -418,6 +418,27 @@ def test_search_by_work_permit_vacancies_and_skills(found):
     assert titles(skills=["r", "danish"]) == ["Øresund Business Academy"]
 
 
+def test_a_skill_filter_also_finds_ads_naming_its_subskills(found):
+    lynfjord, kaveri = search(found, skills=["gradient boosting"]).listings
+    ml = {x.company: x for x in search(found, skills=["Machine Learning"]).listings}
+    # Ads naming only a subskill are found too, and say through which.
+    assert "machine learning" not in ml["Lynfjord Power A/S"].skills
+    boosting = {"gradient boosting", "lightgbm", "xgboost"}
+    assert ml["Lynfjord Power A/S"].skills_via == {
+        "machine learning": [s for s in lynfjord.skills if s in boosting]
+    }
+    assert ml["Kaveri Retail Pvt Ltd"].skills_via["machine learning"]
+    # An ad naming the skill itself needs no note.
+    assert "machine learning" in ml["Ravnekær Mobility"].skills
+    assert ml["Ravnekær Mobility"].skills_via == {}
+    assert kaveri.skills_via == {}
+    # Unfiltered, nothing is noted; a skill only implied can be filtered by.
+    everything = search(found)
+    assert all(x.skills_via == {} for x in everything.listings)
+    assert "data visualisation" in everything.skills
+    assert all("data visualisation" not in x.skills for x in found)
+
+
 def test_skills_carry_their_category(found):
     """Every skill on the board and on a listing has its taxonomy category."""
     everything = search(found)

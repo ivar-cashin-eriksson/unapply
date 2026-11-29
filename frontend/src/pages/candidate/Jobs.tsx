@@ -737,11 +737,23 @@ function ListingCard({
           <Pills listing={x} filterTo={filterTo} />
         </div>
         <SkillPills skills={x.skills} categories={x.skill_categories} filterTo={filterTo} limit={CARD_SKILLS} />
+        <SkillsVia listing={x} />
         {fit && <FitSummary fit={fit} fitTo={(band) => filterTo('fit', band)} />}
         {x.counts && <Counts counts={x.counts} className="text-xs" />}
         {action}
       </CardContent>
     </Card>
+  )
+}
+
+/** Which skills filtered by the ad names only through a subskill: "python via pytorch". */
+function SkillsVia({ listing }: { listing: Listing }) {
+  const via = Object.entries(listing.skills_via ?? {})
+  if (!via.length) return null
+  return (
+    <p className="text-xs text-muted-foreground">
+      {via.map(([skill, subskills]) => `${skill} via ${subskills.join(', ')}`).join(' · ')}
+    </p>
   )
 }
 
