@@ -199,6 +199,9 @@ function SkillRow({
       <div className="min-w-0">
         <p className="truncate font-medium">{s.name}</p>
         <p className="text-xs text-muted-foreground">{mentions(s)}</p>
+        {s.subskills && s.subskills.length > 0 && (
+          <p className="text-xs text-muted-foreground">Your skills that build on it: {s.subskills.join(', ')}</p>
+        )}
       </div>
       <div>
         <EditableLevel edits={edits} skill={s.name} saved={s.self_level} />

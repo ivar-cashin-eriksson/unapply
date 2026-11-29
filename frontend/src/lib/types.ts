@@ -735,6 +735,8 @@ export interface DashboardSkill {
   /** Their own statements about it: answers and review notes. */
   statements: number
   comparison: Comparison | null
+  /** The candidate's skills that build on it, by the taxonomy. */
+  subskills?: string[]
 }
 
 export interface DashboardArea {
