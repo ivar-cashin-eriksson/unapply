@@ -60,15 +60,16 @@ GitHub issues; use the gh CLI.
 
 Pick the task exactly as "Finding the task" in docs/autonomous.md says: never an
 `idea` issue, nor one waiting for Ivar's review; `blocked` only once the block is
-gone; then by level (`in-progress`, `priority: high`, no priority label,
+gone; then by level (`in-progress`, `approved`, `priority: high`, no priority label,
 `priority: low`, `claude`), the oldest issue first within a level. Work on the issue
 itself; never open a copy of it.
 
 Do that one task completely: implement it, test it, and merge or leave it for
 review as the table in "Where the work goes" says (Ivar's issues into `dev`, unless
-labelled `review`; `claude` issues into `user/claude`, labelled `review`). Comment
-the log on the issue, then close it if it was merged into `dev`. Then stop: the next
-task starts in a fresh session.
+labelled `review`; `claude` issues on their own `feat/claude/<task>` branch from
+`dev`, pushed and labelled `review`; an issue Ivar labelled `approved` merged into
+`dev` as "Merging an approved issue" says). Comment the log on the issue, then close
+it if it was merged into `dev`. Then stop: the next task starts in a fresh session.
 
 While you work, open `claude` issues for ideas of your own (features and
 improvements, not only bugs), as "Claude's own issues" says. If no issue is left to
