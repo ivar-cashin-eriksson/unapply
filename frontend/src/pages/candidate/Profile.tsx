@@ -1,6 +1,7 @@
-import { BadgeCheck, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
+import { Award, BadgeCheck, Download, FileUp, History, MapPin, Pencil } from 'lucide-react'
 import { Link } from 'react-router'
 
+import { AchievementList } from '@/components/AchievementList'
 import { CategoryHeading } from '@/components/CategoryColour'
 import { ContactCard } from '@/components/ContactCard'
 import { LevelChip } from '@/components/LevelChips'
@@ -106,6 +107,7 @@ export function Profile() {
         </Card>
         <div className="space-y-6">
           <LookingFor profile={profile} />
+          <Achievements profile={profile} />
           <ContactCard candidate={name} demo={summary.demo} />
         </div>
       </div>
@@ -124,7 +126,7 @@ export function Profile() {
   )
 }
 
-type ReviewTab = 'skills' | 'experience' | 'preferences'
+type ReviewTab = 'skills' | 'experience' | 'achievements' | 'preferences'
 
 /** The Review page on one tab, with its skill filter set to `skill` if given. */
 function reviewLink(tab: ReviewTab, skill?: string) {
@@ -175,6 +177,30 @@ function ExperienceGroup({ kind, experiences }: { kind: ExperienceKind; experien
         ))}
       </ol>
     </section>
+  )
+}
+
+/** Awards and certifications, which employers see once they reveal the candidate. */
+function Achievements({ profile }: { profile: CandidateProfile }) {
+  return (
+    <Card className="h-fit">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Award className="size-4 text-primary" aria-hidden /> Awards and certifications
+        </CardTitle>
+        <CardAction>
+          <EditLink tab="achievements" label="Edit your awards and certifications" />
+        </CardAction>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {profile.achievements.length ? (
+          <AchievementList achievements={profile.achievements} />
+        ) : (
+          <p className="text-sm text-muted-foreground">None listed.</p>
+        )}
+        <p className="text-xs text-muted-foreground">Employers see these once they reveal you.</p>
+      </CardContent>
+    </Card>
   )
 }
 

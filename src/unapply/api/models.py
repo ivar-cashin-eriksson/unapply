@@ -19,6 +19,8 @@ from unapply.jobs.messages import MAX_MESSAGE_CHARS, Message
 from unapply.matching.filters import ExperienceKind, experience_kind
 from unapply.matching.shortlist import AnonymousCandidate, Intent
 from unapply.schemas import (
+    Achievement,
+    AchievementKind,
     CriterionKind,
     CriterionScore,
     Evidence,
@@ -163,6 +165,8 @@ class CandidateProfile(BaseModel):
         Jobs, projects and education, each with its kind.
     skills : list of CandidateSkill
         Skills with the candidate's own levels.
+    achievements : list of Achievement
+        Awards and certifications.
     preferences : Preferences
         What the candidate wants from a job.
     approved_by_candidate_at : datetime or None
@@ -175,6 +179,7 @@ class CandidateProfile(BaseModel):
     evidence: list[Evidence]
     experiences: list[CandidateExperience]
     skills: list[CandidateSkill]
+    achievements: list[Achievement] = Field(default_factory=list)
     preferences: Preferences
     approved_by_candidate_at: datetime | None
 
@@ -302,6 +307,40 @@ class NewSkill(BaseModel):
     note: str
 
 
+class AchievementEdit(BaseModel):
+    """An award or a certification in the review form.
+
+    Parameters
+    ----------
+    id : str or None
+        The entry's id, as given by the form; None for one the candidate adds.
+    keep : bool
+        False removes it.
+    kind : AchievementKind
+        An award or a certification.
+    name : str
+        What it is called. Required.
+    issuer : str
+        Who gave it.
+    received : str or None
+        "YYYY" or "YYYY-MM", or None if not given.
+    description : str
+        What it was for.
+    evidence : list of str
+        The quotes behind it, as "source: quote" lines. Shown only; ignored when
+        the form is sent back.
+    """
+
+    id: str | None = None
+    keep: bool = True
+    kind: AchievementKind
+    name: str
+    issuer: str = ""
+    received: str | None = None
+    description: str = ""
+    evidence: list[str] = Field(default_factory=list)
+
+
 class ReviewForm(BaseModel):
     """The candidate's review of their profile, as read and as sent back.
 
@@ -321,6 +360,8 @@ class ReviewForm(BaseModel):
         Every skill in the profile, with levels set, edited or removed.
     add_skills : list of NewSkill
         Skills to add.
+    achievements : list of AchievementEdit
+        Every award and certification to keep, edit or remove, and new ones.
     """
 
     approve: bool = False
@@ -329,6 +370,7 @@ class ReviewForm(BaseModel):
     experiences: list[ExperienceEdit] = Field(default_factory=list)
     skills: list[SkillEdit] = Field(default_factory=list)
     add_skills: list[NewSkill] = Field(default_factory=list)
+    achievements: list[AchievementEdit] = Field(default_factory=list)
 
 
 class Question(BaseModel):

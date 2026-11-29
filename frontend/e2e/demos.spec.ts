@@ -65,6 +65,13 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
     .fill('Used Looker daily for two years before Nordlys Retail moved to Tableau.')
   await shot(page, '04b-candidate-review-add-skill')
   expect(await page.locator('main').textContent()).not.toMatch(ASSESSMENT)
+  // Awards and certifications have their own tab (issue #41).
+  await page.getByRole('tab', { name: /Awards and certifications/ }).click()
+  await page.getByRole('button', { name: 'Add a certification' }).click()
+  await page.getByLabel('Name').fill('Tableau Desktop Specialist')
+  await page.getByLabel('Issued by').fill('Tableau')
+  await page.getByLabel('Received').fill('2022-09')
+  await shot(page, '04c-candidate-review-awards', { fullPage: false })
   await page.getByRole('button', { name: 'Save and approve' }).click()
 
   // Step 3: questions about skills the material says little about.
@@ -84,6 +91,7 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(page.getByText(/Approved on/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Skills' })).toBeVisible()
   await expect(page.getByText('looker', { exact: true })).toBeVisible()
+  await expect(page.getByText('Tableau Desktop Specialist')).toBeVisible()
   await expect(steps.getByRole('link', { name: /Questions/ })).toContainText('(done)')
   expect(await page.locator('main').textContent()).not.toMatch(ASSESSMENT)
   // Work, education and projects each have their own timeline (issue #40), and

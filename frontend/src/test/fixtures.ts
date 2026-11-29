@@ -78,6 +78,7 @@ export function reviewForm(patch: Partial<ReviewForm> = {}): ReviewForm {
       { name: 'cobol', category: 'technology', level: null, keep: true, evidence: [] },
     ],
     add_skills: [],
+    achievements: [],
     ...patch,
   }
 }
@@ -110,6 +111,7 @@ export function profile(patch: Partial<CandidateProfile> = {}): CandidateProfile
       { name: 'forecasting', category: 'method', self_level: 5, evidence_ids: ['ev-1'] },
       { name: 'git', category: 'technology', self_level: null, evidence_ids: [] },
     ],
+    achievements: [],
     preferences: reviewForm().preferences,
     approved_by_candidate_at: '2026-11-02T10:00:00Z',
     ...patch,
@@ -216,6 +218,7 @@ function person(id: string, levels: [SkillLevel | null, SkillLevel | null][]): S
       confidence: levels[i][1] === null ? null : 0.8,
       via: skill === 'sql' && id === 'b0b0' ? 'dbt' : null,
     })),
+    achievements: [],
     progress: {
       profile_id: id,
       stage: 'connected',

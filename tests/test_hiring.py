@@ -365,6 +365,35 @@ def test_nothing_identifying_or_quoted_reaches_the_employer_before_a_reveal(
             assert not [s for s in secrets if s in text], path
 
 
+def test_awards_and_certifications_reach_the_employer_only_once_revealed(client):
+    job = board(client)[0]
+    name = ok(client.post("/demos/candidate"), 201)["name"]
+    ok(client.post(f"/candidates/{name}/extract"))
+    review = ok(client.get(f"/candidates/{name}/demo/review"))
+    review["achievements"] = [
+        {
+            "kind": "award",
+            "name": "Zebrafish Data Challenge, first prize",
+            "issuer": "Synthetic Society",
+            "received": "2020",
+        }
+    ]
+    ok(client.put(f"/candidates/{name}/review", json=review))
+    ok(client.put(f"/candidates/{name}/connections/{job}"))
+    ok(client.post(f"/jobs/{job}/match"))
+    profile_id = ok(client.get(f"/candidates/{name}/profile"))["id"]
+
+    hidden = card(client, job, profile_id)
+    assert hidden["achievements"] == []
+    assert "Zebrafish" not in json.dumps(ok(client.get(f"/jobs/{job}/shortlist")))
+
+    ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+    [award] = card(client, job, profile_id)["achievements"]
+    assert award["name"] == "Zebrafish Data Challenge, first prize"
+    assert award["issuer"] == "Synthetic Society"
+    assert award["received_precision"] == "year"
+
+
 # Messages after a reveal
 
 

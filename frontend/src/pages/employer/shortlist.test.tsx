@@ -137,6 +137,29 @@ describe('shortlist', () => {
     expect(screen.getByRole('region', { name: 'Experience' })).toHaveTextContent('Data Scientist · Example Retail · Mar 2019 – now')
   })
 
+  it('shows awards and certifications with the details of a revealed candidate', async () => {
+    const data = shortlist()
+    data.candidates[0] = {
+      ...revealed(data.candidates[0]),
+      achievements: [
+        {
+          kind: 'award',
+          name: 'Best thesis award',
+          issuer: 'DTU',
+          received: '2019-01-01',
+          received_precision: 'year',
+          description: '',
+        },
+      ],
+    }
+    const { user } = open(data)
+    const first = await screen.findByRole('heading', { name: /Candidate A1A1/ })
+    await user.click(within(first.closest('li') as HTMLElement).getByRole('button', { name: /Why/ }))
+    expect(screen.getByRole('region', { name: 'Awards and certifications' })).toHaveTextContent(
+      'AwardBest thesis award · DTU · 2019',
+    )
+  })
+
   it('compares up to three candidates, keeping each one’s colour', async () => {
     const { user } = open()
     await screen.findByRole('heading', { name: '3 ranked' })
