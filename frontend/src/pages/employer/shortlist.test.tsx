@@ -44,6 +44,18 @@ describe('shortlist', () => {
     expect(counts).toHaveTextContent('0 applications')
   })
 
+  it("gives each skill in the chart's table its category's dot", async () => {
+    const { user } = open()
+    await screen.findByRole('heading', { name: '3 ranked' })
+    if (!screen.queryByRole('rowheader', { name: 'python' })) {
+      await user.click(screen.getAllByRole('checkbox', { name: /Compare/ })[0])
+    }
+    const dot = (skill: string) => screen.getByRole('rowheader', { name: skill }).querySelector('[data-category]')
+    expect(dot('python')).toHaveAttribute('data-category', 'technology')
+    const others = shortlist().skills.filter((s) => !shortlist().skill_categories[s])
+    for (const s of others) expect(dot(s)).toHaveAttribute('data-category', 'other')
+  })
+
   it("shows each candidate's own avatar beside the alias", async () => {
     const data = shortlist()
     open(data)

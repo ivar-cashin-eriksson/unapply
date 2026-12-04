@@ -758,6 +758,7 @@ describe('profile', () => {
       await user.click(within(bar).getByRole('button', { name: 'Save…' }))
       const dialog = screen.getByRole('alertdialog', { name: 'Save this level?' })
       expect(within(dialog).getByRole('list', { name: 'Changed levels' })).toHaveTextContent('gitNot rated2 Basic')
+      expect(dialog.querySelector('li [data-category]')).toBeInTheDocument()
       await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
       expect(save).not.toHaveBeenCalled()
 

@@ -17,12 +17,17 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from unapply.db.repository import Repository
-from unapply.jobs.board import ListingCounts, connected_profiles, count
+from unapply.jobs.board import (
+    ListingCounts,
+    connected_profiles,
+    count,
+    skill_categories,
+)
 from unapply.matching.baseline import BASELINE_MODEL, own_and_estimated
 from unapply.matching.filters import Outcome, check_hard_filters
 from unapply.matching.scoring import latest, rank
 from unapply.matching.shortlist import rubric_skills
-from unapply.schemas import Job, Match, Rubric
+from unapply.schemas import Job, Match, Rubric, SkillCategory
 from unapply.taxonomy import Taxonomy, default_taxonomy
 
 # Score bins: tenths from 0 to 1, the last one including 1.
@@ -133,6 +138,9 @@ class Overview(BaseModel):
         Connected, revealed, asked to apply and applied.
     vacancies : int
         The job's vacancies.
+    skill_categories : dict of str to SkillCategory
+        The taxonomy's category of each skill in `rubric_skills` and `other_skills`
+        that has one.
     """
 
     job: str
@@ -149,6 +157,7 @@ class Overview(BaseModel):
     other_skills: list[SkillCount]
     counts: ListingCounts
     vacancies: int
+    skill_categories: dict[str, SkillCategory] = Field(default_factory=dict)
 
 
 def stored_matches(
@@ -307,4 +316,5 @@ def job_overview(
         other_skills=[SkillCount(skill=s, candidates=n) for s, n in common],
         counts=counts,
         vacancies=job.vacancies,
+        skill_categories=skill_categories(wanted + [s for s, _ in common], taxonomy),
     )

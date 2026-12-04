@@ -30,7 +30,7 @@ from unapply.api.models import (
 )
 from unapply.app import demo
 from unapply.evaluation.pool import load_pool, match_recording, store_pool
-from unapply.jobs.board import count
+from unapply.jobs.board import count, skill_categories
 from unapply.llm import (
     API_SWITCH,
     APICallsDisabled,
@@ -188,10 +188,12 @@ def shortlist(
                 contact=contact(ctx, found.candidate) if found and revealed else None,
             )
         )
+    skills = chart_skills(job.rubric)
     return Shortlist(
         ranking=ranking,
         rubric=job.rubric,
-        skills=chart_skills(job.rubric),
+        skills=skills,
+        skill_categories=skill_categories(skills),
         candidates=candidates,
         intents=ctx.repo.intents(job.id),
         reveal_quota=job.reveal_quota,

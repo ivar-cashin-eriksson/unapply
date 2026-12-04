@@ -62,6 +62,17 @@ describe('overview', () => {
     ])
   })
 
+  it("gives each skill its category's dot, and Other to one without a category", async () => {
+    open()
+    await screen.findByLabelText('Candidates')
+    const dot = (list: string, skill: string) =>
+      within(screen.getByRole('list', { name: list })).getByText(skill).previousElementSibling
+    expect(dot("The rubric's skills", 'python')).toHaveAttribute('data-category', 'technology')
+    expect(dot("The rubric's skills", 'spark')).toHaveAttribute('data-category', 'other')
+    expect(dot('Other common skills', 'docker')).toHaveAttribute('data-category', 'technology')
+    expect(screen.getByRole('list', { name: 'Requirements not met' }).querySelector('[data-category]')).toBeNull()
+  })
+
   it('draws a histogram per score with its median, and every count in a table', async () => {
     open()
     expect(await screen.findByRole('img', { name: /Baseline total: .* median 0\.90/ })).toBeInTheDocument()

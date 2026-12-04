@@ -508,6 +508,8 @@ export interface Shortlist {
   reveal_quota: number
   counts: ListingCounts
   vacancies: number
+  /** The category of each of `skills` that has one; the others count as "Other". */
+  skill_categories: Partial<Record<string, SkillCategory>>
 }
 
 export interface ShortlistDemo {
@@ -771,6 +773,8 @@ export interface Overview {
   other_skills: SkillCount[]
   counts: ListingCounts
   vacancies: number
+  /** The category of each rubric and other skill that has one. */
+  skill_categories: Partial<Record<string, SkillCategory>>
 }
 
 /** Other candidates' own levels in a skill, in aggregate (at least five of them). */

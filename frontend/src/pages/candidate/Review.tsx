@@ -36,6 +36,7 @@ import type {
   SkillCategory,
   SkillEdit,
 } from '@/lib/types'
+import { skillKey, skillResolver } from '@/lib/skillNames'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { useCandidate } from '@/pages/candidate/context'
@@ -457,9 +458,6 @@ function Experiences({
   )
 }
 
-/** A skill name as the taxonomy compares them: case, "-", "_" and extra spaces don't count. */
-const skillKey = (name: string) => name.toLowerCase().replace(/[-_\s]+/g, ' ').trim()
-
 /**
  * Skills the candidate adds: picked from the ones unapply knows, so they line up with
  * what jobs ask for, or kept as typed when none fits.
@@ -477,8 +475,7 @@ function AddSkills({
   const { name, summary, refresh } = useCandidate()
   // Without the list (loading, or failed), a skill can still be added as typed.
   const known = useResource(() => api.skills(), 'skills').data ?? []
-  const canonical = new Map(known.flatMap((k) => [k.name, ...k.synonyms].map((n) => [skillKey(n), k.name])))
-  const resolve = (text: string) => canonical.get(skillKey(text)) ?? text.trim()
+  const resolve = skillResolver(known)
   const taken = new Set([...inProfile, ...skills.map((s) => s.name)].map((n) => skillKey(resolve(n))))
   const free = known.filter((k) => !taken.has(skillKey(k.name)))
   const categories = Object.fromEntries(known.map((k) => [k.name, k.category ?? undefined]))

@@ -156,6 +156,7 @@ export function Profile() {
         <SkillGroups skills={profile.skills} edits={edits} waiting={waiting} />
         <PendingLevels
           edits={edits}
+          categories={Object.fromEntries(profile.skills.map((s) => [s.name, s.category ?? undefined]))}
           candidate={name}
           onSaved={async () => {
             await refresh()

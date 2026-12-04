@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
+import { CategoryDot } from '@/components/CategoryColour'
 import { Field, ListInput, WorkModes } from '@/components/fields'
 import { LevelPicker } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
@@ -15,8 +16,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api } from '@/lib/api'
-import { KINDS } from '@/lib/format'
-import type { CriterionEdit, CriterionKind, Rubric as RubricData, RubricForm } from '@/lib/types'
+import { categoryLabel, KINDS } from '@/lib/format'
+import { skillResolver } from '@/lib/skillNames'
+import type { CriterionEdit, CriterionKind, Rubric as RubricData, RubricForm, TaxonomySkill } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { rubricForm, useJob } from '@/pages/employer/context'
@@ -58,6 +60,8 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
   const [stored, setStored] = useState(form)
   const dirty = !saving && JSON.stringify(form) !== JSON.stringify(stored)
   const [error, setError] = useState<unknown>(null)
+  // For the skills' dots only: until it loads, or if it can't, they show as "Other".
+  const known = useResource(() => api.skills(), 'skills').data ?? []
   const quotes = new Map(rubric.criteria.map((c) => [c.id, c.source_quote]))
   const update = (patch: Partial<RubricForm>) => setForm({ ...form, ...patch })
   const filters = form.hard_filters
@@ -182,6 +186,7 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
                 c.kind !== g.kind ? null : (
                   <li key={c.id ?? `new-${i}`}>
                     <CriterionCard
+                      known={known}
                       criterion={c}
                       quote={c.id ? (quotes.get(c.id) ?? null) : null}
                       onChange={(patch) => setCriterion(i, patch)}
@@ -225,17 +230,21 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
 
 function CriterionCard({
   criterion: c,
+  known,
   quote,
   onChange,
   onRemove,
 }: {
   criterion: CriterionEdit
+  known: TaxonomySkill[]
   quote: string | null
   onChange: (patch: Partial<CriterionEdit>) => void
   onRemove: () => void
 }) {
   const what = c.description || 'the new criterion'
   const descId = useId()
+  const skill = c.skill?.trim() ? skillResolver(known)(c.skill) : null
+  const category = known.find((k) => k.name === skill)?.category ?? null
   return (
     <Card className={cn('py-0', !c.keep && 'opacity-55')}>
       <CardContent className="space-y-4 p-5">
@@ -273,12 +282,20 @@ function CriterionCard({
         <fieldset disabled={!c.keep} className="grid gap-4 md:grid-cols-[10rem_1fr_1fr]">
           <Field label="Skill" hint="Optional.">
             {(id) => (
-              <Input
-                id={id}
-                value={c.skill ?? ''}
-                placeholder="No skill"
-                onChange={(e) => onChange({ skill: e.target.value || null })}
-              />
+              <div className="flex items-center gap-2">
+                {skill && (
+                  <span className="flex" title={categoryLabel(category)}>
+                    <CategoryDot category={category} />
+                    <span className="sr-only">{categoryLabel(category)}</span>
+                  </span>
+                )}
+                <Input
+                  id={id}
+                  value={c.skill ?? ''}
+                  placeholder="No skill"
+                  onChange={(e) => onChange({ skill: e.target.value || null })}
+                />
+              </div>
             )}
           </Field>
           <div className="space-y-1.5">

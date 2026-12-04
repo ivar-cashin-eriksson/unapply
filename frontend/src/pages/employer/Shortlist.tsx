@@ -345,7 +345,12 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
               ))}
             </ToggleGroup>
             {series.length ? (
-              <SpiderChart skills={data.skills} series={series} view={view} />
+              <SpiderChart
+                skills={data.skills}
+                series={series}
+                view={view}
+                categories={data.skill_categories}
+              />
             ) : (
               <p className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
                 Tick “Compare” on up to {MAX_COMPARED} candidates to see them side by side.

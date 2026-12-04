@@ -150,6 +150,27 @@ def test_the_pool_in_aggregate(client, repo):
     assert not {s["skill"] for s in o["other_skills"]} & set(rubric_skills(rubric))
 
 
+def test_the_overview_gives_each_known_skill_its_category(client):
+    job = ok(client.post("/demos/shortlist"), 201)["name"]
+    o = ok(client.get(f"/jobs/{job}/overview"))
+    taxonomy = default_taxonomy()
+    skills = [s["skill"] for s in o["rubric_skills"] + o["other_skills"]]
+    expected = {
+        s: taxonomy.get(s).category.value
+        for s in skills
+        if taxonomy.get(s) is not None and taxonomy.get(s).category is not None
+    }
+    assert expected
+    assert o["skill_categories"] == expected
+    shortlist = ok(client.get(f"/jobs/{job}/shortlist"))
+    assert shortlist["skill_categories"] == {
+        s: taxonomy.get(s).category.value
+        for s in shortlist["skills"]
+        if taxonomy.get(s) is not None and taxonomy.get(s).category is not None
+    }
+    assert shortlist["skill_categories"]
+
+
 def test_the_llm_scorer_gives_its_own_totals_and_the_same_baseline_scores(client):
     job = shortlist_demo(client)
     ok(client.post(f"/jobs/{job}/match"))
