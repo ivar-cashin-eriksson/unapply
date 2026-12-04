@@ -1,10 +1,19 @@
 # Autonomous runs
 
-Tasks are the open GitHub issues of `ivar-cashin-eriksson/unapply`, not files in this
-repo. While Ivar is away, work through them one by one until none is left or the usage
-limit is reached. Run it with `pwsh scripts/autorun.ps1`: one fresh Claude Code
-session per task, so no context carries over. Each session reads this file, finishes
-an unfinished task or takes the next one, logs it on the issue, and exits.
+Tasks are the open GitHub issues of `ivar-cashin-eriksson/unapply`. While Ivar is away,
+`pwsh scripts/autorun.ps1` works through them with one fresh Claude Code session per
+step, following GitHub Flow: one branch and one pull request per issue, reviewed and
+merged on GitHub.
+
+The script, not the session, decides which issue is next and which model works on it.
+A session gets one issue number and does one step for it:
+
+- **Plan** (Opus, for an issue without a plan or a model label): read the issue and the
+  code, and post a plan on the issue. Don't change code.
+- **Implement** (Sonnet, or the model in the issue's model label): do the issue, test
+  it, open its pull request, and merge it or leave it for review.
+
+An issue with a model label gets one session with that model, which plans for itself.
 
 Product decisions that hold for every task are in [decisions.md](decisions.md).
 
@@ -13,114 +22,106 @@ Product decisions that hold for every task are in [decisions.md](decisions.md).
 - `in-progress`: a session has started it.
 - `priority: high`, `priority: low`: the order Ivar wants; no label is normal. Only
   Ivar sets these.
-- `claude`: an issue Claude opened itself (see "Claude's own issues").
-- `review`: don't merge into `dev` until Ivar approves it. Ivar reviews the branch,
-  then either merges it and closes the issue himself, or adds `approved`. Ivar puts
-  `review` on his own issues; Claude puts it on its own issues when they are done.
-- `approved`: Ivar has reviewed the branch and it looks good: merge it into `dev` (see
-  "Merging an approved issue"). Only Ivar sets it; never add it yourself.
-- `blocked`: can't go on without Ivar (or without another issue). `question`: it asks
+- `agent`: an issue an agent opened (see "Agents' own issues").
+- `review`: Ivar wants to review the pull request before it is merged. Ivar puts it on
+  his own issues; `agent` issues are always reviewed, with or without it.
+- `blocked`: can't go on without Ivar, or without another issue. `question`: it asks
   Ivar something.
-- `idea`: Ivar's ideas for later. Never take an `idea` issue, and never remove the
+- `idea`: Ivar's ideas for later. Never work on an `idea` issue, and never remove the
   label.
+- `fable`, `opus`, `sonnet`, `haiku`: the model that does the whole issue in one
+  session, planning included.
 
-## Finding the task
+## Marking your comments
 
-Use the `gh` CLI. Read only what you need: the list, then the one issue you take.
+The agents use Ivar's GitHub account, so GitHub shows Ivar as the author of every
+comment. To tell them apart, the script reads a hidden marker. Start **every** comment,
+pull request description and issue body you write with the marker for its kind:
 
-```
-gh issue list --state open --limit 200 --json number,title,labels,createdAt
-```
+| Marker | For |
+|---|---|
+| `<!-- autorun:plan -->` | a plan (a comment, or the body of an issue you open) |
+| `<!-- autorun:review -->` | the pull request comment that hands it to Ivar for review |
+| `<!-- autorun -->` | everything else |
 
-1. **Skip** every issue labelled `idea`, and every issue that is **waiting for
-   review**: labelled `review`, not `approved`, with your `Ready for review` comment
-   as its latest comment. (If Ivar commented after it, he wants changes: it can be
-   taken again, on the same branch.)
-2. **Blocked issues:** skip issues labelled `blocked`, unless you can see the block is
-   gone: Ivar has answered the question in a comment after it, or the issue it waited
-   for is closed. Then remove `blocked` (and `question` if it was answered), comment
-   why, and treat it as any other issue. Don't unblock by guessing at what Ivar wants.
-3. Take the first issue left, by these levels:
-   1. labelled `in-progress` (an unfinished task: read its comments,
-      `gh issue view <n> --comments`, to see where the last session stopped);
-   2. `approved` (merge it as "Merging an approved issue" says; that is the whole
-      task);
-   3. `priority: high`;
-   4. no priority label;
-   5. `priority: low`;
-   6. `claude` (whatever its priority label).
+A comment without a marker is Ivar's. The script uses that to see when Ivar has
+answered a question or asked for changes, so never leave a marker out.
 
-   Within a level, the **oldest** issue first (earliest `createdAt`).
-4. If no issue is left, think of the next thing worth doing (see "Coming up with
-   ideas"), open it as a `claude` issue and take it. Reply `ALL DONE` only if you
-   can't come up with anything you'd stand behind.
+## Planning an issue
 
-When you start, add `in-progress` and comment the branch name.
+When the script asks for a plan:
 
-Work on Ivar's issue itself: never open a new issue that restates it. If it is big,
-split it into commits on the one branch; if part of it needs Ivar, do the rest,
-comment the question, and leave the issue open with `blocked` and `question`.
+1. Read the issue (`gh issue view <n> --comments`) and the code it touches. If it's
+   blocked and Ivar has answered, remove `blocked` (and `question`).
+2. Post the plan as a comment starting with `<!-- autorun:plan -->`: the approach, the
+   files to change, the tests to add or run, and anything to check with Ivar. Keep it
+   short: a capable engineer who hasn't seen the code should be able to follow it.
+3. If it needs a decision only Ivar can make, ask it in the plan, add `blocked` and
+   `question`, and stop.
 
-## Where the work goes
+Don't create branches, change code or add `in-progress`.
 
-| Issue | Branch from | When done |
-|---|---|---|
-| Ivar's issue | `dev` | Merge into `dev`, delete the branch, close the issue |
-| Ivar's issue labelled `review` | `dev` | Push the branch, don't merge; leave the issue open for Ivar |
-| `claude` issue | `dev`, as `feat/claude/<task>` (or `fix/claude/`, `docs/claude/`, ...) | Push the branch, don't merge; add `review`, leave the issue open for Ivar |
-| Any issue labelled `approved` | (its existing branch) | Merge into `dev`, delete the branch, close the issue |
+## Implementing an issue
 
-Each `claude` issue gets its own branch, so Ivar can approve one without the others.
-If one builds on another `claude` issue that isn't in `dev` yet, branch from that
-issue's branch instead and say so in both issues' comments.
+1. Add `in-progress`. Read the issue, its plan and its comments, and the pull
+   request's comments if there is one: Ivar may have asked for changes there.
+2. **Resuming:** if the issue was `in-progress`, an earlier session stopped part-way,
+   possibly mid-command. Run `git status` and check the branch named in the comments;
+   keep work that is sound, and go on from the issue's last comment.
+3. Branch from `dev` as `feat/<n>-<short-name>` (or `fix/`, `chore/`, `docs/`,
+   `test/`), or check out the existing branch. Commit as you go.
+4. Run every check (below). Then push and open a pull request into `dev`, if there
+   isn't one: title `<type>: <Summary> (#<n>)`, description starting with
+   `<!-- autorun -->`, with `Closes #<n>`, what changed, how it was tested, and
+   whether any schema changed.
+5. Finish as the table says:
 
-## Merging an approved issue
+| Issue | When done |
+|---|---|
+| Ivar's issue | Merge the pull request: `gh pr merge <pr> --merge --delete-branch`. Merging closes the issue. |
+| Labelled `review`, or `agent` | Don't merge. Comment on the pull request, starting with `<!-- autorun:review -->`, what Ivar should check. Leave it for Ivar. |
 
-1. Add `in-progress`. Find the issue's branch in its comments and check it out. If it
-   builds on another issue's branch that isn't merged into `dev` yet, skip it until
-   that one is merged.
-2. Bring it up to date: `git merge --no-ff dev` on the branch. Resolve conflicts that
-   are mechanical; if one needs a judgment call, comment it, add `blocked` and
-   `question`, remove `in-progress`, and stop.
-3. Run every check (below). If one fails, fix it on the branch only if the fix is small
-   and clearly within what Ivar approved; otherwise block the issue as in step 2.
-4. Merge the branch into `dev` with `--no-ff`, push, delete the branch locally and on
-   GitHub, comment what was merged, remove `in-progress` and close the issue
-   (`gh issue close <n> --reason completed`).
+6. Comment on the issue (with `<!-- autorun -->`): date, branch, pull request, what
+   was done, what was tested, decisions to check, and which `agent` issues you opened.
+   Remove `in-progress`.
 
-**Older `claude` work on `user/claude`** (done before 2026-11-29, #65 and #66): those
-issues share the one branch, so merge `user/claude` into `dev` only once every open
-`review` issue whose work is on it has `approved`; then close them all and delete
-`user/claude`. Until then, skip them. Put no new work on `user/claude`.
+**Ivar's review:** Ivar approves by merging the pull request himself. If he wants
+changes, he comments on the pull request or the issue, and the script hands the issue
+back to an agent, which pushes the changes to the same branch and hands it back for
+review.
 
-## Claude's own issues
+If a pull request builds on another one that isn't merged yet, branch from that
+branch, base the pull request on it, and say so in both.
 
-Ivar wants your ideas, not only bug reports. While you work on any task, keep an eye
-out and open a `claude` issue for each thing worth doing that you notice: a bug or a
-gap, but also a feature, a better flow for candidates or employers, a clearer screen,
-a sharper matching or evaluation method, better demos, tests or docs. Say in your
-comment on the task which issues you opened. Don't do them within the current task.
+If you stop before it is done (a failing check you can't fix, the turn limit), comment
+what is done and what is left, so the next session can go on. If a task needs a
+decision only Ivar can make, or can't be done without breaking a rule: comment the
+question, add `blocked` and `question`, and remove `in-progress`. If it waits for
+another issue, write `Blocked by #<m>` in the comment: the script picks it up again
+once #<m> is closed. Don't guess at product decisions; take the conservative option
+and note it if a choice is small.
 
-### Coming up with ideas
+## Agents' own issues
 
-When no issue is left to take, spend some time thinking before you stop: read
-README.md, `docs/poc-plan.md` and `docs/decisions.md`, look at the app and the code,
-and ask what would most move unapply forward for the people who use it (candidates
-and companies) or for Ivar's next milestone. Pick the one idea you think matters
-most, open it as a `claude` issue, and take it in the same session.
+Ivar wants your ideas, not only bug reports. While you work, open an `agent` issue for
+each thing worth doing that you notice: a bug or a gap, but also a feature, a better
+flow for candidates or employers, a clearer screen, a sharper matching or evaluation
+method, better demos, tests or docs. Don't do them within the current task.
 
-For every `claude` issue:
+For every `agent` issue:
 
 - Check first that no issue, open or closed and `idea` issues included, already
   covers it (`gh issue list --state all --search "<words>"`).
-- Write it so Ivar can judge it quickly: the problem or chance, what you propose, why
-  it's worth it, and roughly how big it is.
-- Keep to the decisions in `docs/decisions.md` and the ground rules below. If an idea
-  would change a product decision or needs Ivar's choice, open it with `claude`,
-  `blocked` and `question` instead of doing it.
+- The body starts with `<!-- autorun:plan -->`, then: the problem or chance, what you
+  propose, why it's worth it, roughly how big it is, and the plan (as in "Planning an
+  issue").
+- Add `agent` and one model label for the model that should do it: `haiku` for a
+  small, mechanical change; `sonnet` for most work; `opus` for hard design or
+  debugging. Never `fable`: it needs paid usage credits, so only Ivar sets it.
+- Keep to `docs/decisions.md` and the ground rules. If an idea would change a product
+  decision or needs Ivar's choice, add `blocked` and `question` as well.
 
-`claude` issues come last, after all of Ivar's. They go into `dev` only after Ivar's
-review: he merges the branch himself, or adds `approved` and you merge it.
+`agent` issues come after all of Ivar's.
 
 ## Ground rules
 
@@ -139,15 +140,8 @@ These apply to every task. If a rule and an issue disagree, the rule wins.
 
 ### Git
 
-- One `feat/<task>` (or `fix/`, `chore/`, `docs/`, `test/`) branch per issue, from the
-  branch the table above says; for a `claude` issue, `feat/claude/<task>` (or
-  `fix/claude/<task>`, and so on). Merge with `--no-ff`, only once every check passes
-  (below), push, then delete the task branch locally and on GitHub. A branch left for
-  Ivar's review is pushed and kept.
-- Never merge `user/claude`, or any branch with work for a `claude` or `review`
-  issue, into `dev` unless Ivar has added `approved` to every issue whose work it
-  holds (see "Merging an approved issue"). Merging `dev` into such a branch to keep it
-  current is fine.
+- One branch and one pull request per issue, into `dev`. Merge only through the pull
+  request, only once every check passes, and only as the table above says.
 - Never commit to, merge into or push `main`. Never force-push. Never rewrite history.
 - Commit messages: `<type>: <Summary>`, mentioning the issue (`(#17)`), ending with
   the co-author line. Commits use the repo's local git email (the GitHub noreply
@@ -160,39 +154,22 @@ These apply to every task. If a rule and an issue disagree, the rule wins.
 3. In `frontend/`: `npm run lint`, `npm run build`, `npm test` and `npm run e2e`.
 
 Never weaken, skip or delete a test to make it pass. If a check can't pass, the task is
-blocked.
+blocked. Run single test files while you work, and the full checks once at the end.
 
 ### Data and system
 
 - Never read, change or delete `data/ivar/` or anything else under `data/` that a test
   or demo didn't create. Use only synthetic fixtures under `tests/fixtures/`.
-- Node.js is installed per user at
-  `C:\Users\ice\AppData\Local\Programs\node\node-v26.13.1-win-x64`. Shells started
-  by this session may not have it on PATH: prefix commands with
-  `export PATH="/c/Users/ice/AppData/Local/Programs/node/node-v26.13.1-win-x64:$PATH"`
-  (bash) or `$env:Path = "...;" + $env:Path` (PowerShell).
 - Install Python packages with `uv add`, JavaScript packages with `npm install` inside
   `frontend/`. Install nothing system-wide.
 - Don't leave servers running: start them from a script that stops them itself (as
   the screenshot script does), and stop any you start.
 
-### Logging on the issue
+### Writing on GitHub
 
-- Issues are public: never put secrets, personal data or anything from `data/` in
-  them.
-- Write comment bodies to a file and pass `--body-file`, so quoting can't break them.
-- When the task is done, comment on its issue: date, branch, what was done, what was
-  tested, decisions to check that you took, and anything Ivar should know. Then remove
-  `in-progress` and:
-  - merged into `dev`: close it, `gh issue close <n> --reason completed`;
-  - left for review (a `review` or `claude` issue): start the comment with
-    `Ready for review`, add `review`, and leave the issue open.
-- If you stop before it is done (usage limit, a failing check you couldn't fix),
-  comment what is done and what is left, so the next session can go on.
-- If a task needs a decision only Ivar can make, or can't be done without breaking a
-  rule: comment the question, add `blocked` and `question`, remove `in-progress`, and
-  go on with the next issue. Don't guess at product decisions; take the conservative
-  option and note it if a choice is small.
+- Issues and pull requests are public: never put secrets, personal data or anything
+  from `data/` in them.
+- Write bodies to a file and pass `--body-file`, so quoting can't break them.
 - Keep the code standards in `CONTRIBUTING.md` (NumPy docstrings, type hints, tests),
   and update README, `docs/poc-plan.md`, `docs/decisions.md` and `AGENTS.md` as
   things change.
