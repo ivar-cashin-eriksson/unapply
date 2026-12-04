@@ -52,15 +52,25 @@ export function LevelChip({
 /**
  * A level as just its number in a circle, for dense tables where many pills don't
  * fit (the shortlist's compare table). Its name and meaning are the tooltip.
- * Without a level it shows a dash in an empty circle.
+ * Without a level it shows a dash in an empty circle. An `inferred` level, worked
+ * out from related skills, has a dashed outline instead of the solid fill.
  */
-export function LevelBadge({ level, className }: { level: SkillLevel | null; className?: string }) {
+export function LevelBadge({
+  level,
+  inferred,
+  className,
+}: {
+  level: SkillLevel | null
+  inferred?: boolean
+  className?: string
+}) {
   const l = LEVELS.find((x) => x.value === level)
   return (
     <span
       className={cn(
         'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums',
-        l ? 'bg-primary text-primary-foreground' : 'border border-border text-muted-foreground',
+        !l && 'border border-border text-muted-foreground',
+        l && (inferred ? 'border border-dashed border-primary text-primary' : 'bg-primary text-primary-foreground'),
         className,
       )}
       title={l ? `${l.value} ${l.name}: ${l.meaning}` : 'None'}

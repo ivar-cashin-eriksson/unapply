@@ -367,6 +367,8 @@ export interface SkillLevels {
   confidence: number | null
   /** The candidate's related skill the levels come from, such as "dbt" for "sql". */
   via: string | null
+  /** Skills the estimate is inferred from, when the candidate doesn't have this one. */
+  inferred_from: string[] | null
 }
 
 export interface AnonymousEvidence {
