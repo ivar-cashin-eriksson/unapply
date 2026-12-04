@@ -2,8 +2,9 @@ import { useState } from 'react'
 
 import { SkillName } from '@/components/CategoryColour'
 import { LevelBadge, LevelChip } from '@/components/LevelChips'
+import { categoryColour } from '@/lib/categoryColour'
 import { SERIES_COLOURS, type LevelView } from '@/lib/chart'
-import { LEVELS } from '@/lib/format'
+import { categoryLabel, LEVELS } from '@/lib/format'
 import type { SkillCategory, SkillLevels } from '@/lib/types'
 
 export interface Series {
@@ -24,7 +25,7 @@ interface Props {
   /** At most `MAX_COMPARED`, each with its own slot. */
   series: Series[]
   view: LevelView
-  /** The category of each skill that has one, for the table's dots. */
+  /** The category of each skill that has one, for the dots by the skill names. */
   categories?: Partial<Record<string, SkillCategory>>
 }
 
@@ -37,6 +38,7 @@ const LINE = 13
 // Sizes in chart units; the chart is drawn at about 0.7 of them in the side panel.
 const LABEL = 16
 const RING_LABEL = 13
+const DOT_GAP = 5
 const WIDTH = SIZE + 2 * PAD
 const GRID = '#e5e7eb'
 
@@ -50,7 +52,8 @@ interface Hover {
 
 /**
  * A spider (radar) chart of candidates' levels in a rubric's skills, 0 at the
- * centre to 5 (expert) at the edge. Estimated levels are solid shapes, own levels
+ * centre to 5 (expert) at the edge. Each skill's name follows its category's dot,
+ * the category named on hover. Estimated levels are solid shapes, own levels
  * dashed, so the two read apart without colour. A table with every value follows
  * the chart, for screen readers and for exact numbers.
  */
@@ -122,6 +125,7 @@ export function SpiderChart({ skills, series, view, categories = {} }: Props) {
             const cos = Math.cos(angle(i))
             const anchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end'
             const lines = wrap(skill)
+            const category = categories[skill] ?? null
             return (
               <text
                 key={skill}
@@ -132,8 +136,13 @@ export function SpiderChart({ skills, series, view, categories = {} }: Props) {
                 className="fill-foreground"
                 fontSize={LABEL}
               >
+                <title>{categoryLabel(category)}</title>
+                {/* The dot starts the first line, so the two are anchored as one. */}
+                <tspan x={p.x} data-category={category ?? 'other'} className={categoryColour(category).fill} aria-hidden>
+                  ●
+                </tspan>
                 {lines.map((line, k) => (
-                  <tspan key={k} x={p.x} dy={k === 0 ? 0 : LABEL * 1.15}>
+                  <tspan key={k} x={k === 0 ? undefined : p.x} dx={k === 0 ? DOT_GAP : 0} dy={k === 0 ? 0 : LABEL * 1.15}>
                     {line}
                   </tspan>
                 ))}

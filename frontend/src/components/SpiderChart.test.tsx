@@ -34,6 +34,16 @@ describe('spider chart', () => {
     expect(screen.getByRole('table')).toHaveTextContent('Levels (estimated): 1 Aware, 2 Basic')
   })
 
+  it("puts each skill's category dot by its name, \"Other\" without one", () => {
+    const { container } = render(
+      <SpiderChart skills={skills} series={series} view="estimated" categories={{ python: 'technology' }} />,
+    )
+    const dots = [...container.querySelectorAll('svg[role=img] tspan[data-category]')]
+    expect(dots.map((d) => d.getAttribute('data-category'))).toEqual(['technology', 'other', 'other'])
+    expect(dots[0]).toHaveClass('fill-blue-500')
+    expect(dots[0].parentElement).toHaveTextContent(/^Technology●python$/)
+  })
+
   it('tells the values of a point on hover', () => {
     const { container } = render(<SpiderChart skills={skills} series={series} view="both" />)
     // Each drawn point has a mark and a bigger, transparent hit target.
