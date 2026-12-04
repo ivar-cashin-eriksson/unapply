@@ -10,6 +10,14 @@ describe('matchSkills', () => {
     expect(matchSkills(SKILLS, 's')).toEqual(['sql', 'time series forecasting', 'demand forecasting'])
   })
 
+  it('also matches a skill by its other names, ranked like its name', () => {
+    const aliases = { pytorch: ['torch'], sql: ['structured query language'] }
+    expect(matchSkills(SKILLS, 'torch', aliases)).toEqual(['pytorch'])
+    expect(matchSkills(SKILLS, 'struct', aliases)).toEqual(['sql'])
+    expect(matchSkills(SKILLS, 'torch')).toEqual(['pytorch'])
+    expect(matchSkills(SKILLS, 'struct')).toEqual([])
+  })
+
   it('shows nothing before anything is typed, and at most eight', () => {
     expect(matchSkills(SKILLS, '  ')).toEqual([])
     const many = Array.from({ length: 20 }, (_, i) => `skill ${i}`)

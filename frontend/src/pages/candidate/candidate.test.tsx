@@ -106,8 +106,42 @@ describe('review', () => {
     const summary = candidate({ has_profile: true, history: ['extracted'] })
     vi.spyOn(api, 'candidate').mockResolvedValue(summary)
     vi.spyOn(api, 'review').mockResolvedValue(form)
+    if (!vi.isMockFunction(api.skills)) vi.spyOn(api, 'skills').mockResolvedValue([])
     return renderApp(`/candidates/john-doe/review${query}`)
   }
+
+  it('suggests known skills, found by their other names, but not ones already there', async () => {
+    vi.spyOn(api, 'skills').mockResolvedValue([
+      { name: 'python', category: 'technology', synonyms: ['py3'] },
+      { name: 'pytorch', category: 'technology', synonyms: ['torch'] },
+    ])
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
+    const { user } = openReview()
+    const picker = await screen.findByRole('combobox', { name: 'Add a skill' })
+
+    // python is in the profile, under any of its names.
+    await user.type(picker, 'Py3')
+    expect(screen.getByRole('status')).toHaveTextContent('python is already in your skills')
+    expect(screen.queryByRole('option')).toBeNull()
+
+    await user.clear(picker)
+    await user.type(picker, 'torch')
+    await user.click(screen.getByRole('option', { name: 'pytorch' }))
+    expect(screen.getByRole('heading', { name: 'pytorch' })).toBeInTheDocument()
+    // Once added, it isn't offered again.
+    await user.type(picker, 'torch')
+    expect(screen.queryByRole('option', { name: 'pytorch' })).toBeNull()
+    await user.clear(picker)
+    await user.click(screen.getByRole('button', { name: 'Remove pytorch' }))
+    // Another name picked as typed is saved under the known one.
+    await user.type(picker, 'torch')
+    await user.click(screen.getByRole('option', { name: 'Add “torch” as typed' }))
+    await user.type(screen.getByLabelText('Where you used it'), 'Thesis, 2018')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.add_skills).toEqual([{ name: 'pytorch', level: null, note: 'Thesis, 2018' }])
+  })
 
   it('rates and removes skills, approves, and saves the whole form', async () => {
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile())
@@ -228,7 +262,7 @@ describe('review', () => {
     const { user } = openReview()
     await screen.findByRole('checkbox', { name: 'Keep python' })
     expect(screen.queryByRole('combobox', { name: /^Category/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Add a skill' }))
+    await user.type(screen.getByRole('combobox', { name: 'Add a skill' }), 'matlab{Enter}')
     expect(screen.queryByRole('combobox', { name: /^Category/ })).toBeNull()
     expect(screen.queryByText('Category')).toBeNull()
   })
@@ -258,12 +292,12 @@ describe('review', () => {
     // Skills are added in the Skills tab, next to the ones found; there is no other tab.
     expect(screen.queryByRole('tab', { name: /Add skills/ })).toBeNull()
     await user.click(screen.getByRole('tab', { name: /Skills/ }))
-    // The button comes before the skills found, so a long list doesn't hide it.
-    const add = screen.getByRole('button', { name: 'Add a skill' })
+    // The picker comes before the skills found, so a long list doesn't hide it.
+    const add = screen.getByRole('combobox', { name: 'Add a skill' })
     const firstFound = screen.getAllByRole('checkbox', { name: /^Keep / })[0]
     expect(add.compareDocumentPosition(firstFound) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await user.click(add)
-    await user.type(screen.getByLabelText('Skill'), 'matlab')
+    await user.type(add, 'matlab')
+    await user.click(screen.getByRole('option', { name: 'Add “matlab” as typed' }))
     await user.click(screen.getByRole('combobox', { name: 'Your level in matlab' }))
     await user.click(screen.getByRole('option', { name: /^3 / }))
     await user.type(screen.getByLabelText('Where you used it'), 'Thesis, 2018')
@@ -406,8 +440,7 @@ describe('review', () => {
     expect(within(attached).getByText('diploma.pdf')).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /Skills/ }))
-    await user.click(screen.getByRole('button', { name: 'Add a skill' }))
-    await user.type(screen.getByLabelText('Skill'), 'matlab')
+    await user.type(screen.getByRole('combobox', { name: 'Add a skill' }), 'matlab{Enter}')
     await user.type(screen.getByLabelText(/Where you used it/), 'Thesis, 2019.')
     await user.upload(screen.getByLabelText('Attach documents to matlab'), diploma)
     await screen.findByRole('list', { name: 'Documents for matlab' })

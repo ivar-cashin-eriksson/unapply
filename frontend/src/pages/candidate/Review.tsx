@@ -7,6 +7,7 @@ import { AttachDocuments } from '@/components/AttachDocuments'
 import { CategoryDot } from '@/components/CategoryColour'
 import { Field, LinesInput, ListInput, Quotes, WorkModes } from '@/components/fields'
 import { LevelPicker } from '@/components/LevelChips'
+import { SkillSearch } from '@/components/SkillSearch'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { Button } from '@/components/ui/button'
@@ -150,7 +151,11 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
           </TabsList>
           <TabsContent value="skills" className="space-y-8 pt-4">
             {/* Adding comes first: the list of skills found can be long. */}
-            <AddSkills skills={form.add_skills} onChange={(add_skills) => update({ add_skills })} />
+            <AddSkills
+              skills={form.add_skills}
+              inProfile={form.skills.map((s) => s.name)}
+              onChange={(add_skills) => update({ add_skills })}
+            />
             <Skills
               skills={form.skills}
               initialFilter={params.get('skill') ?? ''}
@@ -452,10 +457,31 @@ function Experiences({
   )
 }
 
-const NEW_SKILL: NewSkill = { name: '', level: null, note: '' }
+/** A skill name as the taxonomy compares them: case, "-", "_" and extra spaces don't count. */
+const skillKey = (name: string) => name.toLowerCase().replace(/[-_\s]+/g, ' ').trim()
 
-function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: NewSkill[]) => void }) {
+/**
+ * Skills the candidate adds: picked from the ones unapply knows, so they line up with
+ * what jobs ask for, or kept as typed when none fits.
+ */
+function AddSkills({
+  skills,
+  inProfile,
+  onChange,
+}: {
+  skills: NewSkill[]
+  /** The names of the skills already found, which can't be added again. */
+  inProfile: string[]
+  onChange: (s: NewSkill[]) => void
+}) {
   const { name, summary, refresh } = useCandidate()
+  // Without the list (loading, or failed), a skill can still be added as typed.
+  const known = useResource(() => api.skills(), 'skills').data ?? []
+  const canonical = new Map(known.flatMap((k) => [k.name, ...k.synonyms].map((n) => [skillKey(n), k.name])))
+  const resolve = (text: string) => canonical.get(skillKey(text)) ?? text.trim()
+  const taken = new Set([...inProfile, ...skills.map((s) => s.name)].map((n) => skillKey(resolve(n))))
+  const free = known.filter((k) => !taken.has(skillKey(k.name)))
+  const categories = Object.fromEntries(known.map((k) => [k.name, k.category ?? undefined]))
   const set = (i: number, patch: Partial<NewSkill>) =>
     onChange(skills.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   return (
@@ -474,15 +500,16 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
           <li key={i}>
             <Card className="py-0">
               <CardContent className="grid gap-4 p-5">
-                <Field label="Skill">
-                  {(id) => <Input id={id} value={s.name} placeholder="matlab" onChange={(e) => set(i, { name: e.target.value })} />}
-                </Field>
+                <h3 className="flex items-center gap-2 font-medium" title={categoryLabel(categories[s.name] ?? null)}>
+                  <CategoryDot category={categories[s.name] ?? null} />
+                  {s.name}
+                </h3>
                 <div className="space-y-1.5">
                   <span className="text-sm font-medium">Your level</span>
                   <LevelPicker
                     value={s.level}
                     none="Not rated"
-                    label={`Your level in ${s.name || 'the new skill'}`}
+                    label={`Your level in ${s.name}`}
                     onChange={(level) => set(i, { level })}
                   />
                 </div>
@@ -496,7 +523,7 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
                   <AttachDocuments
                     name={name}
                     documents={s.documents ?? []}
-                    what={s.name || 'the new skill'}
+                    what={s.name}
                     onChange={(documents) => set(i, { documents })}
                     onUploaded={refresh}
                   />
@@ -505,7 +532,7 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={`Remove ${s.name || 'the new skill'}`}
+                    aria-label={`Remove ${s.name}`}
                     onClick={() => onChange(skills.filter((_, j) => j !== i))}
                   >
                     <Trash2 aria-hidden /> Remove
@@ -516,9 +543,23 @@ function AddSkills({ skills, onChange }: { skills: NewSkill[]; onChange: (s: New
           </li>
         ))}
       </ul>
-      <Button variant="outline" onClick={() => onChange([...skills, { ...NEW_SKILL }])}>
-        <Plus aria-hidden /> Add a skill
-      </Button>
+      <div className="max-w-md">
+        <SkillSearch
+          label="Add a skill"
+          skills={free.map((k) => k.name)}
+          categories={categories}
+          aliases={Object.fromEntries(free.map((k) => [k.name, k.synonyms]))}
+          allowNew
+          unavailable={(text) => {
+            const skill = resolve(text)
+            if (!taken.has(skillKey(skill))) return null
+            return inProfile.some((n) => skillKey(n) === skillKey(skill))
+              ? `${skill} is already in your skills: set its level there.`
+              : `You've already added ${skill}.`
+          }}
+          onPick={(text) => onChange([...skills, { name: resolve(text), level: null, note: '' }])}
+        />
+      </div>
     </section>
   )
 }

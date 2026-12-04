@@ -45,6 +45,24 @@ from unapply.schemas import (
 NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 
 
+class TaxonomySkillOut(BaseModel):
+    """A skill unapply knows, to suggest as someone types.
+
+    Parameters
+    ----------
+    name : str
+        Canonical name, such as "pytorch".
+    category : SkillCategory or None
+        What kind of skill it is, if the taxonomy says.
+    synonyms : list of str
+        Other names for it, such as "torch".
+    """
+
+    name: str
+    category: SkillCategory | None
+    synonyms: list[str]
+
+
 class NewCandidate(BaseModel):
     """A candidate to create.
 

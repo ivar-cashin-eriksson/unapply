@@ -37,6 +37,7 @@ import type {
   Scorer,
   Shortlist,
   ShortlistDemo,
+  TaxonomySkill,
   Thread,
   Turn,
 } from '@/lib/types'
@@ -145,6 +146,7 @@ export const api = {
   review: (name: string) => json<ReviewForm>('GET', `${c(name)}/review`),
   saveReview: (name: string, form: ReviewForm) =>
     json<CandidateProfile>('PUT', `${c(name)}/review`, form),
+  skills: () => json<TaxonomySkill[]>('GET', '/skills'),
   demoReview: (name: string) => json<ReviewForm>('GET', `${c(name)}/demo/review`),
   questions: (name: string) => json<Questions>('GET', `${c(name)}/questions`),
   prepareQuestions: (name: string) => json<Questions>('POST', `${c(name)}/questions`),

@@ -16,6 +16,7 @@ from unapply.api import (
     jobs,
     matching,
     messages,
+    skills,
 )
 from unapply.api.deps import Context, LLMFactory, claude
 from unapply.db.engine import init_db
@@ -104,6 +105,7 @@ def create_app(
         hiring.router,
         messages.router,
         ask.router,
+        skills.router,
     ):
         app.include_router(router)
     if internal_routes:

@@ -33,6 +33,7 @@ from unapply.schemas import (
     Source,
     SourceKind,
 )
+from unapply.taxonomy import default_taxonomy
 
 FIXTURES = Path(__file__).parent / "fixtures"
 JOHN = FIXTURES / "john_doe"
@@ -162,6 +163,15 @@ def test_docs_and_health(client):
     assert "/candidates/{name}/review" in paths
     assert "/jobs/{name}/rubric" in paths
     assert not [p for p in paths if p.startswith("/internal")]
+
+
+def test_skills_lists_the_taxonomy(client):
+    skills = ok(client.get("/skills"))
+    names = [s["name"] for s in skills]
+    assert names == sorted(s.name for s in default_taxonomy().skills)
+    pytorch = next(s for s in skills if s["name"] == "pytorch")
+    assert pytorch["category"] == "technology"
+    assert "torch" in pytorch["synonyms"]
 
 
 # Candidates
