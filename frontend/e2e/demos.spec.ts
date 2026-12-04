@@ -487,7 +487,9 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   // Closing soonest first (Tidevand closes in 5 days), then the other way round.
   await page.getByLabel('Sort', { exact: true }).selectOption('closing')
   await expect(jobs.getByRole('listitem').first()).toContainText('Closes in 5 days')
+  await expect(page).toHaveURL(/\?sort=closing$/)
   await page.getByRole('button', { name: 'Reverse the order' }).click()
+  await expect(page).toHaveURL(/\?sort=closing&reverse=1$/)
   await expect(page.getByLabel('Sort', { exact: true }).locator('option:checked')).toHaveText('Closing latest')
   await expect(jobs.getByRole('listitem').first()).toContainText(/Closes [0-9]+ [A-Z][a-z]{2} [0-9]{4}/)
   await page.getByRole('button', { name: 'Reverse the order' }).click()
@@ -542,6 +544,7 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await shot(page, '17-job-board-search')
 
   // Read a listing in full: the ad and the vacancies, not the rubric.
+  await page.getByLabel('Sort', { exact: true }).selectOption('closing')
   await jobs.getByRole('link', { name: 'Data Scientist, Energy Demand Forecasting' }).click()
   await expect(page).toHaveURL(/\/jobs\/board-lynfjord-power$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Data Scientist, Energy Demand Forecasting')
@@ -551,6 +554,14 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await expect(fit).toContainText('Strong fit')
   await expect(fit).toContainText('Connect to see your place among the connected candidates.')
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
+
+  // The back button returns to the board in the same order, also after a reload.
+  await page.goBack()
+  await expect(page.getByLabel('Sort', { exact: true })).toHaveValue('closing')
+  await page.reload()
+  await expect(page.getByLabel('Sort', { exact: true })).toHaveValue('closing')
+  await page.goForward()
+  await expect(page).toHaveURL(/\/jobs\/board-lynfjord-power$/)
 
   // Connect: John is now matched and ranked by the job, anonymously.
   await page.getByRole('button', { name: 'Connect my profile' }).click()

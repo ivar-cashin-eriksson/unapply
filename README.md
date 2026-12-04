@@ -108,7 +108,8 @@ npm run dev                   # http://localhost:5173
   fit band or the jobs whose requirements they don't meet, and under Advanced work
   permit, vacancies and the skills an ad names; every pill on a card adds its
   filter as a removable chip; sorted newest, closing soonest, best fit, fewest
-  connected or most vacancies first, or the other way round), read a
+  connected or most vacancies first, or the other way round; the filters and
+  order stay in the address), read a
   listing in full (the ad, its vacancies and closing date, never the rubric), and **connect my
   profile** to a job with one click, from its card on the board or the listing. Connecting is the candidate's consent for that
   job, recorded with its time: only connected candidates are matched and ranked.

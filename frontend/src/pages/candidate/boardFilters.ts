@@ -1,10 +1,11 @@
 import { FIT_FILTERS, minVacancies, seniorityLabel, workModeLabel } from '@/lib/format'
-import type { BoardQuery, FitFilter, Seniority, WorkMode } from '@/lib/types'
+import type { BoardQuery, BoardSort, FitFilter, Seniority, WorkMode } from '@/lib/types'
 
 /**
- * The job board's filters, kept in the address (`?seniority=junior&skill=python`), so
- * a pill on a listing can link to the board filtered by it and the back button works.
- * Free-text search and the sort stay on the page.
+ * The job board's filters and sort, kept in the address
+ * (`?seniority=junior&skill=python&sort=closing&reverse=1`), so a pill on a listing can
+ * link to the board filtered by it, and the back button, a reload or a shared link
+ * give the same board. Free-text search stays on the page.
  *
  * Every filter is something a listing shows candidates; none is from the rubric, and
  * there is no filter by skill level.
@@ -78,4 +79,28 @@ export function filterLabel({ key, value }: ActiveFilter): string {
     case 'skill':
       return `Skill: ${value}`
   }
+}
+
+const SORT_VALUES: BoardSort[] = ['newest', 'closing', 'fit', 'applicants', 'vacancies']
+
+/** The board's order in an address; newest first, not reversed, unless it says otherwise. */
+export function boardSort(params: URLSearchParams): { sort: BoardSort; reverse: boolean } {
+  const sort = SORT_VALUES.find((s) => s === params.get('sort')) ?? 'newest'
+  return { sort, reverse: params.get('reverse') === '1' }
+}
+
+/** The params with the board's order set; the defaults stay out of the address. */
+export function withSort(params: URLSearchParams, sort: BoardSort, reverse: boolean): URLSearchParams {
+  const next = new URLSearchParams(params)
+  if (sort === 'newest') next.delete('sort')
+  else next.set('sort', sort)
+  if (reverse) next.set('reverse', '1')
+  else next.delete('reverse')
+  return next
+}
+
+/** Only the board's order from the params, which clearing the filters keeps. */
+export function sortParams(params: URLSearchParams): URLSearchParams {
+  const { sort, reverse } = boardSort(params)
+  return withSort(new URLSearchParams(), sort, reverse)
 }

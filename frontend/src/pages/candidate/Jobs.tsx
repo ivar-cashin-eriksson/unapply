@@ -63,10 +63,13 @@ import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import {
   activeFilters,
+  boardSort,
   filterLabel,
   filterQuery,
+  sortParams,
   withFilter,
   withoutFilter,
+  withSort,
   type ActiveFilter,
   type FilterKey,
 } from '@/pages/candidate/boardFilters'
@@ -105,7 +108,8 @@ export function JobBoard() {
   const { name, summary } = useCandidate()
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
-  // The filters live in the address, so pills can link to the board filtered by them.
+  // The filters and sort live in the address, so pills can link to the board filtered
+  // by them, and going back to the board keeps its order.
   const [params, setSearchParams] = useSearchParams()
   // The router applies a change to the address in a transition, so a filter set
   // right after another (such as just after "Clear filters") would start from the
@@ -120,8 +124,7 @@ export function JobBoard() {
   }
   const active = activeFilters(params)
   const fitFilter = (params.get('fit') as FitFilter | null) ?? ''
-  const [sort, setSort] = useState<BoardSort>('newest')
-  const [reverse, setReverse] = useState(false)
+  const { sort, reverse } = boardSort(params)
   const [advanced, setAdvanced] = useState(() => active.some((f) => ADVANCED.includes(f.key)))
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -182,12 +185,18 @@ export function JobBoard() {
     setParams(value ? withFilter(next, key, value) : next)
   }
 
+  /** Change the order, its direction or both, keeping the filters. */
+  function setOrder(change: { sort?: BoardSort; reverse?: boolean }) {
+    const next = { ...boardSort(latest.current), ...change }
+    setParams(withSort(latest.current, next.sort, next.reverse))
+  }
+
   const filterTo: FilterTo = (key, value) => `?${withFilter(params, key, value)}`
 
   function clear() {
     setText('')
     setQ('')
-    setParams({})
+    setParams(sortParams(latest.current))
   }
 
   async function addDemoJobs() {
@@ -398,7 +407,13 @@ export function JobBoard() {
               Clear filters
             </Button>
           )}
-          <SortBy value={order} reverse={reverse} byFit={byFit} onChange={setSort} onReverse={setReverse} />
+          <SortBy
+            value={order}
+            reverse={reverse}
+            byFit={byFit}
+            onChange={(sort) => setOrder({ sort })}
+            onReverse={(reverse) => setOrder({ reverse })}
+          />
         </div>
       </div>
 
