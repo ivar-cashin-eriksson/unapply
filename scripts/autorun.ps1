@@ -252,7 +252,7 @@ function Write-Summary($Task, $Run, $Log) {
         InputTokens = $u.input_tokens; CacheReadTokens = $u.cache_read_input_tokens
         CacheWriteTokens = $u.cache_creation_input_tokens; OutputTokens = $u.output_tokens
         FiveHour = $Usage.Five; Weekly = $Usage.Week; Log = (Split-Path $Log -Leaf)
-    } | Export-Csv $file -Append -NoTypeInformation -Encoding utf8
+    } | Export-Csv $file -Append -Encoding utf8
 }
 
 function Wait-Until([datetime]$Time, [string]$Why) {
