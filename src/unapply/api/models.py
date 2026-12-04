@@ -283,6 +283,9 @@ class ExperienceEdit(BaseModel):
     kind : ExperienceKind
         Work, education or a personal project, as the stored entry reads. Shown
         only; ignored when the form is sent back.
+    track_record : list of str or None
+        What the role shows they have done (`unapply.track_record`). Sent back, it
+        replaces the role's list; None leaves it as it is.
     """
 
     id: str
@@ -294,6 +297,7 @@ class ExperienceEdit(BaseModel):
     summary: str = ""
     evidence: list[str] = Field(default_factory=list)
     kind: ExperienceKind = ExperienceKind.WORK
+    track_record: list[str] | None = None
 
 
 class SkillEdit(BaseModel):
@@ -684,6 +688,10 @@ class CriterionEdit(BaseModel):
         The skill it maps to, if one.
     min_level : int or None
         Lowest acceptable level, 1 to 5, or None.
+    experience : str or None
+        Instead of a skill, a track record item (`unapply.track_record`).
+    min_years : float or None
+        Fewest years of `experience`, 0 to 50, or None.
     weight : int
         1 (minor) to 5 (essential).
     """
@@ -694,6 +702,8 @@ class CriterionEdit(BaseModel):
     description: str
     skill: str | None = None
     min_level: int | None = Field(default=None, ge=1, le=5)
+    experience: str | None = None
+    min_years: float | None = Field(default=None, ge=0, le=50)
     weight: int = Field(default=3, ge=1, le=5)
 
 

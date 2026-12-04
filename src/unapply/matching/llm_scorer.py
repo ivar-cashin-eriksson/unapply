@@ -149,6 +149,10 @@ def render_match_prompt(
             attributes += f" skill={quoteattr(c.skill)}"
         if c.min_level:
             attributes += f' min_level="{int(c.min_level)}"'
+        if c.experience:
+            attributes += f" experience={quoteattr(c.experience)}"
+        if c.min_years is not None:
+            attributes += f' min_years="{c.min_years:g}"'
         attributes += f' weight="{c.weight:g}"'
         lines.append(f"<criterion {attributes}>{escape(c.description)}</criterion>")
     lines += ["</criteria>", "", "<candidate>"]
@@ -157,8 +161,13 @@ def render_match_prompt(
     for x in profile.experiences:
         start = format_partial_date(x.start, x.start_precision) or "?"
         end = format_partial_date(x.end, x.end_precision) or "present"
+        track = (
+            f"track_record={quoteattr(plain(', '.join(x.track_record)))} "
+            if x.track_record
+            else ""
+        )
         lines.append(
-            f"<role from={quoteattr(start)} to={quoteattr(end)} "
+            f"<role from={quoteattr(start)} to={quoteattr(end)} {track}"
             f"evidence={quoteattr(cited(x.evidence_ids))}>"
             f"{text(x.title)}, {text(x.organisation)}. {text(x.summary)}"
             f"{' Skills: ' + text(', '.join(x.skills)) + '.' if x.skills else ''}"

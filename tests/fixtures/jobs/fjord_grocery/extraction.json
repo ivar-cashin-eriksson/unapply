@@ -1,5 +1,5 @@
 {
-  "model": "claude-opus-5-5",
+  "model": "hand-written placeholder, not a model answer: re-record with --record",
   "answer": {
     "company": "Fjord Grocery ApS",
     "title": "Senior Data Scientist, Pricing and Forecasting",
@@ -86,7 +86,9 @@
         "skill": null,
         "min_level": null,
         "weight": 2,
-        "quote": "Retail or e-commerce experience"
+        "quote": "Retail or e-commerce experience",
+        "experience": "retail",
+        "min_years": null
       },
       {
         "kind": "nice_to_have",

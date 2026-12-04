@@ -22,8 +22,17 @@ Its evidence factor counts the quotes behind the entry, so one the candidate typ
 themselves counts for half. The reason doesn't name the certification or its issuer,
 which employers see only once they reveal the candidate. The skill or the certification that scores higher wins.
 
-Criteria that name no skill, such as "retail experience", aren't scored: the
-baseline can't read them. `Match.total` then averages over the others.
+A criterion that names an **experience** instead (`unapply.track_record`: "people
+management", "banking") is scored on the roles whose `track_record` has it, or an item
+that counts for it ("e-commerce" for "retail"):
+
+    score = fit x evidence factor
+
+where fit is 1 when no `min_years` is asked, otherwise `min(1, years / min_years)`
+(years being the union of those roles' dates), and the evidence factor counts the
+document quotes behind those roles.
+
+Criteria that name neither are not scored: the baseline can't read them. `Match.total` then averages over the others.
 
 The levels the shortlist infers from a skill's parents (`shortlist.infer_level`) are
 only shown to employers; no scorer counts them.
@@ -35,15 +44,19 @@ on the estimate from their evidence (`own_and_estimated`).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 from uuid import UUID
 
+from unapply.matching.filters import years_spanned
 from unapply.matching.scoring import ScoringResult
 from unapply.schemas import (
     Achievement,
     AchievementKind,
     Criterion,
     CriterionScore,
+    Experience,
     Profile,
     Rubric,
     Skill,
@@ -51,6 +64,8 @@ from unapply.schemas import (
     SourceKind,
 )
 from unapply.taxonomy import Taxonomy, default_taxonomy
+from unapply.track_record import canonical as canonical_experience
+from unapply.track_record import counts_for
 
 BASELINE_MODEL = "baseline-v1"
 # The level asked for when a criterion sets none: "experience with X".
@@ -80,13 +95,18 @@ class BaselineScorer:
         Which levels to use (see `level`): by default both, blended by the
         estimate's confidence. Only "blend" is used for rankings; the others give
         the shortlist's own and estimated scores.
+    today : date or None, optional
+        The date current roles run to, for years of experience; by default today.
     """
 
     name = "baseline"
     model = BASELINE_MODEL
 
     def __init__(
-        self, taxonomy: Taxonomy | None = None, levels: Levels = "blend"
+        self,
+        taxonomy: Taxonomy | None = None,
+        levels: Levels = "blend",
+        today: date | None = None,
     ) -> None:
         if levels not in LEVELS:
             raise ValueError(
@@ -94,9 +114,10 @@ class BaselineScorer:
             )
         self.taxonomy = taxonomy or default_taxonomy()
         self.levels = levels
+        self.today = today
 
     def score(self, profile: Profile, rubric: Rubric) -> ScoringResult:
-        """Score every criterion that names a skill.
+        """Score every criterion that names a skill or an experience.
 
         Parameters
         ----------
@@ -108,14 +129,18 @@ class BaselineScorer:
         Returns
         -------
         ScoringResult
-            One score per criterion with a skill, in rubric order, and a problem
+            One score per such criterion, in rubric order, and a problem
             for each criterion it couldn't score.
         """
         scores, problems = [], []
         for c in rubric.criteria:
+            if c.experience:
+                scores.append(self.score_experience(profile, c))
+                continue
             if not c.skill:
                 problems.append(
-                    f"{c.description}: names no skill, so the baseline doesn't score it"
+                    f"{c.description}: names no skill or experience, so the baseline "
+                    "doesn't score it"
                 )
                 continue
             scores.append(self.score_criterion(profile, c))
@@ -183,6 +208,55 @@ class BaselineScorer:
             evidence_ids=_evidence(skill),
         )
 
+    def score_experience(
+        self, profile: Profile, criterion: Criterion
+    ) -> CriterionScore:
+        """Score one criterion that names a track record item.
+
+        Parameters
+        ----------
+        profile : Profile
+            The candidate's profile.
+        criterion : Criterion
+            The criterion; its `experience` must be set.
+
+        Returns
+        -------
+        CriterionScore
+            From the roles that show it. The reason gives years and the number of
+            roles, never organisations, as employers see it before a reveal.
+        """
+        found = held_experience(profile, criterion.experience or "", self.today)
+        if not found.roles:
+            return CriterionScore(
+                criterion_id=criterion.id,
+                score=0.0,
+                rationale=f"{criterion.experience}: no roles show it.",
+            )
+        need = criterion.min_years
+        fit = 1.0 if not need else min(1.0, (found.years or 0.0) / need)
+        documents = _document_evidence(profile)
+        ids = list(dict.fromkeys(i for x in found.roles for i in x.evidence_ids))
+        n = sum(i in documents for i in ids)
+        factor = EVIDENCE_FACTORS[min(n, len(EVIDENCE_FACTORS) - 1)]
+        count = len(found.roles)
+        years = (
+            "no dates"
+            if found.years is None
+            else f"about {found.years:.1f} years".replace(".0 years", " years")
+        )
+        asked = f", needs {need:g} years" if need else ""
+        return CriterionScore(
+            criterion_id=criterion.id,
+            score=round(fit * factor, 2),
+            rationale=(
+                f"{criterion.experience}: {years} over {count} "
+                f"role{'s' if count != 1 else ''}{asked}; "
+                f"{n} quote{'s' if n != 1 else ''} from documents."
+            ),
+            evidence_ids=ids,
+        )
+
     def _best_certification(
         self, profile: Profile, wanted: str, need: int, documents: set[UUID]
     ) -> tuple[float, Achievement, bool] | None:
@@ -228,6 +302,52 @@ class BaselineScorer:
             ):
                 best = (score, a, direct)
         return best
+
+
+@dataclass(frozen=True)
+class HeldExperience:
+    """How a profile shows a track record item.
+
+    Parameters
+    ----------
+    roles : list of Experience
+        The roles that show it; empty if none does.
+    years : float or None
+        The union of their dates in years, overlaps counted once. None if none of
+        them has a start date.
+    """
+
+    roles: list[Experience]
+    years: float | None
+
+
+def held_experience(
+    profile: Profile, item: str, today: date | None = None
+) -> HeldExperience:
+    """Find the roles that show a track record item, and for how long.
+
+    Parameters
+    ----------
+    profile : Profile
+        The candidate's profile.
+    item : str
+        The item asked for; narrower items count too (`counts_for`).
+    today : date or None, optional
+        Where a role without an end runs to, by default today.
+
+    Returns
+    -------
+    HeldExperience
+        The roles and their years. A date known only to the year is taken as 1
+        January, as the "years of experience" filter does.
+    """
+    names = counts_for(item)
+    roles = [
+        x
+        for x in profile.experiences
+        if names & {canonical_experience(i) for i in x.track_record}
+    ]
+    return HeldExperience(roles=roles, years=years_spanned(roles, today))
 
 
 def level(skill: Skill, levels: Levels = "blend") -> float:
@@ -331,7 +451,10 @@ def _certification_rationale(
 
 
 def own_and_estimated(
-    profile: Profile, rubric: Rubric, taxonomy: Taxonomy | None = None
+    profile: Profile,
+    rubric: Rubric,
+    taxonomy: Taxonomy | None = None,
+    today: date | None = None,
 ) -> tuple[float, float]:
     """Score a candidate with the baseline on their own levels, then on the estimate.
 
@@ -347,6 +470,8 @@ def own_and_estimated(
         The rubric to score against.
     taxonomy : Taxonomy or None, optional
         By default `default_taxonomy()`.
+    today : date or None, optional
+        The date current roles run to, by default today.
 
     Returns
     -------
@@ -356,13 +481,19 @@ def own_and_estimated(
     """
     taxonomy = taxonomy or default_taxonomy()
     return (
-        _total(BaselineScorer(taxonomy, "own").score(profile, rubric), rubric),
-        _total(BaselineScorer(taxonomy, "estimated").score(profile, rubric), rubric),
+        _total(BaselineScorer(taxonomy, "own", today).score(profile, rubric), rubric),
+        _total(
+            BaselineScorer(taxonomy, "estimated", today).score(profile, rubric),
+            rubric,
+        ),
     )
 
 
 def own_total(
-    profile: Profile, rubric: Rubric, taxonomy: Taxonomy | None = None
+    profile: Profile,
+    rubric: Rubric,
+    taxonomy: Taxonomy | None = None,
+    today: date | None = None,
 ) -> float:
     """Score a candidate with the baseline on their own levels only.
 
@@ -377,6 +508,8 @@ def own_total(
         The rubric to score against.
     taxonomy : Taxonomy or None, optional
         By default `default_taxonomy()`.
+    today : date or None, optional
+        The date current roles run to, by default today.
 
     Returns
     -------
@@ -384,7 +517,7 @@ def own_total(
         The own total, from 0 to 1 and rounded to 4 places, weighted as
         `Match.total` is.
     """
-    scorer = BaselineScorer(taxonomy or default_taxonomy(), "own")
+    scorer = BaselineScorer(taxonomy or default_taxonomy(), "own", today)
     return _total(scorer.score(profile, rubric), rubric)
 
 

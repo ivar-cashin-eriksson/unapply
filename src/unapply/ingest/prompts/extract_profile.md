@@ -9,7 +9,13 @@ The material is in `<source>` elements, each with an `id` such as `S1`.
 
 - **Experiences:** jobs, consulting engagements, research positions, significant
   projects (including personal and open-source projects) and education. One entry per
-  role; put the most important things the candidate did in `summary`.
+  role; put the most important things the candidate did in `summary`. In
+  `track_record`, list what that role's own quotes show the candidate has done or the
+  industry it was in: "people management", "hiring", "mentoring", "product ownership",
+  "on-call", "client-facing", "budget responsibility", "project management",
+  "banking", "insurance", "retail", "e-commerce", "healthcare", "pharmaceuticals",
+  "energy", "logistics", "public sector", or another short name of the same sort. Only
+  what the material shows for that role; leave it empty otherwise.
 - **Skills,** in every category:
   - `technology`: programming languages, libraries, frameworks, tools, platforms.
   - `method`: techniques and approaches, such as "sparse gaussian processes",

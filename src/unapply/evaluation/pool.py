@@ -297,7 +297,7 @@ def pool_scorer(
         If `kind` isn't a known scorer.
     """
     if kind == "baseline":
-        baseline = BaselineScorer()
+        baseline = BaselineScorer(today=pool.today)
         return lambda name: baseline
     if kind != "llm":
         raise ValueError(f"unknown scorer {kind!r}; use one of {', '.join(SCORERS)}")

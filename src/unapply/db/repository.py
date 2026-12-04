@@ -1579,6 +1579,7 @@ def _store_profile(s: Session, row: CandidateRow, profile: Profile) -> None:
             summary=x.summary,
             skills=list(x.skills),
             evidence_ids=_ids(x.evidence_ids),
+            track_record=list(x.track_record),
         )
         for i, x in enumerate(profile.experiences)
     )
@@ -1698,6 +1699,7 @@ def _load_profile(s: Session, row: CandidateRow) -> Profile | None:
                     "summary": x.summary,
                     "skills": x.skills,
                     "evidence_ids": x.evidence_ids,
+                    "track_record": x.track_record,
                 }
                 for x in _rows(s, ExperienceRow, row.id)
             ],
@@ -1809,6 +1811,8 @@ def _store_job(s: Session, row: JobRow, job: Job) -> None:
             min_level=int(c.min_level) if c.min_level is not None else None,
             weight=c.weight,
             source_quote=c.source_quote,
+            experience=c.experience,
+            min_years=c.min_years,
         )
         for i, c in enumerate(rubric.criteria)
     )
@@ -1843,6 +1847,8 @@ def _load_rubric(s: Session, version_row: RubricVersionRow) -> Rubric:
                     "min_level": c.min_level,
                     "weight": c.weight,
                     "source_quote": c.source_quote,
+                    "experience": c.experience,
+                    "min_years": c.min_years,
                 }
                 for c in s.scalars(query)
             ],

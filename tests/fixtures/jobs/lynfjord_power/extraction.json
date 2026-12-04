@@ -70,7 +70,9 @@
         "skill": null,
         "min_level": null,
         "weight": 1,
-        "quote": "Experience from energy, utilities or weather data"
+        "quote": "Experience from energy, utilities or weather data",
+        "experience": "energy",
+        "min_years": null
       }
     ]
   }

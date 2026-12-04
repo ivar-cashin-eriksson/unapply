@@ -18,11 +18,13 @@
     "criteria": [
       {
         "kind": "must_have",
-        "description": "Grocery retail buying or category management",
-        "skill": "grocery retail",
-        "min_level": 4,
+        "description": "At least 5 years in retail",
+        "skill": null,
+        "min_level": null,
         "weight": 5,
-        "quote": "At least 5 years in grocery retail buying or category management"
+        "quote": "At least 5 years in grocery retail buying or category management",
+        "experience": "retail",
+        "min_years": 5
       },
       {
         "kind": "must_have",

@@ -1,0 +1,41 @@
+# Track record: things a candidate has done or places they have worked, which a job
+# can ask for ("managed people", "worked in banking"). They are judged by whether and
+# for how long, never on a level, so they are kept apart from skills.yaml. A domain
+# *skill* such as "retail analytics" stays there.
+#
+# Each entry may have `synonyms` (other names for it) and `broader` (entries it is a
+# kind of: having worked in e-commerce counts as retail).
+skills:
+  people management:
+    synonyms: [line management, managing people, team leadership, team lead, personnel management]
+  hiring:
+    synonyms: [recruiting, recruitment, interviewing candidates]
+  mentoring:
+    synonyms: [coaching colleagues]
+  product ownership:
+    synonyms: [product owner, owning a product]
+  on-call:
+    synonyms: [on-call duty, on-call rotation, being on call]
+  client-facing:
+    synonyms: [client facing work, customer-facing, consulting for clients]
+  budget responsibility:
+    synonyms: [budget ownership, managing a budget]
+  project management:
+    synonyms: [project lead, leading projects]
+  banking:
+    synonyms: [bank]
+  insurance: {}
+  retail:
+    synonyms: [retail industry]
+  e-commerce:
+    synonyms: [ecommerce, online retail]
+    broader: [retail]
+  healthcare:
+    synonyms: [health care]
+  pharmaceuticals:
+    synonyms: [pharma, pharmaceutical industry]
+  energy:
+    synonyms: [utilities, energy industry]
+  logistics: {}
+  public sector:
+    synonyms: [government]

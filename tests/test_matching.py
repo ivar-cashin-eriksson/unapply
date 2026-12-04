@@ -379,15 +379,15 @@ def test_baseline_scores_john_against_fjord_grocery(john, fjord):
         "Experience with Spark or other tools for large datasets": 0.31,
         "Experience with deep learning for forecasting": 0.31,
         "Speaks Danish": 0.9,
+        # No role of his shows retail.
+        "Experience in retail or e-commerce": 0.0,
     }
-    assert result.problems == [
-        "Experience in retail or e-commerce: names no skill, so the baseline "
-        "doesn't score it"
-    ]
-    assert result.match.total(fjord.rubric) == pytest.approx(0.81, abs=0.005)
+    assert result.problems == []
+    assert result.match.total(fjord.rubric) == pytest.approx(0.76, abs=0.005)
     evidence = {e.id for e in john.evidence}
     for s in result.match.criterion_scores:
-        assert s.evidence_ids and set(s.evidence_ids) <= evidence
+        assert set(s.evidence_ids) <= evidence
+        assert s.evidence_ids or s.score == 0
         assert s.rationale
 
 

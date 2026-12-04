@@ -40,6 +40,9 @@
             "source": "S1",
             "quote": "Analysed our first A/B test of shelf price labels together with a colleague."
           }
+        ],
+        "track_record": [
+          "retail"
         ]
       },
       {
@@ -62,6 +65,9 @@
             "source": "S1",
             "quote": "Wrote complex SQL against the sales warehouse, including the margin model used by all buyers."
           }
+        ],
+        "track_record": [
+          "retail"
         ]
       },
       {
@@ -79,6 +85,9 @@
             "source": "S1",
             "quote": "Negotiated with 40 suppliers and planned orders and promotions for fresh produce."
           }
+        ],
+        "track_record": [
+          "retail"
         ]
       }
     ],

@@ -33,6 +33,10 @@ certifications, and every evidence quote with an `id` such as `E3` and a `source
   closely related skill (dbt models for SQL, LightGBM forecasting for time series
   forecasting) counts, for somewhat less than direct evidence.
 - Use the roles and dates for experience and duration.
+- A criterion with an `experience` asks whether the candidate has done that, or worked
+  there, and with `min_years` for how long: judge it from the roles (their
+  `track_record`, which is the candidate's claim about the role, their descriptions and
+  quotes) and their dates, not from any skill level.
 - Ignore the criterion's weight and kind when scoring; they are used afterwards.
 - Never consider or guess the candidate's name, gender, age, nationality or other
   personal characteristics, only the evidence for the criterion.

@@ -33,7 +33,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from unapply.matching.anonymise import redact
-from unapply.matching.baseline import level
+from unapply.matching.baseline import held_experience, level
 from unapply.matching.filters import ExperienceKind, experience_kind
 from unapply.schemas import (
     AchievementKind,
@@ -41,6 +41,7 @@ from unapply.schemas import (
     PersonalKind,
     Profile,
     Rubric,
+    SkillCategory,
     SkillLevel,
     SourceKind,
 )
@@ -139,6 +140,32 @@ class AnonymousEvidence(BaseModel):
     quote: str
 
 
+class TrackRecordFit(BaseModel):
+    """Whether a candidate meets an experience or certification criterion.
+
+    Shown to employers before a reveal, so it names no organisation, certificate,
+    issuer or quote.
+
+    Parameters
+    ----------
+    criterion_id : UUID
+        The rubric's criterion.
+    held : bool
+        Whether a role shows the experience, or they have the certification. Not
+        whether they have enough years.
+    years : float or None
+        Years across the roles that show it; None for certifications and for roles
+        without dates.
+    roles : int
+        How many roles show it; 0 for certifications.
+    """
+
+    criterion_id: UUID
+    held: bool
+    years: float | None = None
+    roles: int = 0
+
+
 class AnonymousExperience(BaseModel):
     """A role, project or education, with names and contacts removed.
 
@@ -160,6 +187,8 @@ class AnonymousExperience(BaseModel):
         What the candidate did.
     kind : ExperienceKind
         Work, education or a personal project (see `experience_kind`).
+    track_record : list of str
+        What the role shows they have done (`unapply.track_record`).
     """
 
     title: str
@@ -170,6 +199,7 @@ class AnonymousExperience(BaseModel):
     end_precision: DatePrecision = DatePrecision.MONTH
     summary: str = ""
     kind: ExperienceKind = ExperienceKind.WORK
+    track_record: list[str] = Field(default_factory=list)
 
 
 class AnonymousAchievement(BaseModel):
@@ -242,6 +272,9 @@ class AnonymousCandidate(BaseModel):
     personal_notes : list of AnonymousPersonalNote
         What they wrote about themselves as a person; empty where quotes are
         hidden. Shown to people only, never used to rank.
+    track_record : list of TrackRecordFit
+        One per experience criterion and certification criterion, in rubric order
+        (`track_record_fits`).
     """
 
     profile_id: UUID
@@ -253,6 +286,7 @@ class AnonymousCandidate(BaseModel):
     skills: list[SkillLevels]
     achievements: list[AnonymousAchievement] = Field(default_factory=list)
     personal_notes: list[AnonymousPersonalNote] = Field(default_factory=list)
+    track_record: list[TrackRecordFit] = Field(default_factory=list)
 
 
 # Words for aliases: neutral colours, textures, weather and patterns, then animals and
@@ -419,11 +453,89 @@ def chart_skills(rubric: Rubric, taxonomy: Taxonomy | None = None) -> list[str]:
     Returns
     -------
     list of str
-        `rubric_skills`, grouped by category with related skills together
+        `rubric_skills` without certifications, which are shown as held or not
+        (`track_record_fits`), grouped by category with related skills together
         (`Taxonomy.chart_order`).
     """
     taxonomy = taxonomy or default_taxonomy()
-    return taxonomy.chart_order(rubric_skills(rubric, taxonomy))
+    skills = [
+        s for s in rubric_skills(rubric, taxonomy) if not is_certification(s, taxonomy)
+    ]
+    return taxonomy.chart_order(skills)
+
+
+def is_certification(skill: str, taxonomy: Taxonomy) -> bool:
+    """Say whether the taxonomy knows a skill as a certification.
+
+    Parameters
+    ----------
+    skill : str
+        Canonical name or synonym.
+    taxonomy : Taxonomy
+        The skill taxonomy.
+
+    Returns
+    -------
+    bool
+        True if its category is certification.
+    """
+    known = taxonomy.get(skill)
+    return known is not None and known.category == SkillCategory.CERTIFICATION
+
+
+def track_record_fits(
+    profile: Profile,
+    rubric: Rubric,
+    taxonomy: Taxonomy | None = None,
+    today: date | None = None,
+) -> list[TrackRecordFit]:
+    """Say which experience and certification criteria a candidate has.
+
+    Parameters
+    ----------
+    profile : Profile
+        The candidate's profile.
+    rubric : Rubric
+        The rubric.
+    taxonomy : Taxonomy or None, optional
+        By default `default_taxonomy()`.
+    today : date or None, optional
+        The date current roles run to, by default today.
+
+    Returns
+    -------
+    list of TrackRecordFit
+        In rubric order. A certification is held if they list it, or one that
+        counts for it, as a certification or as a skill.
+    """
+    taxonomy = taxonomy or default_taxonomy()
+    fits = []
+    for c in rubric.criteria:
+        if c.experience:
+            found = held_experience(profile, c.experience, today)
+            fits.append(
+                TrackRecordFit(
+                    criterion_id=c.id,
+                    held=bool(found.roles),
+                    years=None if found.years is None else round(found.years, 1),
+                    roles=len(found.roles),
+                )
+            )
+        elif c.skill and is_certification(c.skill, taxonomy):
+            wanted = taxonomy.canonical(c.skill)
+            names = {wanted, *taxonomy.supporting(wanted)}
+            have = [s.name for s in profile.skills] + [
+                a.name
+                for a in profile.achievements
+                if a.kind == AchievementKind.CERTIFICATION
+            ]
+            fits.append(
+                TrackRecordFit(
+                    criterion_id=c.id,
+                    held=any(taxonomy.canonical(n) in names for n in have),
+                )
+            )
+    return fits
 
 
 def _held_levels(profile: Profile, wanted: str, taxonomy: Taxonomy) -> SkillLevels:
@@ -524,6 +636,7 @@ def anonymous_candidate(
     *,
     known_as: Identity,
     quotes: bool = True,
+    today: date | None = None,
 ) -> AnonymousCandidate:
     """Build the employer's view of a candidate on a job's shortlist.
 
@@ -545,6 +658,8 @@ def anonymous_candidate(
         certifications, which can identify them, and their notes about themselves
         as a person, which can identify them and invite bias; by default True. The shortlist
         leaves them out until the employer reveals the candidate.
+    today : date or None, optional
+        The date current roles run to, for years of track record; by default today.
 
     Returns
     -------
@@ -578,6 +693,7 @@ def anonymous_candidate(
                 end_precision=x.end_precision,
                 summary=text(x.summary) if quotes else "",
                 kind=experience_kind(x),
+                track_record=[text(i) for i in x.track_record],
             )
             for x in profile.experiences
         ],
@@ -609,4 +725,5 @@ def anonymous_candidate(
         ]
         if quotes
         else [],
+        track_record=track_record_fits(profile, rubric, taxonomy, today),
     )

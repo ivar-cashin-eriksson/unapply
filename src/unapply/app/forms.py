@@ -382,7 +382,8 @@ def criterion_rows(job: Job) -> list[dict[str, Any]]:
     Returns
     -------
     list of dict
-        One row per criterion: id, kind, description, skill, level, weight, quote.
+        One row per criterion: id, kind, description, skill, level, experience,
+        years, weight, quote.
     """
     return [
         {
@@ -391,6 +392,8 @@ def criterion_rows(job: Job) -> list[dict[str, Any]]:
             "description": c.description,
             "skill": c.skill or "",
             "level": level_label(c.min_level) or NO_LEVEL,
+            "experience": c.experience or "",
+            "years": c.min_years,
             "weight": int(round(c.weight)),
             "quote": c.source_quote or "",
         }
@@ -443,6 +446,8 @@ def rubric_sheet(
             "description": description,
             "skill": _blank(r.get("skill")),
             "min_level": _level(r.get("level")),
+            "experience": _blank(r.get("experience")),
+            "min_years": None if _missing(r.get("years")) else float(r["years"]),
             "weight": 3 if _missing(r.get("weight")) else int(r["weight"]),
         }
         if _blank(r.get("id")):

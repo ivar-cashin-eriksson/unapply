@@ -203,7 +203,17 @@ def rubric_page(ws: Workspace) -> None:
     rows = st.data_editor(
         pd.DataFrame(
             forms.criterion_rows(job),
-            columns=["id", "kind", "description", "skill", "level", "weight", "quote"],
+            columns=[
+                "id",
+                "kind",
+                "description",
+                "skill",
+                "level",
+                "experience",
+                "years",
+                "weight",
+                "quote",
+            ],
         ),
         key=f"criteria_{v}",
         num_rows="dynamic",
@@ -225,6 +235,10 @@ def rubric_page(ws: Workspace) -> None:
                 options=[forms.NO_LEVEL, *forms.LEVEL_LABELS],
                 width="small",
                 default=forms.NO_LEVEL,
+            ),
+            "experience": st.column_config.TextColumn("Or experience", width="small"),
+            "years": st.column_config.NumberColumn(
+                "Min. years", min_value=0, max_value=50, width="small"
             ),
             "weight": st.column_config.NumberColumn(
                 "Weight",

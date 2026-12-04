@@ -51,6 +51,12 @@
             "source": "S1",
             "quote": "Mentor three data scientists."
           }
+        ],
+        "track_record": [
+          "e-commerce",
+          "mentoring",
+          "people management",
+          "retail"
         ]
       },
       {
@@ -76,6 +82,9 @@
             "source": "S1",
             "quote": "Presented model results to the risk committee and wrote model documentation for non-technical readers."
           }
+        ],
+        "track_record": [
+          "banking"
         ]
       },
       {

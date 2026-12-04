@@ -9,7 +9,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from unapply.schemas.profile import SkillLevel, WorkMode
 
@@ -36,12 +36,23 @@ class Criterion(BaseModel):
         Canonical skill name, if the criterion maps to one skill.
     min_level : SkillLevel or None
         Lowest acceptable level of `skill`.
+    experience : str or None
+        Canonical track record item (`unapply.track_record`) the candidate must
+        have done, such as "people management" or "banking". A criterion names a
+        `skill` or an `experience`, never both.
+    min_years : float or None
+        Fewest years of `experience`; None means any amount.
     weight : float
         Relative weight in the total score. Must be positive; the app and review
         sheet use 1 (minor) to 5 (essential).
     source_quote : str or None
         The words in the job ad the criterion comes from, verbatim. None for
         criteria the recruiter added.
+
+    Raises
+    ------
+    ValueError
+        If both `skill` and `experience` are set.
     """
 
     id: UUID = Field(default_factory=uuid4)
@@ -51,6 +62,14 @@ class Criterion(BaseModel):
     min_level: SkillLevel | None = None
     weight: float = Field(default=1.0, gt=0.0)
     source_quote: str | None = None
+    experience: str | None = None
+    min_years: float | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _one_subject(self) -> Criterion:
+        if self.skill and self.experience:
+            raise ValueError("a criterion names a skill or an experience, not both")
+        return self
 
 
 class HardFilters(BaseModel):

@@ -853,6 +853,8 @@ def test_edit_and_approve_a_rubric(client):
             "description": c["description"],
             "skill": c["skill"],
             "min_level": c["min_level"],
+            "experience": c["experience"],
+            "min_years": c["min_years"],
             "weight": int(c["weight"]),
         }
         for c in job["rubric"]["criteria"]
@@ -985,6 +987,8 @@ def approve_rubric(client, name: str, allow: bool = False) -> dict:
                 "description": c["description"],
                 "skill": c["skill"],
                 "min_level": c["min_level"],
+                "experience": c["experience"],
+                "min_years": c["min_years"],
                 "weight": int(c["weight"]),
             }
             for c in job["rubric"]["criteria"]
