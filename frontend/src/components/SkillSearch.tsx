@@ -12,20 +12,30 @@ import { cn } from '@/lib/utils'
 /**
  * A search field for one skill: type, and pick one of the matching skills that show
  * below it, with the mouse or the arrow keys and Enter. A combobox by the ARIA
- * pattern, so screen readers hear the matches as they change.
+ * pattern, so screen readers hear the matches as they change. With `allowNew`, what
+ * was typed can also be picked as it is.
  */
 export function SkillSearch({
   label,
   skills,
   categories,
+  aliases,
   onPick,
+  allowNew = false,
+  unavailable,
   placeholder = 'Type a skill',
 }: {
   label: string
   skills: string[]
   /** Skills' categories by name; when given, each match shows its category's colour and name. */
   categories?: Partial<Record<string, SkillCategory>>
+  /** Other names by skill, which also find it. */
+  aliases?: Partial<Record<string, string[]>>
   onPick: (skill: string) => void
+  /** Offer what was typed as a last choice, unless it is exactly one of the matches. */
+  allowNew?: boolean
+  /** Why the typed text can't be added as it is, shown instead of that choice. */
+  unavailable?: (text: string) => string | null
   placeholder?: string
 }) {
   const id = useId()
@@ -33,9 +43,17 @@ export function SkillSearch({
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const matches = matchSkills(skills, text)
-  const shown = open && text.trim() !== ''
-  const current = Math.min(active, matches.length - 1)
+  const typed = text.trim()
+  const matches = matchSkills(skills, text, aliases)
+  const why = typed ? (unavailable?.(typed) ?? null) : null
+  const asTyped = allowNew && !why && typed !== '' && !matches.some((s) => s.toLowerCase() === typed.toLowerCase())
+  const options = [
+    ...matches.map((skill) => ({ skill, isNew: false })),
+    ...(asTyped ? [{ skill: typed, isNew: true }] : []),
+  ]
+  const shown = open && typed !== ''
+  const current = Math.min(active, options.length - 1)
+  const note = why ?? (options.length === 0 ? `No skill matches “${typed}”.` : null)
 
   function pick(skill: string) {
     onPick(skill)
@@ -47,14 +65,14 @@ export function SkillSearch({
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       setOpen(true)
-      if (matches.length) {
+      if (options.length) {
         const step = e.key === 'ArrowDown' ? 1 : -1
-        setActive((current + step + matches.length) % matches.length)
+        setActive((current + step + options.length) % options.length)
       }
     } else if (e.key === 'Enter') {
-      if (shown && matches[current] !== undefined) {
+      if (shown && options[current] !== undefined) {
         e.preventDefault()
-        pick(matches[current])
+        pick(options[current].skill)
       }
     } else if (e.key === 'Escape') {
       if (shown) {
@@ -80,7 +98,7 @@ export function SkillSearch({
           aria-autocomplete="list"
           aria-expanded={shown}
           aria-controls={listId}
-          aria-activedescendant={shown && matches.length ? `${listId}-${current}` : undefined}
+          aria-activedescendant={shown && options.length ? `${listId}-${current}` : undefined}
           autoComplete="off"
           value={text}
           placeholder={placeholder}
@@ -94,48 +112,57 @@ export function SkillSearch({
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
         />
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label={`Skills matching “${text.trim()}”`}
+        {/* One popover: the choices, and below them why something can't be chosen. */}
+        <div
           hidden={!shown}
-          className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+          className="absolute z-20 mt-1 w-full rounded-lg border bg-popover text-sm text-popover-foreground shadow-md"
         >
-          {matches.map((s, i) => (
-            <li
-              key={s}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === current}
-              aria-description={categories && categoryLabel(categories[s] ?? null)}
-              className={cn(
-                'flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5',
-                i === current && 'bg-accent text-accent-foreground',
-              )}
-              // Keep the focus in the field, so the next skill can be typed right away.
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => pick(s)}
-            >
-              <Plus className="size-3.5 text-muted-foreground" aria-hidden />
-              {categories && <CategoryDot category={categories[s] ?? null} />}
-              {s}
-              {categories && (
-                <span aria-hidden className="ml-auto pl-2 text-xs text-muted-foreground">
-                  {categoryLabel(categories[s] ?? null)}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-        {shown && matches.length === 0 && (
-          <p
-            role="status"
-            className="absolute z-20 mt-1 w-full rounded-lg border bg-popover px-3 py-2 text-sm text-muted-foreground shadow-md"
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={`Skills matching “${typed}”`}
+            hidden={!shown}
+            className={cn('max-h-72 overflow-auto p-1', options.length === 0 && 'sr-only')}
           >
-            No skill matches “{text.trim()}”.
-          </p>
-        )}
+            {options.map(({ skill, isNew }, i) => (
+              <li
+                key={isNew ? 'as-typed' : `skill-${skill}`}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === current}
+                aria-description={!isNew && categories ? categoryLabel(categories[skill] ?? null) : undefined}
+                className={cn(
+                  'flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5',
+                  i === current && 'bg-accent text-accent-foreground',
+                )}
+                // Keep the focus in the field, so the next skill can be typed right away.
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => pick(skill)}
+              >
+                <Plus className="size-3.5 text-muted-foreground" aria-hidden />
+                {isNew ? (
+                  `Add “${skill}” as typed`
+                ) : (
+                  <>
+                    {categories && <CategoryDot category={categories[skill] ?? null} />}
+                    {skill}
+                    {categories && (
+                      <span aria-hidden className="ml-auto pl-2 text-xs text-muted-foreground">
+                        {categoryLabel(categories[skill] ?? null)}
+                      </span>
+                    )}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          {shown && note && (
+            <p role="status" className="px-3 py-2 text-muted-foreground">
+              {note}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   )

@@ -154,6 +154,14 @@ export interface SkillEdit {
   parents?: string[]
 }
 
+/** A skill unapply knows, suggested as the candidate types. */
+export interface TaxonomySkill {
+  name: string
+  category: SkillCategory | null
+  /** Other names for it, such as "torch" for "pytorch". */
+  synonyms: string[]
+}
+
 export interface NewSkill {
   name: string
   /** Only for a skill the taxonomy doesn't know; the app doesn't send it. */

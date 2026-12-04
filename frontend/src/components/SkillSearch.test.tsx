@@ -61,5 +61,49 @@ describe('SkillSearch', () => {
     await user.type(field, 'cobol{Enter}')
     expect(screen.getByText('No skill matches “cobol”.')).toBeInTheDocument()
     expect(onPick).not.toHaveBeenCalled()
+    expect(screen.queryByRole('option')).toBeNull()
+  })
+
+  it('offers what was typed as a last choice when allowed', async () => {
+    const onPick = vi.fn()
+    const user = userEvent.setup()
+    render(<SkillSearch label="Add a skill" skills={SKILLS} onPick={onPick} allowNew />)
+    const field = screen.getByRole('combobox', { name: 'Add a skill' })
+
+    await user.type(field, 'cobol')
+    expect(screen.queryByText(/No skill matches/)).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(onPick).toHaveBeenLastCalledWith('cobol')
+
+    await user.type(field, 'py')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'python',
+      'pytorch',
+      'Add “py” as typed',
+    ])
+    await user.click(screen.getByRole('option', { name: 'Add “py” as typed' }))
+    expect(onPick).toHaveBeenLastCalledWith('py')
+
+    // A suggestion typed in full is that suggestion, whatever its case.
+    await user.type(field, 'Python')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['python'])
+  })
+
+  it('says why something typed cannot be added', async () => {
+    const onPick = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <SkillSearch
+        label="Add a skill"
+        skills={SKILLS}
+        onPick={onPick}
+        allowNew
+        unavailable={(text) => (text === 'cobol' ? 'Already there.' : null)}
+      />,
+    )
+    await user.type(screen.getByRole('combobox', { name: 'Add a skill' }), 'cobol{Enter}')
+    expect(screen.getByRole('status')).toHaveTextContent('Already there.')
+    expect(screen.queryByRole('option')).toBeNull()
+    expect(onPick).not.toHaveBeenCalled()
   })
 })

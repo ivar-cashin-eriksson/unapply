@@ -77,6 +77,10 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   keeps its category, and an added one takes the taxonomy's. Only a skill the
   taxonomy doesn't know takes a category from a review sheet (the CLI and the
   internal app); from the web app it has none ("Other").
+- **Added skills are picked from known names** (2026-12-04, issue #71): in the
+  Review, a candidate picks an added skill from the taxonomy's names (found by their
+  synonyms too, and saved under the known name), or keeps what they typed when none
+  fits.
 - **Employers can decline a candidate** (2026-11-29, issue #81): at any step, from
   the shortlist, and take it back. A declined candidate is only taken off the
   employer's list: they stay connected and ranked, and keep their progress and

@@ -58,8 +58,8 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   const missing = page.getByRole('region', { name: 'Missing a skill?' })
   await missing.getByRole('button', { name: 'Remove looker' }).click()
   await expect(missing.getByRole('button', { name: 'Remove looker' })).toHaveCount(0)
-  await missing.getByRole('button', { name: 'Add a skill' }).click()
-  await missing.getByLabel('Skill', { exact: true }).last().fill('looker')
+  await missing.getByRole('combobox', { name: 'Add a skill' }).fill('look')
+  await missing.getByRole('option', { name: 'looker', exact: true }).click()
   await missing.getByRole('combobox', { name: 'Your level in looker' }).click()
   await page.getByRole('option', { name: /^3 / }).click()
   await missing
