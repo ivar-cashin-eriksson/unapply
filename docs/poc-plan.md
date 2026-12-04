@@ -313,6 +313,16 @@ TypeScript, Tailwind CSS, shadcn/ui), and Streamlit as the internal developer to
 - `Taxonomy.implied` and `Taxonomy.supporting` follow the relations, for matching.
   `unapply db init` copies the taxonomy into its tables.
 
+### Developer tools (done, issue #118)
+- A read-only Developer side in the Streamlit app over the database: taxonomy
+  browser with graph and health checks, candidates' assessments, jobs' matches and
+  audit log, raw tables (`unapply.devtools`).
+- Graph database for the taxonomy: evaluated, not adopted for now. The taxonomy is
+  YAML (not CSV) and already a graph (an edge list in `skill_relations`), small
+  (~86 skills) and queried in memory; a graph database would add a second store, and
+  YAML in git gives reviewable history of every change. If it grows to ESCO/O*NET
+  size, query the edge tables with recursive CTEs (or Apache AGE) in Postgres first.
+
 ### API (done)
 - `src/unapply/api/`: FastAPI routes over the database for candidates (create,
   upload material, extract, review, questions, answers, profile), jobs (create, ad,

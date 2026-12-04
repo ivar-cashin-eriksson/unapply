@@ -1,7 +1,8 @@
 """The unapply app. Run with `unapply app`.
 
-Two sides, switched in the sidebar: candidates (material, review, questions,
-profile) and employers (job ad, rubric). Paid API calls are off unless the sidebar
+Sides are switched in the sidebar: candidates (material, review, questions,
+profile), employers (job ad, rubric) and a read-only developer view of the database
+and the skill taxonomy. Paid API calls are off unless the sidebar
 toggle is on in this session; demo workspaces replay recorded answers instead.
 """
 
@@ -13,11 +14,11 @@ from pathlib import Path
 import streamlit as st
 from dotenv import find_dotenv, load_dotenv
 
-from unapply.app import candidate, common, demo, employer
+from unapply.app import candidate, common, demo, developer, employer
 from unapply.llm import logged_spend
 from unapply.workspace import Workspace, data_dir, jobs_dir
 
-SIDES = ["Candidate", "Employer"]
+SIDES = ["Candidate", "Employer", "Developer"]
 
 
 def main() -> None:
@@ -46,7 +47,9 @@ def main() -> None:
             label_visibility="collapsed",
             width="stretch",
         )
-        if side == "Employer":
+        if side == "Developer":
+            ws = None
+        elif side == "Employer":
             ws = _picker(
                 "Job",
                 jobs_dir(),
@@ -74,8 +77,13 @@ def main() -> None:
                 "nothing.",
                 ":material/person_add:",
             )
-        _session_settings(ws, side)
+        if side != "Developer":
+            _session_settings(ws, side)
 
+    if side == "Developer":
+        step = common.step_selector("dev_step", developer.STEPS, developer.ICONS, set())
+        developer.show(step)
+        return
     if side == "Employer":
         if ws is None:
             employer.welcome()

@@ -8,9 +8,16 @@ from pathlib import Path
 
 import anthropic
 import pytest
+from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
+from unapply import devtools
+from unapply.api.app import create_app
+from unapply.app import developer as developer_pages
 from unapply.app import employer
+from unapply.db.engine import init_db
+from unapply.db.repository import Repository
+from unapply.taxonomy import default_taxonomy
 from unapply.workspace import Workspace, data_dir, jobs_dir
 
 APP = Path(__file__).parents[1] / "src" / "unapply" / "app" / "main.py"
@@ -212,3 +219,54 @@ def test_job_extraction_needs_permission():
     assert at.button(key="extract_rubric").disabled
     at.toggle(key="allow_api").set_value(True).run()
     assert not at.button(key="extract_rubric").disabled
+
+
+def developer(at: AppTest, step: str) -> None:
+    at.segmented_control(key="dev_step").set_value(step).run()
+    assert not at.exception, [e.message for e in at.exception]
+
+
+def open_developer() -> AppTest:
+    at = start()
+    at.segmented_control(key="side").set_value("Developer").run()
+    assert not at.exception, [e.message for e in at.exception]
+    return at
+
+
+def test_the_developer_side_works_without_a_database():
+    at = open_developer()
+    at.selectbox(key="dev_skill").set_value("pytorch").run()
+    assert not at.exception, [e.message for e in at.exception]
+    for step in developer_pages.STEPS:
+        developer(at, step)
+        assert "db init" in at.info[0].value
+    assert not (data_dir() / "unapply.db").exists()
+
+
+def test_the_developer_side_shows_a_seeded_database_without_writing():
+    init_db()
+    repo = Repository.from_url()
+    repo.save_taxonomy(default_taxonomy())
+    with TestClient(create_app(repo)) as client:
+        job = client.post("/demos/shortlist").json()["name"]
+        assert client.post(f"/jobs/{job}/match").is_success
+    before = devtools.table_counts(repo.engine)
+
+    at = open_developer()
+    at.selectbox(key="dev_skill").set_value("pytorch").run()
+    at.toggle(key="dev_graph").set_value(True).run()
+    assert not at.exception, [e.message for e in at.exception]
+    assert "Same as the file." in [c.value for c in at.caption]
+    picks = {
+        "Candidates": ("dev_candidate", repo.candidate_names()[0]),
+        "Jobs": ("dev_job", job),
+        "Tables": ("dev_table", "candidates"),
+    }
+    for step, (key, value) in picks.items():
+        developer(at, step)
+        at.selectbox(key=key).set_value(value).run()
+        assert not at.exception, [e.message for e in at.exception]
+        assert at.dataframe
+
+    assert devtools.table_counts(repo.engine) == before
+    repo.engine.dispose()
