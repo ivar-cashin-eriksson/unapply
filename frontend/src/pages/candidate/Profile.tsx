@@ -8,6 +8,7 @@ import { ContactCard } from '@/components/ContactCard'
 import { EditableLevel, PendingLevels } from '@/components/LevelEdits'
 import { PersonalNoteList } from '@/components/PersonalNoteList'
 import { Stat } from '@/components/Stat'
+import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,7 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { categoryBorder } from '@/lib/categoryColour'
 import { byKind, EXPERIENCE_KINDS, KIND_ORDER } from '@/lib/experienceKind'
 import { api } from '@/lib/api'
-import { type LevelEdits, useLevelEdits } from '@/lib/levelEdits'
+import { changedLevels, type LevelEdits, useLevelEdits } from '@/lib/levelEdits'
 import { CATEGORIES, period, WORK_MODES } from '@/lib/format'
 import { skillsByArea, yearsText } from '@/lib/profileStats'
 import type { CandidateProfile, CandidateSkill, Experience, ExperienceKind, Question } from '@/lib/types'
@@ -58,6 +59,12 @@ export function Profile() {
 
   return (
     <>
+      <UnsavedGuard
+        dirty={edits.changes.length > 0}
+        what={changedLevels(edits.changes.length)}
+        side="candidate"
+        account={name}
+      />
       <PageHeader
         title={profile.headline || 'Your profile'}
         actions={

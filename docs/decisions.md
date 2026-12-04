@@ -52,6 +52,9 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   One exception (issue #83): the shortlist's compare table, where several
   candidates sit side by side, shows each level as just its number in a blue
   circle, its name and meaning on hover and the scale in the caption.
+- **Unsaved changes are never dropped silently** (2026-12-04, issue #68): leaving a
+  page with changed levels (Profile, Dashboard) or a changed review or rubric asks
+  first. Tabs within a page don't, as they keep the changes.
 - **Waiting questions are marked on the Profile** (2026-11-29, issue #46): a skill
   with a waiting question gets a small warning sign that opens that question. Only
   skills already asked about are marked, in the question's own neutral words, so it

@@ -45,6 +45,11 @@ export function useLevelEdits(): LevelEdits {
   }
 }
 
+/** What leaving a page loses: "1 changed level", "3 changed levels". */
+export function changedLevels(n: number): string {
+  return n === 1 ? '1 changed level' : `${n} changed levels`
+}
+
 /**
  * Save the candidate's changed levels through the review, as the Review page would:
  * the rest of the review is sent back as it is, so approval and everything else stay.

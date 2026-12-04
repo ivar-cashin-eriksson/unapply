@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Field, ListInput, WorkModes } from '@/components/fields'
 import { LevelPicker } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
+import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -53,6 +54,9 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
   const { name, summary, refresh } = useJob()
   const [form, setForm] = useState<RubricForm>(() => rubricForm(rubric, summary))
   const [saving, setSaving] = useState(false)
+  // The form as last loaded or saved: anything else is lost by leaving.
+  const [stored, setStored] = useState(form)
+  const dirty = !saving && JSON.stringify(form) !== JSON.stringify(stored)
   const [error, setError] = useState<unknown>(null)
   const quotes = new Map(rubric.criteria.map((c) => [c.id, c.source_quote]))
   const update = (patch: Partial<RubricForm>) => setForm({ ...form, ...patch })
@@ -67,6 +71,7 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
     setError(null)
     try {
       const saved = await api.saveRubric(name, form)
+      setStored(form)
       toast.success(
         saved.approved_at ? `Rubric version ${saved.version} approved.` : `Saved as version ${saved.version}.`,
       )
@@ -81,6 +86,7 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
   const groups = KINDS.map((k) => ({ kind: k.value, label: k.label }))
   return (
     <>
+      <UnsavedGuard dirty={dirty} what="Your changes" side="employer" account={summary.employer} />
       <PageHeader
         title="Rubric"
         actions={

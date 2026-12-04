@@ -133,6 +133,16 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
     await page.getByRole('option', { name: level }).click()
     await page.getByRole('region', { name: 'Unsaved levels' }).getByRole('button', { name: 'Save…' }).click()
   }
+  // Leaving with a level changed and not saved asks first (issue #68).
+  await looker.click()
+  await page.getByRole('option', { name: /^4 Advanced/ }).click()
+  await steps.getByRole('link', { name: /Dashboard/ }).click()
+  const leaving = page.getByRole('alertdialog', { name: 'Leave without saving?' })
+  await expect(leaving).toContainText('1 changed level will be lost.')
+  await shot(page, '06a-candidate-profile-leave-unsaved', { fullPage: false })
+  await leaving.getByRole('button', { name: 'Stay' }).click()
+  await expect(page).toHaveURL(/\/profile$/)
+  await page.getByRole('region', { name: 'Unsaved levels' }).getByRole('button', { name: 'Discard' }).click()
   await setLooker(/^4 Advanced/)
   const confirm = page.getByRole('alertdialog', { name: 'Save this level?' })
   await expect(confirm.getByRole('list', { name: 'Changed levels' })).toContainText('looker')

@@ -9,6 +9,7 @@ import { EditableLevel, PendingLevels } from '@/components/LevelEdits'
 import { LevelDistribution } from '@/components/LevelDistribution'
 import { StageBadge } from '@/components/StageBadge'
 import { Stat } from '@/components/Stat'
+import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Button } from '@/components/ui/button'
@@ -18,7 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { categoryBorder } from '@/lib/categoryColour'
 import { api } from '@/lib/api'
-import { type LevelEdits, useLevelEdits } from '@/lib/levelEdits'
+import { changedLevels, type LevelEdits, useLevelEdits } from '@/lib/levelEdits'
 import { categoryLabel } from '@/lib/format'
 import type {
   CandidateJobs,
@@ -62,6 +63,8 @@ function DashboardPage() {
   const key = `${name}:${summary.history.length}`
   const loaded = useResource(() => api.dashboard(name), key)
   const jobs = useResource(() => api.candidateJobs(name), key)
+  // Kept here, so changed levels survive a look at another sheet.
+  const edits = useLevelEdits()
   const [params, setParams] = useSearchParams()
   const asked = params.get('sheet') as Sheet | null
   const sheet: Sheet = asked && SHEETS.includes(asked) ? asked : 'profile'
@@ -82,6 +85,12 @@ function DashboardPage() {
     )
   return (
     <div className="space-y-8">
+      <UnsavedGuard
+        dirty={edits.changes.length > 0}
+        what={changedLevels(edits.changes.length)}
+        side="candidate"
+        account={name}
+      />
       <PageHeader title="Your dashboard">
         Your skills by area with your own levels and how often your material mentions each, how your levels compare
         with other candidates&apos; own levels, how far you got on the jobs you connected to, and how you compare with
@@ -95,7 +104,7 @@ function DashboardPage() {
         </TabsList>
         <TabsContent value="profile" className="space-y-8 pt-4">
           {loaded.data ? (
-            <DashboardView data={loaded.data} onSaved={loaded.reload} />
+            <DashboardView data={loaded.data} edits={edits} onSaved={loaded.reload} />
           ) : loaded.error ? (
             <ErrorAlert error={loaded.error} title="Couldn't load your dashboard" />
           ) : (
@@ -118,9 +127,16 @@ function DashboardPage() {
   )
 }
 
-function DashboardView({ data, onSaved }: { data: DashboardData; onSaved: () => Promise<void> }) {
+function DashboardView({
+  data,
+  edits,
+  onSaved,
+}: {
+  data: DashboardData
+  edits: LevelEdits
+  onSaved: () => Promise<void>
+}) {
   const { name, refresh } = useCandidate()
-  const edits = useLevelEdits()
   return (
     <>
       <dl aria-label="Your profile in numbers" className="grid gap-4 sm:grid-cols-4">
