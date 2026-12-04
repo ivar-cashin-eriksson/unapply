@@ -65,8 +65,8 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   the category named next to it or on hover. The job board takes categories from the
   taxonomy, the candidate's own pages from their profile; a skill with none is
   "Other". The same dot goes with skill names in the employer's Overview meters,
-  Shortlist chart table and Rubric editor (all from the taxonomy) and in the
-  candidate's dialog confirming level changes (issue #72).
+  Shortlist spider chart (its labels and table) and Rubric editor (all from the
+  taxonomy) and in the candidate's dialog confirming level changes (issue #72).
 - **Skills form a hierarchy, as a graph** (2026-11-29, issue #60): the taxonomy's
   `implies` and `broader` relations make a graph without cycles, not a tree. A
   subskill is shown under every parent the candidate has (pytorch under python and
