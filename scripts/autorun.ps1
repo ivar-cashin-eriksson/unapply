@@ -247,6 +247,7 @@ function Write-Summary($Task, $Run, $Log) {
     [pscustomobject]@{
         Time = Get-Date -Format "yyyy-MM-dd HH:mm"; Issue = $Task.Number; Step = $Task.Step; Model = $Task.Model
         Exit = $Run.ExitCode; StoppedFor = $Run.StoppedFor
+        Minutes = if ($Run.Result.duration_ms) { [math]::Round($Run.Result.duration_ms / 60000, 1) } else { $null }
         Turns = $Run.Result.num_turns; CostUsd = $Run.Result.total_cost_usd
         InputTokens = $u.input_tokens; CacheReadTokens = $u.cache_read_input_tokens
         CacheWriteTokens = $u.cache_creation_input_tokens; OutputTokens = $u.output_tokens
