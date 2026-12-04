@@ -40,7 +40,10 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   certification or its issuer in a reason, which employers see before a reveal.
   Awards don't count. Extraction finds them in the material, each backed by a quote like
   experiences (issue #65), and the candidate adds the rest. A certification can
-  still also be a skill (category `certification`) with a level.
+  still also be a skill (category `certification`) with a level. The taxonomy lists
+  a small set of common ones (issue #74): levels of one certificate are synonyms,
+  and a specific one counts for an umbrella ("AWS certification") as a related
+  skill.
 - **One look for skill levels** (2026-11-29, issue #45): a level is always shown as
   the same pill of five dots with its number and name ("4 Advanced"), and changed by
   opening that pill into the list of levels with their meanings. The candidate's own

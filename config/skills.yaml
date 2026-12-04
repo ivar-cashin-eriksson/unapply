@@ -4,8 +4,8 @@
 # Each entry under `skills` is a canonical name (lowercase), with optional:
 #   category  technology, method, domain, soft_skill, language or certification
 #   synonyms  other names for the same skill; they are merged into the canonical name
-#             at extraction, review and rubric time. "-" and "_" already count as
-#             spaces, so "time-series forecasting" needs no synonym.
+#             at extraction, review and rubric time. "-", "_" and dashes already count
+#             as spaces, so "time-series forecasting" needs no synonym.
 #   implies   skills that using this one means using ("dbt" implies "sql")
 #   broader   skills this one is a kind of ("lightgbm" is a kind of "gradient
 #             boosting")
@@ -279,6 +279,95 @@ skills:
   code review:
     category: method
     synonyms: [code reviews]
+
+  # Certifications and licences. Levels of one certificate are synonyms; different
+  # certificates are separate entries under their vendor's umbrella entry.
+  aws certification:
+    category: certification
+    synonyms: [aws certified, aws certificate]
+    implies: [aws]
+  aws certified cloud practitioner:
+    category: certification
+    broader: [aws certification]
+  aws certified solutions architect:
+    category: certification
+    synonyms:
+      - aws certified solutions architect associate
+      - aws certified solutions architect professional
+      - aws solutions architect
+      - aws solutions architect associate
+      - aws solutions architect professional
+    broader: [aws certification]
+  aws certified data engineer:
+    category: certification
+    synonyms: [aws certified data engineer associate]
+    broader: [aws certification]
+  aws certified machine learning:
+    category: certification
+    synonyms:
+      - aws certified machine learning specialty
+      - aws certified machine learning engineer associate
+    broader: [aws certification]
+  azure certification:
+    category: certification
+    synonyms: [azure certified, azure certificate]
+    implies: [azure]
+  azure fundamentals:
+    category: certification
+    synonyms:
+      - microsoft certified azure fundamentals
+      - "microsoft certified: azure fundamentals"
+      - az 900
+    broader: [azure certification]
+  azure data scientist associate:
+    category: certification
+    synonyms:
+      - microsoft certified azure data scientist associate
+      - "microsoft certified: azure data scientist associate"
+      - dp 100
+    broader: [azure certification]
+  google cloud certification:
+    category: certification
+    synonyms: [google cloud certified, google cloud certificate]
+    implies: [google cloud]
+  google cloud professional data engineer:
+    category: certification
+    synonyms:
+      - google cloud certified professional data engineer
+      - google professional data engineer
+    broader: [google cloud certification]
+  certified kubernetes administrator:
+    category: certification
+    synonyms: [cka]
+    implies: [kubernetes]
+  databricks certified data engineer:
+    category: certification
+    synonyms:
+      - databricks certified data engineer associate
+      - databricks certified data engineer professional
+    implies: [databricks]
+  prince2:
+    category: certification
+    synonyms: [prince 2, prince2 foundation, prince2 practitioner]
+  pmp:
+    category: certification
+    synonyms: [project management professional]
+  scrum master certification:
+    category: certification
+    synonyms:
+      - certified scrummaster
+      - certified scrum master
+      - professional scrum master
+      - professional scrum master i
+  itil:
+    category: certification
+    synonyms: [itil 4, itil v3, itil foundation, itil 4 foundation]
+  electrical installer licence:
+    category: certification
+    synonyms: [electrical installer license, electrician licence, electrician license]
+  nursing licence:
+    category: certification
+    synonyms: [nursing license, registered nurse]
 
   # Spoken languages
   english:

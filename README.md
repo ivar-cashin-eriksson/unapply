@@ -357,7 +357,10 @@ their canonical name when a profile is extracted, when the candidate reviews it 
 when a rubric is extracted or edited, so synonyms merge into one skill. Names it
 doesn't know are kept as written, lowercased. Relations point from the specific
 skill to the general one and form a graph without cycles (checked on load), not a
-tree: "pytorch" builds on both "python" and "deep learning". Evidence for a specific
+tree: "pytorch" builds on both "python" and "deep learning". It also lists common
+certifications and licences (category `certification`): the levels of one certificate
+are synonyms ("PRINCE2 Practitioner"), and a vendor's certificates are kinds of an
+umbrella entry ("aws certification"). Evidence for a specific
 skill also counts for the general one, in matching and when a skill's level is
 estimated. The same relations arrange the skills elsewhere: the Review lists a
 subskill under every skill it builds on that the candidate has; the questions ask

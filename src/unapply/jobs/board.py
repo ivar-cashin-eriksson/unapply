@@ -84,9 +84,9 @@ _SHORT = 2
 
 def _alias_pattern(alias: str) -> re.Pattern[str]:
     """Make a pattern that finds one skill name in text, as a whole word or phrase."""
-    words = re.sub(r"[-_]", " ", alias).split()
+    words = re.sub(r"[-_–—]", " ", alias).split()
     short = len("".join(words)) <= _SHORT
-    body = r"[\s_-]+".join(re.escape(w.upper() if short else w) for w in words)
+    body = r"[\s_–—-]+".join(re.escape(w.upper() if short else w) for w in words)
     # "+" and "#" are part of names such as "c++"; "&" keeps "R&D" from naming R.
     pattern = rf"(?<![\w+#&]){body}(?![\w+#&])"
     return re.compile(pattern) if short else re.compile(pattern, re.IGNORECASE)

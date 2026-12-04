@@ -69,6 +69,15 @@ def taxonomy():
         ("Apache Spark", "spark"),
         ("K8s", "kubernetes"),
         ("A/B tests", "a/b testing"),
+        ("PRINCE2 Practitioner", "prince2"),
+        ("ITIL 4 Foundation", "itil"),
+        # En and em dashes count as spaces, as certificate names are written.
+        (
+            "AWS Certified Solutions Architect – Associate",
+            "aws certified solutions architect",
+        ),
+        ("PRINCE2—Foundation", "prince2"),
+        ("AZ-900", "azure fundamentals"),
         # Names the taxonomy doesn't know are only normalised.
         (" Open-Source  Contribution ", "open-source contribution"),
     ],
@@ -100,6 +109,18 @@ def test_implied_skills_are_found_transitively(taxonomy):
         "catboost",
     }
     assert "machine learning" not in taxonomy.supporting("machine learning")
+
+
+def test_a_certificate_counts_for_its_umbrella_and_its_skill(taxonomy):
+    name = "aws certified solutions architect"
+    assert taxonomy.implied(name) == {"aws certification", "aws"}
+    assert name in taxonomy.supporting("aws")
+    assert name in taxonomy.supporting("AWS certification")
+    # Holding AWS says nothing about holding a certificate.
+    assert "aws" not in taxonomy.supporting("aws certification")
+    assert taxonomy.implied("CKA") == {"kubernetes"}
+    for known in (name, "aws certification", "prince2", "itil", "nursing licence"):
+        assert taxonomy.get(known).category is SkillCategory.CERTIFICATION
 
 
 def test_a_skill_is_placed_under_its_nearest_parents_the_candidate_has(taxonomy):

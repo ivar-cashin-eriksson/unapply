@@ -67,8 +67,8 @@ def normalise_skill_name(name: str) -> str:
 
 
 def _key(name: str) -> str:
-    """Look-up key: also treats "-" and "_" as spaces, so "time-series" is found."""
-    return " ".join(re.sub(r"[-_]", " ", name.lower()).split())
+    """Look-up key: also treats "-", "_" and en and em dashes as spaces."""
+    return " ".join(re.sub(r"[-_–—]", " ", name.lower()).split())
 
 
 class TaxonomySkill(BaseModel):
@@ -255,7 +255,8 @@ class Taxonomy(BaseModel):
         -------
         str
             The canonical name if the name or one of its synonyms is in the taxonomy
-            ("-" and "_" count as spaces), such as "radiotherapy planning"; otherwise
+            ("-", "_" and en and em dashes count as spaces), such as "radiotherapy
+            planning"; otherwise
             the name lowercased with single spaces.
         """
         return self._by_key.get(_key(name), normalise_skill_name(name))
