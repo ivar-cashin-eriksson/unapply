@@ -210,6 +210,7 @@ export interface Question {
 }
 
 export interface AnsweredQuestion {
+  id: number
   skill: string
   text: string
   answer: string

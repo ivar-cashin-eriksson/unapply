@@ -1,4 +1,4 @@
-import { BadgeCheck, MessagesSquare, Send, Wand2, X } from 'lucide-react'
+import { BadgeCheck, MessagesSquare, Pencil, Send, Wand2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { api, describeError } from '@/lib/api'
-import type { Questions as QuestionsData } from '@/lib/types'
+import type { AnsweredQuestion, Questions as QuestionsData } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { interviewed, TRANSPARENCY, useCandidate } from '@/pages/candidate/context'
@@ -202,27 +202,116 @@ export function Questions() {
         {busy === 'prepare' && <Working>Preparing your questions. This can take a minute.</Working>}
         <ErrorAlert error={error} title="Couldn't prepare questions" />
         <p className="text-sm text-muted-foreground">{TRANSPARENCY}</p>
-        {data.answered.length > 0 && <Answered data={data} />}
+        {data.answered.length > 0 && (
+          <Answered
+            data={data}
+            onEdited={async (result) => {
+              loaded.set(result)
+              await refresh()
+            }}
+          />
+        )}
       </div>
     </>
   )
 }
 
-function Answered({ data }: { data: QuestionsData }) {
+function Answered({ data, onEdited }: { data: QuestionsData; onEdited: (result: QuestionsData) => Promise<void> }) {
   return (
     <section aria-labelledby="answered-title" className="space-y-3">
       <h2 id="answered-title" className="text-lg font-semibold">
         Your answers
       </h2>
-      {data.answered.map((q, i) => (
-        <Card key={i} className="py-0">
-          <CardContent className="space-y-2 p-5">
-            <SkillBadge skill={q.skill} category={q.category} />
-            <p className="text-sm text-muted-foreground">{q.text}</p>
-            <p>{q.answer}</p>
-          </CardContent>
-        </Card>
+      {data.answered.map((q) => (
+        <AnswerCard key={q.id} question={q} onEdited={onEdited} />
       ))}
     </section>
+  )
+}
+
+/** One earlier answer, which the candidate can rewrite. */
+function AnswerCard({
+  question: q,
+  onEdited,
+}: {
+  question: AnsweredQuestion
+  onEdited: (result: QuestionsData) => Promise<void>
+}) {
+  const { name } = useCandidate()
+  // The text being edited; null while the answer is only shown.
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const unchanged = draft?.trim() === q.answer
+
+  function close() {
+    setDraft(null)
+    setError(null)
+  }
+
+  async function save(answer: string) {
+    setSaving(true)
+    setError(null)
+    try {
+      const result = await api.editAnswer(name, q.id, answer)
+      close()
+      toast.success('Answer updated.')
+      await onEdited(result)
+    } catch (e) {
+      setError(e)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card className="py-0">
+      <CardContent className="space-y-2 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <SkillBadge skill={q.skill} category={q.category} />
+          {draft === null && (
+            <Button variant="ghost" size="sm" aria-label={`Edit your answer about ${q.skill}`} onClick={() => setDraft(q.answer)}>
+              <Pencil aria-hidden /> Edit
+            </Button>
+          )}
+        </div>
+        <p id={`question-${q.id}`} className="text-sm text-muted-foreground">
+          {q.text}
+        </p>
+        {draft === null ? (
+          <p className="whitespace-pre-line">{q.answer}</p>
+        ) : (
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              save(draft)
+            }}
+          >
+            <Textarea
+              aria-labelledby={`question-${q.id}`}
+              rows={4}
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <ErrorAlert error={error} title="Couldn't save your answer" />
+            <div className="flex flex-wrap items-center gap-3">
+              <WhyDisabled
+                reason={(!draft.trim() && "An answer can't be empty") || (unchanged && 'Change the answer first')}
+              >
+                <Button type="submit" disabled={saving || unchanged || !draft.trim()}>
+                  Save
+                </Button>
+              </WhyDisabled>
+              <Button type="button" variant="ghost" onClick={close} disabled={saving}>
+                Cancel
+              </Button>
+              {saving && <Working>Saving your answer…</Working>}
+            </div>
+          </form>
+        )}
+      </CardContent>
+    </Card>
   )
 }

@@ -458,6 +458,8 @@ class AnsweredQuestion(BaseModel):
 
     Parameters
     ----------
+    id : int
+        Identifies the answer, to edit it.
     skill : str
         The skill it asked about.
     text : str
@@ -468,6 +470,7 @@ class AnsweredQuestion(BaseModel):
         The skill's category in the candidate's profile; None if it has none.
     """
 
+    id: int
     skill: str
     text: str
     answer: str
@@ -500,6 +503,18 @@ class Answers(BaseModel):
     """
 
     answers: dict[str, str]
+
+
+class EditedAnswer(BaseModel):
+    """A new answer to a question answered before.
+
+    Parameters
+    ----------
+    answer : str
+        The answer that replaces the earlier one; not blank.
+    """
+
+    answer: str
 
 
 class AnswerResult(BaseModel):

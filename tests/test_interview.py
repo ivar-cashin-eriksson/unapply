@@ -16,6 +16,7 @@ from unapply.interview.sheet import (
     InterviewError,
     apply_interview_sheet,
     export_interview_sheet,
+    replace_answer,
 )
 from unapply.schemas import (
     ClaimSupport,
@@ -132,6 +133,47 @@ def test_answers_become_statements_and_clear_outdated_estimates(profile):
     # Answered skills aren't asked about again in the next round.
     estimated = updated.model_copy(update={"claim_support": profile.claim_support})
     assert "pandas" not in [name for name, _ in select_topics(estimated)]
+
+
+def test_an_edited_answer_replaces_the_old_one(profile):
+    questions = write_questions(profile, select_topics(profile), FakeLLM([]))
+    sheet = yaml.safe_load(export_interview_sheet(profile, questions))
+    row = sheet["questions"][1]
+    row["answer"] = "Notebooks."
+    answered, _ = apply_interview_sheet(profile, yaml.safe_dump(sheet))
+    skill = row["skill"]
+    # As if estimated again since the answer.
+    estimate = profile.skill(skill).estimate
+    answered = answered.model_copy(
+        update={
+            "skills": [
+                s.model_copy(update={"estimate": estimate}) for s in answered.skills
+            ],
+            "claim_support": profile.claim_support,
+        }
+    )
+
+    edited = replace_answer(
+        answered, skill, row["question"], "Notebooks.", " A nightly pipeline. "
+    )
+    assert edited.skill(skill).evidence_ids == answered.skill(skill).evidence_ids
+    new_id = edited.skill(skill).evidence_ids[-1]
+    [evidence] = [e for e in edited.evidence if e.id == new_id]
+    assert evidence.quote == "A nightly pipeline."
+    assert len(edited.evidence) == len(answered.evidence)
+    assert edited.skill(skill).estimate is None and edited.claim_support is None
+    others = [s for s in edited.skills if s.name != skill]
+    assert all(s.estimate is not None for s in others)
+
+    for args in (
+        (skill, row["question"], "Something else.", "New."),
+        (skill, "Another question?", "Notebooks.", "New."),
+        ("cobol", row["question"], "Notebooks.", "New."),
+    ):
+        with pytest.raises(InterviewError):
+            replace_answer(answered, *args)
+    with pytest.raises(InterviewError):
+        replace_answer(profile, skill, row["question"], "Notebooks.", "New.")
 
 
 def test_short_answers_are_kept_as_written(profile):

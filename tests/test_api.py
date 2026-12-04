@@ -374,6 +374,50 @@ def test_questions_and_answers_without_allow(client, fake):
     assert summary["questions_waiting"] == 0
 
 
+def test_editing_an_answer(client, repo, fake):
+    """The new text replaces the old; the skill is assessed again only if allowed."""
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    ok(upload_john(client), 201)
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    review = ok(client.get("/candidates/jane/review"))
+    ok(client.put("/candidates/jane/review", json=with_john_edits(review)))
+    waiting = ok(client.post("/candidates/jane/questions?allow_api=true"))["waiting"]
+    skill = waiting[0]["skill"]
+    ok(client.post("/candidates/jane/answers", json={"answers": {skill: "Weekly."}}))
+    [answered] = ok(client.get("/candidates/jane/questions"))["answered"]
+    url = f"/candidates/jane/answers/{answered['id']}"
+    calls = len(fake.calls)
+
+    edited = ok(client.put(url, json={"answer": " Daily, for years. "}))
+    assert edited["answered"] == [answered | {"answer": "Daily, for years."}]
+    assert_no_assessment(edited)
+    quotes = [
+        e["quote"] for e in ok(client.get("/candidates/jane/profile"))["evidence"]
+    ]
+    assert "Daily, for years." in quotes and "Weekly." not in quotes
+    assert len(fake.calls) == calls  # No re-assessment without allow.
+    assert repo.profile("jane").skill(skill).estimate is None
+
+    ok(client.put(url + "?allow_api=true", json={"answer": "Daily."}))
+    assert [c[0] for c in fake.calls[calls:]] == ["estimate"]
+
+    # The same text again changes nothing.
+    history = ok(client.get("/candidates/jane"))["history"]
+    ok(client.put(url + "?allow_api=true", json={"answer": "Daily."}))
+    assert ok(client.get("/candidates/jane"))["history"] == history
+    assert len(fake.calls) == calls + 1
+
+    assert client.put(url, json={"answer": "  "}).status_code == 422
+    missing = "/candidates/jane/answers/10000"
+    assert client.put(missing, json={"answer": "x"}).status_code == 404
+    # A profile extracted again no longer holds the answer.
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    response = client.put(url, json={"answer": "Hourly."})
+    assert response.status_code == 409
+    [kept] = ok(client.get("/candidates/jane/questions"))["answered"]
+    assert kept["answer"] == "Daily."
+
+
 def test_questions_ask_about_skills_theirs_build_on(client, repo, fake):
     """Skills the candidate's build on but that they don't list are asked about."""
     ok(client.post("/candidates", json={"name": "jane"}), 201)

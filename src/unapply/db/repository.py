@@ -435,7 +435,7 @@ class Repository:
                     n += 1
             return n
 
-    def answered_questions(self, name: str) -> list[dict[str, str]]:
+    def answered_questions(self, name: str) -> list[dict[str, Any]]:
         """Read the questions the candidate answered, oldest first.
 
         Parameters
@@ -446,7 +446,7 @@ class Repository:
         Returns
         -------
         list of dict
-            Questions with `skill`, `reason`, `text` and `answer`.
+            Questions with `id`, `skill`, `reason`, `text` and `answer`.
 
         Raises
         ------
@@ -463,6 +463,7 @@ class Repository:
             )
             return [
                 {
+                    "id": q.id,
                     "skill": q.skill,
                     "reason": q.reason,
                     "text": q.text,
@@ -470,6 +471,35 @@ class Repository:
                 }
                 for q in s.scalars(query)
             ]
+
+    def edit_answer(self, name: str, question_id: int, answer: str) -> None:
+        """Replace the answer kept with an answered question.
+
+        Only the question's row changes; the profile is updated with
+        `unapply.interview.sheet.replace_answer`. `answered_at` stays, so answers
+        keep their order.
+
+        Parameters
+        ----------
+        name : str
+            The candidate.
+        question_id : int
+            The question's `id`, from `answered_questions`.
+        answer : str
+            The new answer.
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate, or no answered question of theirs with
+            that id.
+        """
+        with self.transaction() as s:
+            row = _candidate(s, name)
+            q = s.get(InterviewQuestionRow, question_id)
+            if q is None or q.candidate_id != row.id or q.answer is None:
+                raise NotFound(f"no answered question {question_id}")
+            q.answer = answer.strip()
 
     # Jobs
 

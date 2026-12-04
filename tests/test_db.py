@@ -237,6 +237,15 @@ def test_interview_questions_and_answers(repo, john):
     answered = repo.answered_questions("john-doe")
     assert len(answered) == n
     assert all(a["answer"] == answers[a["skill"]].strip() for a in answered)
+    # An answer can be edited, only on the candidate's own answered questions.
+    first = answered[0]["id"]
+    repo.edit_answer("john-doe", first, " Edited. ")
+    assert repo.answered_questions("john-doe")[0] == answered[0] | {"answer": "Edited."}
+    repo.create_candidate("jane")
+    with pytest.raises(NotFound):
+        repo.edit_answer("jane", first, "Not hers.")
+    with pytest.raises(NotFound):
+        repo.edit_answer("john-doe", 10_000, "Nothing there.")
     # Skipped ones wait until cleared; answers stay.
     assert len(repo.pending_questions("john-doe")) == len(john["questions"]) - n
     repo.save_pending_questions("john-doe", None)

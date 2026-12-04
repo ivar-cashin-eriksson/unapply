@@ -168,6 +168,15 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   // The questions page now shows the answers given.
   await steps.getByRole('link', { name: /Questions/ }).click()
   await expect(page.getByRole('heading', { name: 'Your answers' })).toBeVisible()
+
+  // An earlier answer can be rewritten.
+  await page.getByRole('button', { name: /^Edit your answer about/ }).first().click()
+  const field = page.locator('main').getByRole('textbox')
+  await field.fill('I rewrote this answer.')
+  await shot(page, '26-candidate-edit-answer', { fullPage: false })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('I rewrote this answer.')).toBeVisible()
+  await expect(field).toHaveCount(0)
 })
 
 test('the Fjord Grocery demo: job ad and rubric', async ({ page }) => {
