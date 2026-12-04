@@ -240,6 +240,8 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   date** with the ad (kept in the job's settings); cards and listings show it, and
   connecting stays open after it. The demo board's jobs close some days after
   they are stored (`closes_in` in `board.yaml`).
+- Done (issue #69): the sort and its direction are in the board's address, like the
+  filters, so going back from a listing, reloading or sharing the link keeps them.
 - Done (task 24): an **Advanced** section on the board with filters for work permit
   (a member state's permit covers "EU"), vacancies (at least so many) and the
   skills an ad names, found in the ad text through the taxonomy so synonyms match

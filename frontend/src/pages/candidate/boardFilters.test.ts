@@ -1,4 +1,13 @@
-import { activeFilters, filterLabel, filterQuery, withFilter, withoutFilter } from '@/pages/candidate/boardFilters'
+import {
+  activeFilters,
+  boardSort,
+  filterLabel,
+  filterQuery,
+  sortParams,
+  withFilter,
+  withoutFilter,
+  withSort,
+} from '@/pages/candidate/boardFilters'
 
 describe('the board filters in the address', () => {
   it('lists the active filters in chip order, every skill on its own', () => {
@@ -46,5 +55,26 @@ describe('the board filters in the address', () => {
     expect(filterLabel({ key: 'min_vacancies', value: '2' })).toBe('At least 2 vacancies')
     expect(filterLabel({ key: 'min_vacancies', value: '1' })).toBe('At least 1 vacancy')
     expect(filterLabel({ key: 'skill', value: 'python' })).toBe('Skill: python')
+  })
+})
+
+describe("the board's sort in the address", () => {
+  it('reads newest first unless the address says otherwise', () => {
+    expect(boardSort(new URLSearchParams())).toEqual({ sort: 'newest', reverse: false })
+    expect(boardSort(new URLSearchParams('sort=foo&reverse=yes'))).toEqual({ sort: 'newest', reverse: false })
+    expect(boardSort(new URLSearchParams('sort=closing&reverse=1'))).toEqual({ sort: 'closing', reverse: true })
+  })
+
+  it('keeps the filters, and leaves the defaults out', () => {
+    const sorted = withSort(new URLSearchParams('skill=sql'), 'closing', true)
+    expect(sorted.toString()).toBe('skill=sql&sort=closing&reverse=1')
+    expect(withSort(sorted, 'newest', false).toString()).toBe('skill=sql')
+  })
+
+  it('is all that stays when the filters are cleared, and is not a filter', () => {
+    const params = new URLSearchParams('skill=sql&sort=fit&seniority=junior&reverse=1')
+    expect(sortParams(params).toString()).toBe('sort=fit&reverse=1')
+    expect(sortParams(new URLSearchParams('skill=sql')).toString()).toBe('')
+    expect(activeFilters(params).map((f) => f.key)).toEqual(['seniority', 'skill'])
   })
 })
