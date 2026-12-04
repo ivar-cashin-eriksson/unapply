@@ -161,11 +161,14 @@ export function SpiderChart({ skills, series, view }: Props) {
                 const level = value(l, kind)
                 if (level === null) return null
                 const p = point(i, level)
+                const inferred = kind === 'estimated' && l.inferred_from !== null
                 const colour = SERIES_COLOURS[s.slot]
                 return (
                   <g key={`${s.id}-${kind}-${l.skill}`}>
                     {/* A 2px white ring keeps overlapping points apart. */}
                     <circle
+                      data-inferred={inferred || undefined}
+                      fillOpacity={inferred ? 0.35 : 1}
                       cx={p.x}
                       cy={p.y}
                       r={5.5}
@@ -247,6 +250,9 @@ function Tooltip({ hover }: { hover: Hover }) {
         Own: <LevelChip level={l.own_level} none="none" />
       </p>
       {l.via && <p className="text-muted-foreground">From their {l.via}</p>}
+      {l.inferred_from && (
+        <p className="text-muted-foreground">Inferred from their {l.inferred_from.join(', ')}; not in their profile</p>
+      )}
     </div>
   )
 }
@@ -269,11 +275,13 @@ function wrap(label: string): string[] {
 export function LevelsTable({ skills, series, view }: { skills: string[]; series: Series[]; view: LevelView }) {
   const scale = LEVELS.map((l) => `${l.value} ${l.name}`).join(', ')
   const shown = view === 'both' ? 'estimated / own' : view
+  const anyInferred = view !== 'own' && series.some((s) => s.levels.some((l) => l.inferred_from))
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="pb-2 text-left text-xs text-muted-foreground">
           Levels ({shown}): {scale}. Hover a level for its meaning.
+          {anyInferred && ' A dashed circle is inferred from related skills, for a skill not in their profile.'}
         </caption>
         <thead>
           <tr className="border-b text-left text-muted-foreground">
@@ -300,6 +308,7 @@ export function LevelsTable({ skills, series, view }: { skills: string[]; series
                 const l = s.levels[k]
                 const estimated = l?.estimated_level ?? null
                 const own = l?.own_level ?? null
+                const inferred = view !== 'own' ? (l?.inferred_from?.join(', ') ?? null) : null
                 const label = [
                   view !== 'own' && `estimated ${estimated ?? 'none'}`,
                   view !== 'estimated' && `own ${own ?? 'none'}`,
@@ -310,10 +319,10 @@ export function LevelsTable({ skills, series, view }: { skills: string[]; series
                   <td
                     key={s.id}
                     className="py-1.5 pr-3 whitespace-nowrap"
-                    aria-label={`${label}${l?.via ? `, via ${l.via}` : ''}`}
+                    aria-label={`${label}${l?.via ? `, via ${l.via}` : ''}${inferred ? `, inferred from ${inferred}` : ''}`}
                   >
                     <span className="inline-flex items-center gap-1">
-                      {view !== 'own' && <LevelBadge level={estimated} />}
+                      {view !== 'own' && <LevelBadge level={estimated} inferred={inferred !== null} />}
                       {view === 'both' && (
                         <span className="text-muted-foreground" aria-hidden>
                           /
@@ -324,6 +333,11 @@ export function LevelsTable({ skills, series, view }: { skills: string[]; series
                     {l?.via && (
                       <span className="block text-xs text-muted-foreground" title={`From their ${l.via}`}>
                         via {l.via}
+                      </span>
+                    )}
+                    {inferred && (
+                      <span className="block text-xs whitespace-normal text-muted-foreground">
+                        inferred from {inferred}
                       </span>
                     )}
                   </td>

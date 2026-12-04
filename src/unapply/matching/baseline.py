@@ -25,6 +25,9 @@ which employers see only once they reveal the candidate. The skill or the certif
 Criteria that name no skill, such as "retail experience", aren't scored: the
 baseline can't read them. `Match.total` then averages over the others.
 
+The levels the shortlist infers from a skill's parents (`shortlist.infer_level`) are
+only shown to employers; no scorer counts them.
+
 With `levels="own"` or `levels="estimated"` it uses only one of the two levels, so
 the shortlist can show a candidate's score on their own rating beside their score
 on the estimate from their evidence (`own_and_estimated`).

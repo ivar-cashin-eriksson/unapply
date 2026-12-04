@@ -223,6 +223,7 @@ function person(id: string, levels: [SkillLevel | null, SkillLevel | null][]): S
       estimated_level: levels[i][1],
       confidence: levels[i][1] === null ? null : 0.8,
       via: skill === 'sql' && id === 'b0b0' ? 'dbt' : null,
+      inferred_from: null,
     })),
     achievements: [],
     personal_notes: [],

@@ -10,9 +10,9 @@ const series: Series[] = [
     label: 'Candidate AAAA',
     slot: 2,
     levels: [
-      { skill: 'python', own_level: 5, estimated_level: 4, confidence: 0.75, via: null },
-      { skill: 'sql', own_level: 3, estimated_level: 3, confidence: 0.5, via: 'dbt' },
-      { skill: 'spark', own_level: null, estimated_level: null, confidence: null, via: null },
+      { skill: 'python', own_level: 5, estimated_level: 4, confidence: 0.75, via: null, inferred_from: null },
+      { skill: 'sql', own_level: 3, estimated_level: 3, confidence: 0.5, via: 'dbt', inferred_from: null },
+      { skill: 'spark', own_level: null, estimated_level: null, confidence: null, via: null, inferred_from: null },
     ],
   },
 ]
@@ -47,6 +47,23 @@ describe('spider chart', () => {
     expect(tip).toHaveTextContent('From their dbt')
     fireEvent.mouseLeave(container.querySelector('svg[role=img]') as Element)
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('marks an estimate inferred from related skills', () => {
+    const levels = [
+      ...series[0].levels.slice(0, 2),
+      { skill: 'pyspark', own_level: null, estimated_level: 3 as const, confidence: 0.3, via: null, inferred_from: ['python', 'spark'] },
+    ]
+    const { container } = render(
+      <SpiderChart skills={['python', 'sql', 'pyspark']} series={[{ ...series[0], levels }]} view="estimated" />,
+    )
+    expect(container.querySelectorAll('circle[data-inferred]')).toHaveLength(1)
+    const row = screen.getByRole('row', { name: /^pyspark/ })
+    expect(within(row).getByRole('cell')).toHaveAccessibleName('estimated 3, inferred from python, spark')
+    expect(row).toHaveTextContent('inferred from python, spark')
+    expect(screen.getByRole('table')).toHaveTextContent('A dashed circle is inferred')
+    fireEvent.mouseEnter(container.querySelectorAll('circle[fill="transparent"]')[2])
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Inferred from their python, spark; not in their profile')
   })
 
   it('needs three skills for a shape', () => {

@@ -146,7 +146,9 @@ npm run dev                   # http://localhost:5173
   outcomes. A **spider chart** compares up to three candidates on the rubric's
   skills (grouped by category, each skill between its subskills in the
   taxonomy), with estimated levels, own levels or both, and a table of every value it
-  shows (each level as its number in a circle).
+  shows (each level as its number in a circle). A skill the candidate doesn't have
+  gets an estimate inferred from the skills it builds on (pyspark from python and
+  spark), marked as inferred and not counted in the ranking.
   **One button** on each card steps through **Reveal** (the candidate's name,
   contact details, awards and certifications, what they wrote about themselves as
   a person, and the quotes behind each score; no payment is taken, a charge

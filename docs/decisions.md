@@ -86,3 +86,8 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   Employers see them only once they reveal the candidate, like awards: things such
   as family can identify someone and invite bias. They are not extracted from the
   material: only what the candidate writes there is shown.
+- **Inferred skill estimates** (issue #95): for a rubric skill a candidate doesn't
+  have, employers see an estimate inferred from the skills it directly builds on
+  (all of them estimated; the weakest minus one level, at half the confidence). It is
+  shown as inferred in the shortlist's compare chart and table, never stored, never
+  used to rank, and never shown to candidates.

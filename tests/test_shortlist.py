@@ -38,6 +38,7 @@ from unapply.matching.shortlist import (
     chart_skills,
     identities,
     identity,
+    infer_level,
     rubric_skills,
     skill_levels,
 )
@@ -277,10 +278,51 @@ def test_skill_levels_come_from_the_skill_itself_then_a_related_one():
         "estimated_level": None,
         "confidence": None,
         "via": None,
+        "inferred_from": None,
     }
     # An own level without an estimate yet.
     own = skill_levels(profile_with([postgres]), "postgresql")
     assert (own.own_level, own.estimated_level, own.confidence) == (2, None, None)
+
+
+def test_a_skill_not_added_is_inferred_from_the_skills_it_builds_on():
+    python = Skill(name="python", self_level=SkillLevel(5), estimate=estimate(5, 0.9))
+    spark = Skill(name="spark", self_level=SkillLevel(4), estimate=estimate(4, 0.6))
+
+    found = skill_levels(profile_with([python, spark]), "PySpark")
+    assert (found.skill, found.own_level, found.via) == ("pyspark", None, None)
+    assert (found.estimated_level, found.confidence) == (3, 0.3)
+    assert found.inferred_from == ["python", "spark"]
+
+    # A parent can come from its own subskill: databricks implies spark.
+    databricks = Skill(name="databricks", estimate=estimate(5, 0.8))
+    via = skill_levels(profile_with([python, databricks]), "pyspark")
+    assert (via.estimated_level, via.inferred_from) == (4, ["python", "spark"])
+
+    # The weakest level there is stays the weakest.
+    aware = Skill(name="spark", estimate=estimate(1))
+    assert infer_level(profile_with([python, aware]), "pyspark").estimated_level == 1
+
+
+def test_nothing_is_inferred_without_every_parents_estimate():
+    python = Skill(name="python", estimate=estimate(5))
+    unestimated = Skill(name="spark", self_level=SkillLevel(5))
+    for skills in ([python], [python, unestimated]):
+        found = skill_levels(profile_with(skills), "pyspark")
+        assert (found.estimated_level, found.inferred_from) == (None, None)
+    # A skill that builds on nothing.
+    assert skill_levels(profile_with([python]), "spark").estimated_level is None
+
+
+def test_the_skill_itself_wins_over_an_inferred_estimate():
+    parents = [
+        Skill(name="python", estimate=estimate(5)),
+        Skill(name="spark", estimate=estimate(5)),
+    ]
+    pyspark = Skill(name="pyspark", self_level=SkillLevel(2))
+    found = skill_levels(profile_with([*parents, pyspark]), "pyspark")
+    assert (found.own_level, found.estimated_level) == (2, None)
+    assert found.inferred_from is None
 
 
 def test_the_anonymous_candidate_has_no_names_contacts_or_claim_support():
