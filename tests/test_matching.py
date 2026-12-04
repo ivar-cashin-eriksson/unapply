@@ -599,6 +599,22 @@ def test_baseline_counts_certifications_through_the_taxonomy():
     assert "S3" not in score.rationale
 
 
+@pytest.mark.parametrize("wanted", ["aws", "AWS certification"])
+def test_baseline_counts_a_certificate_by_its_full_name(wanted):
+    name = "AWS Certified Solutions Architect – Associate"
+    profile = _certified((CERT, name, [f"{name}, 2023."]))
+    score = BaselineScorer().score_criterion(profile, _criterion(wanted, 3))
+    assert score.score == round(0.9 * RELATED_FACTOR, 2)
+    assert "Solutions Architect" not in score.rationale
+
+
+def test_baseline_counts_the_levels_of_a_certificate_as_the_same():
+    name = "PRINCE2 Practitioner"
+    profile = _certified((CERT, name, [f"{name}, 2023."]))
+    score = BaselineScorer().score_criterion(profile, _criterion("prince2", 3))
+    assert score.score == 0.9
+
+
 def test_baseline_takes_the_better_of_skill_and_certification():
     scorer = BaselineScorer()
     strong = _with_skills(("prince2", 5, 5, 1.0))
