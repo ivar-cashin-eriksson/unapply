@@ -1,4 +1,4 @@
-import { BadgeCheck, ChevronRight, FileUp, Plus, Search, Trash2, Wand2 } from 'lucide-react'
+import { BadgeCheck, ChevronRight, FileUp, Plus, Search, Trash2, Wand2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -10,6 +10,7 @@ import { LevelPicker } from '@/components/LevelChips'
 import { SkillSearch } from '@/components/SkillSearch'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { UnsavedGuard } from '@/components/UnsavedGuard'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -380,6 +381,7 @@ function Experiences({
 }) {
   const set = (i: number, patch: Partial<ExperienceEdit>) =>
     onChange(experiences.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+  const known = useResource(() => api.trackRecord(), 'track-record').data ?? []
   if (!experiences.length) {
     return <p className="text-sm text-muted-foreground">No experience was found in your material.</p>
   }
@@ -444,6 +446,14 @@ function Experiences({
                             )}
                           </Field>
                         </div>
+                        <div className="sm:col-span-2">
+                          <TrackRecordItems
+                            role={`${x.title} at ${x.organisation}`}
+                            items={x.track_record ?? []}
+                            known={known}
+                            onChange={(track_record) => set(i, { track_record })}
+                          />
+                        </div>
                       </fieldset>
                       <Quotes lines={x.evidence} label="From your material" />
                     </CardContent>
@@ -454,6 +464,48 @@ function Experiences({
           </section>
         )
       })}
+    </div>
+  )
+}
+
+/** What a role shows they have done, as chips to remove, with more to add. */
+function TrackRecordItems({
+  role,
+  items,
+  known,
+  onChange,
+}: {
+  role: string
+  items: string[]
+  known: string[]
+  onChange: (items: string[]) => void
+}) {
+  return (
+    <div className="space-y-2" role="group" aria-label={`Track record of ${role}`}>
+      <ul className="flex flex-wrap gap-2">
+        {items.map((item) => (
+          <li key={item}>
+            <Badge variant="secondary" className="gap-1">
+              {item}
+              <button
+                type="button"
+                aria-label={`Remove ${item} from ${role}`}
+                onClick={() => onChange(items.filter((i) => i !== item))}
+              >
+                <X className="size-3" aria-hidden />
+              </button>
+            </Badge>
+          </li>
+        ))}
+      </ul>
+      <div className="max-w-sm">
+        <SkillSearch
+          label="Also done in this role"
+          placeholder="Such as mentoring"
+          skills={known.filter((k) => !items.includes(k))}
+          onPick={(item) => onChange([...items, item])}
+        />
+      </div>
     </div>
   )
 }

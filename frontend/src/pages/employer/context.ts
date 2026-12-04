@@ -28,6 +28,8 @@ export function rubricForm(rubric: Rubric, summary: JobSummary): RubricForm {
       description: c.description,
       skill: c.skill,
       min_level: c.min_level,
+      experience: c.experience ?? null,
+      min_years: c.min_years ?? null,
       weight: Math.min(5, Math.max(1, Math.round(c.weight))),
     })),
   }

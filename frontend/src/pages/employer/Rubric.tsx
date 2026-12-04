@@ -1,4 +1,4 @@
-import { BadgeCheck, FileText, ListOrdered, Plus, Quote, RotateCcw, Trash2 } from 'lucide-react'
+import { BadgeCheck, FileText, ListOrdered, Plus, Quote, RotateCcw, Trash2, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { CategoryDot } from '@/components/CategoryColour'
 import { Field, ListInput, WorkModes } from '@/components/fields'
 import { LevelPicker } from '@/components/LevelChips'
+import { SkillSearch } from '@/components/SkillSearch'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { Badge } from '@/components/ui/badge'
@@ -74,7 +75,9 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
     setSaving(true)
     setError(null)
     try {
-      const saved = await api.saveRubric(name, form)
+      // A criterion switched to experience but left unnamed is sent as naming none.
+      const criteria = form.criteria.map((c) => (c.experience === '' ? { ...c, experience: null, min_years: null } : c))
+      const saved = await api.saveRubric(name, { ...form, criteria })
       setStored(form)
       toast.success(
         saved.approved_at ? `Rubric version ${saved.version} approved.` : `Saved as version ${saved.version}.`,
@@ -245,6 +248,8 @@ function CriterionCard({
   const descId = useId()
   const skill = c.skill?.trim() ? skillResolver(known)(c.skill) : null
   const category = known.find((k) => k.name === skill)?.category ?? null
+  // An experience criterion not yet named has the empty string.
+  const done = c.experience !== null && c.experience !== undefined
   return (
     <Card className={cn('py-0', !c.keep && 'opacity-55')}>
       <CardContent className="space-y-4 p-5">
@@ -279,35 +284,64 @@ function CriterionCard({
             {c.keep ? <Trash2 aria-hidden /> : <RotateCcw aria-hidden />}
           </Button>
         </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">Asks for:</span>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            spacing={1}
+            aria-label={`What ${what} asks for`}
+            value={done ? 'experience' : 'skill'}
+            disabled={!c.keep}
+            onValueChange={(v) => {
+              if (v === 'experience') onChange({ experience: '', skill: null, min_level: null })
+              if (v === 'skill') onChange({ experience: null, min_years: null })
+            }}
+          >
+            <ToggleGroupItem value="skill" className={`rounded-full px-3 ${ON}`}>
+              A skill
+            </ToggleGroupItem>
+            <ToggleGroupItem value="experience" className={`rounded-full px-3 ${ON}`}>
+              Experience
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
         <fieldset disabled={!c.keep} className="grid gap-4 md:grid-cols-[10rem_1fr_1fr]">
-          <Field label="Skill" hint="Optional.">
-            {(id) => (
-              <div className="flex items-center gap-2">
-                {skill && (
-                  <span className="flex" title={categoryLabel(category)}>
-                    <CategoryDot category={category} />
-                    <span className="sr-only">{categoryLabel(category)}</span>
-                  </span>
-                )}
-                <Input
-                  id={id}
-                  value={c.skill ?? ''}
-                  placeholder="No skill"
-                  onChange={(e) => onChange({ skill: e.target.value || null })}
-                />
-              </div>
-            )}
-          </Field>
-          <div className="space-y-1.5">
-            <span className="text-sm font-medium">Lowest level</span>
-            <LevelPicker
-              value={c.min_level}
-              none="No minimum"
-              label={`Lowest level for ${what}`}
-              disabled={!c.keep}
-              onChange={(min_level) => onChange({ min_level })}
-            />
-          </div>
+          {done ? (
+            <ExperienceFields criterion={c} what={what} onChange={onChange} />
+          ) : (
+            <>
+            <Field label="Skill" hint="Optional.">
+              {(id) => (
+                <div className="flex items-center gap-2">
+                  {skill && (
+                    <span className="flex" title={categoryLabel(category)}>
+                      <CategoryDot category={category} />
+                      <span className="sr-only">{categoryLabel(category)}</span>
+                    </span>
+                  )}
+                  <Input
+                    id={id}
+                    value={c.skill ?? ''}
+                    placeholder="No skill"
+                    onChange={(e) => onChange({ skill: e.target.value || null })}
+                  />
+                </div>
+              )}
+            </Field>
+            <div className="space-y-1.5">
+              <span className="text-sm font-medium">Lowest level</span>
+              <LevelPicker
+                value={c.min_level}
+                none="No minimum"
+                label={`Lowest level for ${what}`}
+                disabled={!c.keep}
+                onChange={(min_level) => onChange({ min_level })}
+              />
+            </div>
+            </>
+          )}
           <div className="space-y-1.5">
             <span className="text-sm font-medium">Weight</span>
             <ToggleGroup
@@ -356,5 +390,63 @@ function CriterionCard({
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+/** What was done, picked from the known names, and for how long at least. */
+function ExperienceFields({
+  criterion: c,
+  what,
+  onChange,
+}: {
+  criterion: CriterionEdit
+  what: string
+  onChange: (patch: Partial<CriterionEdit>) => void
+}) {
+  // Without the list (loading, or failed), a name can still be added as typed.
+  const known = useResource(() => api.trackRecord(), 'track-record').data ?? []
+  return (
+    <>
+      <div className="space-y-1.5">
+        {c.experience ? (
+          <>
+            <span className="text-sm font-medium">Experience</span>
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary">{c.experience}</Badge>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Change the experience of ${what}`}
+                onClick={() => onChange({ experience: '' })}
+              >
+                <X aria-hidden />
+              </Button>
+            </div>
+          </>
+        ) : (
+          <SkillSearch
+            label="Experience"
+            placeholder="Such as people management"
+            skills={known}
+            allowNew
+            onPick={(experience) => onChange({ experience })}
+          />
+        )}
+      </div>
+      <Field label="At least N years" hint="Empty for any length.">
+        {(id) => (
+          <Input
+            id={id}
+            inputMode="numeric"
+            className="w-28"
+            value={c.min_years ?? ''}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 2)
+              onChange({ min_years: digits ? Math.min(50, Number(digits)) : null })
+            }}
+          />
+        )}
+      </Field>
+    </>
   )
 }
