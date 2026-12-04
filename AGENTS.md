@@ -31,12 +31,12 @@ end-to-end tests start their own servers and stop them; don't leave others runni
 ## Autonomous runs
 
 When working through the GitHub issues as `docs/autonomous.md` describes, the user
-has given permission to commit, push, change branches, merge into `dev` (Ivar's
-issues not labelled `review`, and any issue Ivar has labelled `approved`), and
-comment on, label, open and close issues, exactly as its ground rules describe. That
-permission covers nothing else: never merge `claude` or `review` work into `dev`
-without Ivar's `approved` label, never `main`, never force-push, and still no paid
-API calls.
+has given permission to commit, push, change branches, open pull requests into
+`dev`, merge the pull request of an issue Ivar opened that isn't labelled `review`,
+and comment on, label and open issues, exactly as its ground rules describe. That
+permission covers nothing else: never merge the pull request of an `agent` or
+`review` issue (Ivar merges those himself), never `main`, never force-push, and still
+no paid API calls.
 
 Lasting product decisions are in [docs/decisions.md](docs/decisions.md); tasks and
 their history are GitHub issues.
