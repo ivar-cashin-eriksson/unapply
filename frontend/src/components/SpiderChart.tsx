@@ -1,9 +1,10 @@
 import { useState } from 'react'
 
+import { SkillName } from '@/components/CategoryColour'
 import { LevelBadge, LevelChip } from '@/components/LevelChips'
 import { SERIES_COLOURS, type LevelView } from '@/lib/chart'
 import { LEVELS } from '@/lib/format'
-import type { SkillLevels } from '@/lib/types'
+import type { SkillCategory, SkillLevels } from '@/lib/types'
 
 export interface Series {
   /** Stable key, such as the profile id. */
@@ -23,6 +24,8 @@ interface Props {
   /** At most `MAX_COMPARED`, each with its own slot. */
   series: Series[]
   view: LevelView
+  /** The category of each skill that has one, for the table's dots. */
+  categories?: Partial<Record<string, SkillCategory>>
 }
 
 const SIZE = 400
@@ -51,7 +54,7 @@ interface Hover {
  * dashed, so the two read apart without colour. A table with every value follows
  * the chart, for screen readers and for exact numbers.
  */
-export function SpiderChart({ skills, series, view }: Props) {
+export function SpiderChart({ skills, series, view, categories = {} }: Props) {
   const [hover, setHover] = useState<Hover | null>(null)
   const n = skills.length
   if (n < 3) {
@@ -193,7 +196,7 @@ export function SpiderChart({ skills, series, view }: Props) {
         </svg>
         {hover && <Tooltip hover={hover} />}
       </div>
-      <LevelsTable skills={skills} series={series} view={view} />
+      <LevelsTable skills={skills} series={series} view={view} categories={categories} />
     </figure>
   )
 }
@@ -272,7 +275,7 @@ function wrap(label: string): string[] {
  * Every value of the chart, as a table: the levels the chart shows (estimated, own
  * or both), each as its number in a circle so many candidates fit side by side.
  */
-export function LevelsTable({ skills, series, view }: { skills: string[]; series: Series[]; view: LevelView }) {
+export function LevelsTable({ skills, series, view, categories = {} }: Props) {
   const scale = LEVELS.map((l) => `${l.value} ${l.name}`).join(', ')
   const shown = view === 'both' ? 'estimated / own' : view
   const anyInferred = view !== 'own' && series.some((s) => s.levels.some((l) => l.inferred_from))
@@ -302,7 +305,7 @@ export function LevelsTable({ skills, series, view }: { skills: string[]; series
           {skills.map((skill, k) => (
             <tr key={skill} className="border-b last:border-0">
               <th scope="row" className="py-1.5 pr-3 text-left font-normal">
-                {skill}
+                <SkillName skill={skill} category={categories[skill] ?? null} />
               </th>
               {series.map((s) => {
                 const l = s.levels[k]

@@ -28,6 +28,16 @@ export function SkillBadge({ skill, category }: { skill: string; category: Skill
   )
 }
 
+/** A skill's name in a list or table, after its category's dot; the category on hover. */
+export function SkillName({ skill, category }: { skill: string; category: SkillCategory | null }) {
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5" title={categoryLabel(category)}>
+      <CategoryDot category={category} />
+      <span className="truncate">{skill}</span>
+    </span>
+  )
+}
+
 /** A group's heading: the category's dot and name. */
 export function CategoryHeading({ category }: { category: SkillCategory | null }) {
   return (

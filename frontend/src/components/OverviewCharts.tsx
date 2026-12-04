@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
 
+import { SkillName } from '@/components/CategoryColour'
 import { SERIES_COLOURS } from '@/lib/chart'
-import type { Distribution } from '@/lib/types'
+import type { Distribution, SkillCategory } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 // One hue for every count on the overview: the first categorical slot, which is
@@ -222,15 +223,26 @@ export interface Meter {
  * A meter list: a name, a bar and a figure per row, the bars aligned. The figures
  * are always printed, so no value rests on the bar alone.
  */
-export function MeterList({ meters, label, className }: { meters: Meter[]; label: string; className?: string }) {
+export function MeterList({
+  meters,
+  label,
+  className,
+  categories,
+}: {
+  meters: Meter[]
+  label: string
+  className?: string
+  /** Given when the labels are skills: each gets its category's dot. */
+  categories?: Partial<Record<string, SkillCategory>>
+}) {
   return (
     <ul aria-label={label} className={cn('space-y-3', className)}>
       {meters.map((m) => {
         const share = m.of > 0 ? Math.min(1, m.value / m.of) : 0
         return (
           <li key={m.label} className="grid grid-cols-[minmax(8rem,12rem)_1fr_auto] items-center gap-x-3 gap-y-0.5">
-            <span className="truncate text-sm" title={m.label}>
-              {m.label}
+            <span className="truncate text-sm" title={categories ? undefined : m.label}>
+              {categories ? <SkillName skill={m.label} category={categories[m.label] ?? null} /> : m.label}
             </span>
             <span
               className="h-2 overflow-hidden rounded-full bg-muted"

@@ -857,6 +857,8 @@ class Shortlist(BaseModel):
         applied.
     vacancies : int
         How many people the job hires.
+    skill_categories : dict of str to SkillCategory
+        The taxonomy's category of each of `skills` that has one.
     """
 
     ranking: Ranking
@@ -867,6 +869,7 @@ class Shortlist(BaseModel):
     reveal_quota: int
     counts: ListingCounts
     vacancies: int
+    skill_categories: dict[str, SkillCategory] = Field(default_factory=dict)
 
 
 class EmployerProgress(BaseModel):

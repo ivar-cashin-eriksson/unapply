@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { SkillName } from '@/components/CategoryColour'
 import { LevelChip, LevelPicker } from '@/components/LevelChips'
 import {
   AlertDialog,
@@ -17,7 +18,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { describeError } from '@/lib/api'
 import { type LevelEdits, saveLevels } from '@/lib/levelEdits'
-import type { SkillLevel } from '@/lib/types'
+import type { SkillCategory, SkillLevel } from '@/lib/types'
 
 /** A skill's own level on a page that confirms changes: the pill, which can be changed. */
 export function EditableLevel({
@@ -49,9 +50,12 @@ export function PendingLevels({
   edits,
   candidate,
   onSaved,
+  categories,
 }: {
   edits: LevelEdits
   candidate: string
+  /** The category of each of the page's skills that has one. */
+  categories: Partial<Record<string, SkillCategory>>
   /** Called once saved, to load the page again. */
   onSaved: () => Promise<void>
 }) {
@@ -104,7 +108,9 @@ export function PendingLevels({
             <ul aria-label="Changed levels" className="space-y-2 text-sm">
               {edits.changes.map((c) => (
                 <li key={c.skill} className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{c.skill}</span>
+                  <span className="font-medium">
+                    <SkillName skill={c.skill} category={categories[c.skill] ?? null} />
+                  </span>
                   <LevelChip level={c.from} none="Not rated" />
                   <ArrowRight className="size-3.5 text-muted-foreground" aria-label="to" />
                   <LevelChip level={c.to} none="Not rated" />

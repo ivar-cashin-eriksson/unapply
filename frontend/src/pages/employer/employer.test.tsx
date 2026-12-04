@@ -99,6 +99,7 @@ describe('rubric editor', () => {
   function openRubric(data = rubric()) {
     vi.spyOn(api, 'job').mockResolvedValue(job())
     vi.spyOn(api, 'rubric').mockResolvedValue(data)
+    if (!vi.isMockFunction(api.skills)) vi.spyOn(api, 'skills').mockResolvedValue([])
     return renderApp('/jobs/fjord-grocery/rubric')
   }
 
@@ -115,6 +116,20 @@ describe('rubric editor', () => {
     expect(within(must).getByDisplayValue('Strong Python')).toBeInTheDocument()
     const nice = screen.getByRole('region', { name: 'Nice-to-haves' })
     expect(within(nice).getByDisplayValue('Spark experience')).toBeInTheDocument()
+  })
+
+  it("shows the dot of a skill's category, also when typed as a synonym", async () => {
+    vi.spyOn(api, 'skills').mockResolvedValue([{ name: 'pytorch', category: 'technology', synonyms: ['torch'] }])
+    const { user } = openRubric()
+    await screen.findByRole('heading', { name: 'Rubric' })
+    const input = (await screen.findAllByRole('textbox', { name: 'Skill' }))[0]
+    const dot = () => input.parentElement?.querySelector('[data-category]')
+    await user.clear(input)
+    expect(dot()).toBeNull()
+    await user.type(input, 'Torch')
+    expect(dot()).toHaveAttribute('data-category', 'technology')
+    await user.type(input, ' lightning')
+    expect(dot()).toHaveAttribute('data-category', 'other')
   })
 
   it('edits, removes and adds criteria, approves, and saves the whole form', async () => {

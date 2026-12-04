@@ -239,6 +239,7 @@ function RubricSkills({ data }: { data: OverviewData }) {
         {skills.length ? (
           <MeterList
             label="The rubric's skills"
+            categories={data.skill_categories}
             meters={skills.map((s) => ({
               label: s.skill,
               value: s.candidates,
@@ -265,6 +266,7 @@ function OtherSkills({ data }: { data: OverviewData }) {
         {data.other_skills.length ? (
           <MeterList
             label="Other common skills"
+            categories={data.skill_categories}
             className="sm:columns-2 sm:gap-x-10 [&>li]:mb-3 [&>li]:break-inside-avoid"
             meters={data.other_skills.map((s) => ({ label: s.skill, value: s.candidates, of: data.matched }))}
           />

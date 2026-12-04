@@ -185,6 +185,9 @@ function DashboardView({
         </div>
         <PendingLevels
           edits={edits}
+          categories={Object.fromEntries(
+            data.areas.flatMap((a) => a.skills.map((s) => [s.name, a.category ?? undefined])),
+          )}
           candidate={name}
           onSaved={async () => {
             await refresh()
