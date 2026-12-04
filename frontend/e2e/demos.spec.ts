@@ -368,6 +368,20 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   await expect(stats).toContainText('Matched12')
 })
 
+test('the Review shows the quote behind an extracted certification', async ({ page }) => {
+  // The shortlist demo stores the pool; Jonas's material names a certification.
+  await page.goto('/jobs')
+  await page.getByRole('button', { name: 'Try the shortlist demo' }).click()
+  await expect(page).toHaveURL(/\/shortlist$/)
+  await page.goto('/candidates/pool-jonas-friis/review?tab=achievements')
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Keep Deep Learning Specialization' }) })
+  const toggle = card.getByRole('button', { name: /From your material: 1 quote/ })
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(card.getByText('“Deep Learning Specialization (online course), 2022”')).toBeVisible()
+  await shot(page, '32-review-achievement-quotes')
+})
+
 test('asking about a revealed candidate: demo questions replay, with their quotes', async ({ page }) => {
   await page.goto('/jobs')
   await page.getByRole('button', { name: 'Try the shortlist demo' }).click()

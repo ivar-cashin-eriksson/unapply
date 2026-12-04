@@ -277,6 +277,36 @@ describe('review', () => {
     expect(within(screen.getByRole('checkbox', { name: 'Keep cobol' }).closest('li')!).getByText(/your own statement/)).toBeInTheDocument()
   })
 
+  it('shows the quotes behind extracted awards and certifications, and marks added ones', async () => {
+    const extracted = {
+      id: 'ach-1',
+      keep: true,
+      kind: 'certification' as const,
+      name: 'Deep Learning Specialization',
+      issuer: '',
+      received: '2022',
+      description: '',
+      evidence: ['cv.md: Deep Learning Specialization (online course), 2022'],
+    }
+    const added = { ...extracted, id: null, kind: 'award' as const, name: 'Best thesis award', evidence: [] }
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
+    const { user } = openReview(reviewForm({ achievements: [extracted, added] }), '?tab=achievements')
+
+    const card = (await screen.findByRole('checkbox', { name: 'Keep Deep Learning Specialization' })).closest('li')!
+    const toggle = within(card).getByRole('button', { name: /From your material: 1 quote/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(within(card).getByText('“Deep Learning Specialization (online course), 2022”')).toBeInTheDocument()
+    expect(within(card).getByText('cv.md')).toBeInTheDocument()
+    const own = screen.getByRole('button', { name: 'Remove Best thesis award' }).closest('li')!
+    expect(within(own).getByText('No quote: your own statement.')).toBeInTheDocument()
+
+    // The quotes are only shown: they go back as they came.
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.achievements.map((a) => a.evidence)).toEqual([extracted.evidence, []])
+  })
+
   it('edits experience and preferences, and adds a skill', async () => {
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
     const { user } = openReview()
