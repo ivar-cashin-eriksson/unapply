@@ -18,16 +18,17 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
 
-from unapply.api.deps import Context, Ctx, download
+from unapply.api.deps import AllowAPI, Context, Ctx, download
 from unapply.api.models import Connection, ContactForm, EmployerProgress
 from unapply.app import demo
 from unapply.evaluation.pool import DEFAULT_POOL
 from unapply.jobs.board import connected, find_listing
+from unapply.jobs.cv import CVDraft, demo_cv_recording, draft_cv, tailor_cv
 from unapply.jobs.hiring import (
     APPLICATION_SUFFIXES,
     Answer,
@@ -42,6 +43,13 @@ from unapply.jobs.hiring import (
     decline_candidate,
     request_application,
     reveal,
+)
+from unapply.llm import (
+    API_SWITCH,
+    APICallsDisabled,
+    ReplayLLM,
+    StructuredLLM,
+    api_calls_allowed,
 )
 
 MAX_APPLICATION_BYTES = 10 * 1024 * 1024
@@ -182,6 +190,55 @@ def decline(name: str, job: str, ctx: Ctx) -> Connection:
     """Decline the employer's request to apply. Refused (409) once answered."""
     _answer(ctx, name, job, "declined")
     return connection(ctx, name, job)
+
+
+@router.post("/candidates/{name}/applications/{job}/cv-draft", tags=["candidates"])
+def cv_draft(
+    name: str,
+    job: str,
+    ctx: Ctx,
+    tailored: bool = False,
+    allow_api: AllowAPI = False,
+) -> CVDraft:
+    """Draft a CV, in Markdown, for a job whose employer asked you to apply.
+
+    From your reviewed profile, with your skills by name only. With `tailored`, a
+    model writes it to suit the job ad: a paid call, refused (403) unless allowed,
+    except for the demo candidates' recorded drafts. Refused (409) if the employer
+    hasn't asked, or you already answered. Nothing is stored.
+    """
+    progress = ctx.repo.progress(name, job)
+    if progress is None or progress.stage != Stage.REQUESTED:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A CV is drafted while an employer waits for your application.",
+        )
+    profile = ctx.repo.profile(name)
+    if not tailored:
+        return draft_cv(profile, contact(ctx, name))
+    listing = find_listing(ctx.repo, job)
+    ad = listing.ad if listing else ""
+    if not ad:
+        raise HTTPException(status.HTTP_409_CONFLICT, "The job has no ad to suit.")
+    settings = ctx.repo.settings(name)
+    llm = _cv_model(ctx, settings, ad, allow_api)
+    names = [settings["github"]] if settings.get("github") else []
+    return tailor_cv(profile, contact(ctx, name), ad, llm, names)
+
+
+def _cv_model(
+    ctx: Context, settings: dict[str, Any], ad: str, allow: bool
+) -> StructuredLLM:
+    """Replay a demo candidate's recorded CV, else Claude if paid calls are allowed."""
+    recording = demo_cv_recording(settings, ad)
+    if recording is not None:
+        return ReplayLLM(recording)
+    if not (allow or api_calls_allowed()):
+        raise APICallsDisabled(
+            "tailoring a CV would make a paid API call, which is off. Add "
+            f"?allow_api=true to the request to allow it, or set {API_SWITCH}=1."
+        )
+    return ctx.llm_factory("cv", True)
 
 
 @router.get(

@@ -100,3 +100,10 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   (all of them estimated; the weakest minus one level, at half the confidence). It is
   shown as inferred in the shortlist's compare chart and table, never stored, never
   used to rank, and never shown to candidates.
+- **Draft CVs** (2026-12-04, issue #29): once asked to apply, a candidate can draft a
+  CV, both from a plain template and written by a model to suit the job ad, in
+  Markdown for now, with skills by name only (no levels) by default. The model gets
+  the candidate's material and the public ad, never contact details, the rubric,
+  the assessment, preferences or "About you" notes, and its lines must cite the
+  candidate's quotes. The candidate edits it before sending; unsent drafts aren't
+  stored.

@@ -17,6 +17,7 @@ import type {
   CandidateThread,
   Connection,
   Contact,
+  CVDraft,
   Dashboard,
   Employer,
   EmployerProgress,
@@ -231,6 +232,9 @@ export const api = {
     for (const f of files) body.append('files', f, f.name)
     return request<Connection>(`${c(name)}/applications/${encodeURIComponent(job)}`, { method: 'POST', body })
   },
+  /** A CV draft to edit; `tailored` has a model suit it to the ad (demos replay for free). */
+  cvDraft: (name: string, job: string, tailored: boolean) =>
+    json<CVDraft>('POST', `${c(name)}/applications/${encodeURIComponent(job)}/cv-draft?tailored=${tailored}`),
   decline: (name: string, job: string) =>
     json<Connection>('POST', `${c(name)}/applications/${encodeURIComponent(job)}/decline`),
   ownApplicationFileUrl: (name: string, job: string, fileId: number) =>

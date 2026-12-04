@@ -1,0 +1,79 @@
+{
+  "model": "hand-written placeholder, not a model answer: re-record with --record",
+  "answer": {
+    "summary": "Data scientist with six years in retail and logistics analytics, building forecasting and pricing models in Python and SQL and running A/B tests. Works closely with commercial teams so that models are actually used.",
+    "roles": [
+      {
+        "role": "R1",
+        "bullets": [
+          {
+            "text": "Built a LightGBM demand forecasting model for 4,000 products across 120 stores, reducing forecast error by 18% against a moving-average baseline.",
+            "evidence": [
+              "E1",
+              "E2"
+            ]
+          },
+          {
+            "text": "Designed and analysed A/B tests of pricing and promotion changes, from power analysis to the final recommendation.",
+            "evidence": [
+              "E3"
+            ]
+          },
+          {
+            "text": "Maintain 60 dbt models in Snowflake that feed the commercial dashboards.",
+            "evidence": [
+              "E4"
+            ]
+          },
+          {
+            "text": "Mentor two junior data scientists and run the team's monthly code review session.",
+            "evidence": [
+              "E5"
+            ]
+          }
+        ]
+      },
+      {
+        "role": "R2",
+        "bullets": [
+          {
+            "text": "Developed a churn model for business customers with scikit-learn and presented the results to the sales leadership.",
+            "evidence": [
+              "E6",
+              "E7"
+            ]
+          },
+          {
+            "text": "Built Tableau dashboards on delivery performance used by 40 regional managers.",
+            "evidence": [
+              "E9"
+            ]
+          },
+          {
+            "text": "Automated weekly reporting with Airflow and Python, saving about a day of analyst time per week.",
+            "evidence": [
+              "E8"
+            ]
+          }
+        ]
+      }
+    ],
+    "skills": [
+      "demand forecasting",
+      "time series forecasting",
+      "python",
+      "sql",
+      "a/b testing",
+      "statistics",
+      "stakeholder communication",
+      "dbt",
+      "snowflake",
+      "retail analytics",
+      "mentoring",
+      "lightgbm",
+      "spark",
+      "deep learning",
+      "pytorch"
+    ]
+  }
+}

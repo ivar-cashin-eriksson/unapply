@@ -732,6 +732,35 @@ describe('a listing', () => {
     expect(await screen.findByText('Your application is sent to Fjord Grocery ApS.')).toBeInTheDocument()
   })
 
+  it('drafts a CV to edit, and sends it as CV.md', async () => {
+    approved()
+    vi.spyOn(api, 'listing').mockResolvedValue(listing())
+    vi.spyOn(api, 'connections').mockResolvedValue([progressed('requested')])
+    const apply = vi.spyOn(api, 'apply').mockResolvedValue(progressed('applied'))
+    const draft = vi
+      .spyOn(api, 'cvDraft')
+      .mockRejectedValueOnce(new ApiError(403, 'paid calls are off'))
+      .mockResolvedValue({ markdown: '# John Doe\n', model: null, problems: [] })
+    const { user } = renderApp('/candidates/john-doe/jobs/board-fjord-grocery')
+
+    const asked = await screen.findByRole('region', { name: 'Asked to apply' })
+    await user.click(within(asked).getByRole('button', { name: 'Draft one for this job' }))
+    expect(await within(asked).findByText("Couldn't draft a CV")).toBeInTheDocument()
+    expect(draft).toHaveBeenLastCalledWith('john-doe', 'board-fjord-grocery', true)
+
+    await user.click(within(asked).getByRole('button', { name: 'Draft a CV' }))
+    expect(draft).toHaveBeenLastCalledWith('john-doe', 'board-fjord-grocery', false)
+    const text = await within(asked).findByLabelText('Your CV draft')
+    expect(text).toHaveValue('# John Doe\n')
+    await user.type(text, 'Edited by me.')
+    // The draft alone is enough to apply with.
+    await user.click(within(asked).getByRole('button', { name: 'Apply' }))
+    const [, , letter, files] = apply.mock.calls[0]
+    expect(letter).toBe('')
+    expect(files.map((f) => f.name)).toEqual(['CV.md'])
+    expect(files[0].size).toBe('# John Doe\nEdited by me.'.length)
+  })
+
   it('declines, and says why an answer was refused', async () => {
     approved()
     vi.spyOn(api, 'listing').mockResolvedValue(listing())

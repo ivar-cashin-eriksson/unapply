@@ -704,6 +704,14 @@ test('reveal, request and apply: John Doe applies to one job and declines anothe
   const asked = page.getByRole('region', { name: 'Asked to apply' })
   await expect(asked).toContainText('Fjord Grocery ApS asks you to apply')
   await expect(asked.getByRole('button', { name: 'Apply' })).toBeDisabled()
+  // A CV drafted for this job (John's recorded one), then discarded for the plain one.
+  await asked.getByRole('button', { name: 'Draft one for this job' }).click()
+  await expect(asked.getByLabel('Your CV draft')).toHaveValue(/# John Doe[\s\S]*18% against/)
+  await shot(page, '22b-job-listing-cv-draft', { fullPage: false })
+  await asked.getByRole('button', { name: 'Discard draft' }).click()
+  await asked.getByRole('button', { name: 'Draft a CV' }).click()
+  await expect(asked.getByLabel('Your CV draft')).toHaveValue(/# John Doe[\s\S]*## Skills/)
+  await asked.getByRole('button', { name: 'Discard draft' }).click()
   await asked.getByLabel('Cover letter').fill('Dear Fjord Grocery, I would love to build your demand forecasts.')
   await asked.getByLabel('Files').setInputFiles({
     name: 'john-doe-cv.md',

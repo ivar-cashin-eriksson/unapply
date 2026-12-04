@@ -1,0 +1,75 @@
+{
+  "model": "hand-written placeholder, not a model answer: re-record with --record",
+  "answer": {
+    "summary": "Lead data scientist with demand forecasting in production at an online grocer, price experiments and an MSc in Statistics.",
+    "roles": [
+      {
+        "role": "R1",
+        "bullets": [
+          {
+            "text": "Own the demand forecasting system for 15,000 products, retrained daily and in production since 2022; it cut forecast error by 22%.",
+            "evidence": [
+              "E2"
+            ]
+          },
+          {
+            "text": "Design price experiments with the commercial team, from power analysis and sample size to the readout for category managers.",
+            "evidence": [
+              "E5"
+            ]
+          },
+          {
+            "text": "Built the forecasting pipeline in Python and PySpark on Databricks, processing 2 billion order lines.",
+            "evidence": [
+              "E3"
+            ]
+          },
+          {
+            "text": "Added a temporal fusion transformer in PyTorch for promotion weeks, which beat the gradient boosting model on fresh produce.",
+            "evidence": [
+              "E4"
+            ]
+          },
+          {
+            "text": "Write and review the team's SQL models, and mentor three data scientists.",
+            "evidence": [
+              "E6",
+              "E7"
+            ]
+          }
+        ]
+      },
+      {
+        "role": "R2",
+        "bullets": [
+          {
+            "text": "Built credit risk models in Python with scikit-learn and statsmodels, validated with bootstrapped confidence intervals.",
+            "evidence": [
+              "E8"
+            ]
+          },
+          {
+            "text": "Presented model results to the risk committee and wrote model documentation for non-technical readers.",
+            "evidence": [
+              "E9"
+            ]
+          }
+        ]
+      }
+    ],
+    "skills": [
+      "demand forecasting",
+      "time series forecasting",
+      "python",
+      "sql",
+      "statistics",
+      "a/b testing",
+      "stakeholder communication",
+      "grocery retail",
+      "spark",
+      "pyspark",
+      "deep learning",
+      "mentoring"
+    ]
+  }
+}

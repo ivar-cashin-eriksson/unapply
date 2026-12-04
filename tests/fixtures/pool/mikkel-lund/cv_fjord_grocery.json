@@ -1,0 +1,77 @@
+{
+  "model": "hand-written placeholder, not a model answer: re-record with --record",
+  "answer": {
+    "summary": "Senior data scientist with time series prediction in production at an online fashion retailer, split testing of pricing and large-scale data processing.",
+    "roles": [
+      {
+        "role": "R1",
+        "bullets": [
+          {
+            "text": "Built time series prediction models for weekly sales of 9,000 styles that run in production every night.",
+            "evidence": [
+              "E2"
+            ]
+          },
+          {
+            "text": "Ran split testing for checkout and pricing changes on 1.2 million monthly visitors, including sequential testing so tests can stop early.",
+            "evidence": [
+              "E3"
+            ]
+          },
+          {
+            "text": "Present results to the buyers every month.",
+            "evidence": [
+              "E6"
+            ]
+          },
+          {
+            "text": "Wrote the SQL behind the merchandising data mart, about 40 tables.",
+            "evidence": [
+              "E5"
+            ]
+          },
+          {
+            "text": "Moved feature jobs from pandas to Apache Spark, cutting the nightly run from five hours to forty minutes.",
+            "evidence": [
+              "E4"
+            ]
+          }
+        ]
+      },
+      {
+        "role": "R2",
+        "bullets": [
+          {
+            "text": "Trained deep neural networks for electricity load prediction with Keras.",
+            "evidence": [
+              "E8"
+            ]
+          },
+          {
+            "text": "Applied statistics for client reports: regression, survival models and bootstrapping.",
+            "evidence": [
+              "E9"
+            ]
+          },
+          {
+            "text": "Used Python 3 and SQL for client projects in retail and energy.",
+            "evidence": [
+              "E7"
+            ]
+          }
+        ]
+      }
+    ],
+    "skills": [
+      "time series forecasting",
+      "python",
+      "sql",
+      "statistics",
+      "a/b testing",
+      "stakeholder communication",
+      "e-commerce",
+      "spark",
+      "deep learning"
+    ]
+  }
+}
