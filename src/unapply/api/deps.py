@@ -29,7 +29,7 @@ from unapply.llm import (
 from unapply.schemas import Profile
 
 # Makes the client for a purpose ("extract", "estimate", "questions", "rubric",
-# "match" or "ask"), allowed to call or not. Tests pass a fake.
+# "match", "ask" or "cv"), allowed to call or not. Tests pass a fake.
 LLMFactory = Callable[[str, bool], StructuredLLM]
 
 
@@ -39,8 +39,8 @@ def claude(purpose: str, allow: bool) -> StructuredLLM:
     Parameters
     ----------
     purpose : str
-        "extract", "estimate", "questions", "rubric", "match" or "ask" (questions
-        about a revealed candidate).
+        "extract", "estimate", "questions", "rubric", "match", "ask" (questions
+        about a revealed candidate) or "cv" (a CV tailored to a job ad).
     allow : bool
         Whether the client may make paid calls.
 

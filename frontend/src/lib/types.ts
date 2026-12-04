@@ -861,3 +861,10 @@ export interface AskOptions {
 /** The longest question and the most earlier turns the API takes. */
 export const MAX_QUESTION_CHARS = 500
 export const MAX_HISTORY = 10
+
+/** A drafted CV in Markdown, not stored anywhere; `model` is null for the plain template. */
+export interface CVDraft {
+  markdown: string
+  model: string | null
+  problems: string[]
+}

@@ -300,11 +300,19 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   Own levels only; no model is called and nothing is stored.
 - **Hiring** (`/jobs/<name>/candidates/<profile id>/reveal`,
   `.../request-application`, `.../files/<id>`; `/candidates/<name>/applications/<job>`,
-  `.../decline`, `/candidates/<name>/contact`): reveal a connected candidate (quota,
+  `.../decline`, `.../cv-draft`, `/candidates/<name>/contact`): reveal a connected candidate (quota,
   charge intent, audit log entry), ask a revealed one to apply (refused before a
   reveal), apply with a letter and files (PDF, Word, Markdown, text; up to 5 of 10
   MB, kept in the database) or decline, download application files, and the
   candidate's contact details (from the CV for demo candidates).
+- **CV drafts** (`POST /candidates/<name>/applications/<job>/cv-draft`): once asked
+  to apply, the candidate drafts a CV in Markdown from their reviewed profile
+  (skills by name only), either from a plain template or, with `?tailored=true`,
+  written by a model to suit the job ad. They edit it, and it is sent with their
+  application as `CV.md`. The model never sees contact details, the rubric or the
+  assessment. Nothing is stored. Tailoring is a paid call, except for the demo
+  drafts: John Doe for Fjord Grocery and Lynfjord Power, Astrid Holm and Mikkel
+  Lund for Fjord Grocery.
 - **Messages** (`/jobs/<name>/candidates/<profile id>/messages`,
   `/candidates/<name>/messages`, `/candidates/<name>/messages/<job>`, each thread
   with `.../read`): a thread per revealed candidate and job, oldest first. Before a
@@ -502,6 +510,7 @@ didn't opt in get the same answer. The server's instructions to the agent are in
 | `uv run unapply mcp acme` | Serve a job's matching agent over MCP (stdio), scoped to the candidates who opted in |
 | `uv run unapply audit acme` | List a job's rankings from the audit log and check that each reproduces |
 | `uv run unapply ask astrid-holm production --replay tests/fixtures/pool/astrid-holm/ask_production.json` | Ask a demo question about a pool candidate, as an employer does after a reveal (`--allow-api --record FILE` records a real answer) |
+| `uv run unapply cv john_doe fjord_grocery --replay tests/fixtures/john_doe/cv_fjord_grocery.json` | Draft a demo candidate's CV tailored to a demo job's ad (`--allow-api --record FILE` records a real answer) |
 | `uv run unapply evaluate` | Rank the synthetic pool with both scorers and compare with its intended ranking (`--reference FILE` for another; repeat it for several people and their agreement; `--job NAME` for a job's stored ranking; `--sheet FILE` writes a blank reference to fill in) |
 | `uv run unapply review export data/me/profile.json --sheet data/me/review.yaml` | Write a review sheet: set your levels, remove or add skills, approve |
 | `uv run unapply review apply data/me/profile.json data/me/review.yaml --out data/me/profile.reviewed.json` | Apply the edited sheet |

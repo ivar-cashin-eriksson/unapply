@@ -161,6 +161,9 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   sees and downloads the application. Progress is stored per candidate and job
   (`job_progress`, `application_files`, migration `0008`). The early intents stay
   as history.
+- Done (issue #29, `src/unapply/jobs/cv.py`): a candidate asked to apply can draft a
+  CV from their reviewed profile, from a template or tailored to the ad by a model,
+  edit it and send it as `CV.md`. Demo candidates have recorded tailored drafts.
 - Done (issue #81): **Decline** on any card, at any step, takes the candidate off
   the shortlist; they are folded away at the end under "Declined by you", where the
   employer can undo it. The candidate stays connected, nothing else changes, and

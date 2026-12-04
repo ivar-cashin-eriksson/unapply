@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Download,
   Eye,
+  FileText,
   IdCard,
   Link2,
   Link2Off,
@@ -20,6 +21,7 @@ import {
   Send,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react'
@@ -1148,17 +1150,37 @@ function ApplicationCard({
   const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState<'apply' | 'decline' | null>(null)
   const [error, setError] = useState<unknown>(null)
+  // The drafted CV being edited, sent as CV.md; null while there is none.
+  const [cv, setCv] = useState<string | null>(null)
+  const [drafting, setDrafting] = useState<'plain' | 'tailored' | null>(null)
+  const [draftError, setDraftError] = useState<unknown>(null)
   const letterId = useId()
   const filesId = useId()
+  const cvId = useId()
   const p = connection.progress
   if (!p) return null
+
+  const attached = cv?.trim() ? [...files, new File([cv], 'CV.md', { type: 'text/markdown' })] : files
+  const empty = !letter.trim() && attached.length === 0
+
+  async function draft(kind: 'plain' | 'tailored') {
+    setDrafting(kind)
+    setDraftError(null)
+    try {
+      setCv((await api.cvDraft(candidate, connection.job, kind === 'tailored')).markdown)
+    } catch (e) {
+      setDraftError(e)
+    } finally {
+      setDrafting(null)
+    }
+  }
 
   async function answer(choice: 'apply' | 'decline') {
     setBusy(choice)
     setError(null)
     try {
       if (choice === 'apply') {
-        await api.apply(candidate, connection.job, letter, files)
+        await api.apply(candidate, connection.job, letter, attached)
         toast.success(`Your application is sent to ${company}.`)
       } else {
         await api.decline(candidate, connection.job)
@@ -1250,11 +1272,51 @@ function ApplicationCard({
           />
           <p className="text-xs text-muted-foreground">PDF, Word, Markdown or text; up to 5 files of 10 MB.</p>
         </div>
+        <div className="space-y-1.5">
+          {cv === null ? (
+            <>
+              <p className="font-medium">No CV at hand?</p>
+              <p className="text-xs text-muted-foreground">
+                Draft one from your profile to edit here. Tailored to the ad, a model writes it from
+                your profile and the ad.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" disabled={drafting !== null} onClick={() => draft('plain')}>
+                  {drafting === 'plain' ? <Loader2 className="animate-spin" aria-hidden /> : <FileText aria-hidden />}
+                  Draft a CV
+                </Button>
+                <Button variant="outline" size="sm" disabled={drafting !== null} onClick={() => draft('tailored')}>
+                  {drafting === 'tailored' ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
+                  Draft one for this job
+                </Button>
+              </div>
+              <ErrorAlert error={draftError} title="Couldn't draft a CV" />
+            </>
+          ) : (
+            <>
+              <Label htmlFor={cvId}>Your CV draft</Label>
+              <Textarea
+                id={cvId}
+                value={cv}
+                rows={14}
+                className="max-h-96 font-mono text-xs"
+                onChange={(e) => setCv(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Check every line before sending: it is your CV. It is sent with your application as
+                CV.md, and not saved until then.
+              </p>
+              <Button variant="ghost" size="sm" onClick={() => setCv(null)}>
+                <X aria-hidden /> Discard draft
+              </Button>
+            </>
+          )}
+        </div>
         <ErrorAlert error={error} title="Couldn't send your answer" />
         <div className="flex flex-wrap gap-2">
-          <WhyDisabled reason={!letter.trim() && files.length === 0 && 'Write a cover letter or add a file first'}>
+          <WhyDisabled reason={empty && 'Write a cover letter or add a file first'}>
             <Button
-              disabled={busy !== null || (!letter.trim() && files.length === 0)}
+              disabled={busy !== null || empty}
               onClick={() => answer('apply')}
             >
               {busy === 'apply' ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}

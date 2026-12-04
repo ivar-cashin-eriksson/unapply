@@ -259,6 +259,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     _add_model_options(ask_pool)
 
+    cv = commands.add_parser(
+        "cv",
+        help="Draft a demo candidate's CV tailored to a demo job's ad, to record "
+        "the model's answer.",
+    )
+    cv.add_argument(
+        "candidate",
+        help="john_doe, or a candidate's folder in the pool, such as astrid-holm.",
+    )
+    cv.add_argument(
+        "job", help="A folder in tests/fixtures/jobs, such as kornmod_foods."
+    )
+    _add_model_options(cv)
+
     evaluate = commands.add_parser(
         "evaluate",
         help="Rank a synthetic candidate pool with each scorer and compare the "
@@ -391,6 +405,8 @@ def _run(args: argparse.Namespace) -> int:
         return _evaluate(args)
     if args.command == "ask":
         return _ask(args)
+    if args.command == "cv":
+        return _cv(args)
     if args.command == "ingest":
         return _ingest(args)
     if args.command == "review":
@@ -980,6 +996,41 @@ def _ask(args: argparse.Namespace) -> int:
         print(f"  [{quote.source}] {quote.quote}")
     for problem in answer.problems:
         print(f"  problem: {problem}")
+    return 0
+
+
+def _cv(args: argparse.Namespace) -> int:
+    from unapply.app import demo
+    from unapply.evaluation import load_pool
+    from unapply.jobs.cv import tailor_cv
+    from unapply.jobs.hiring import contact_from_cv
+
+    # Before anything else, so a refused paid call costs no time.
+    llm = _llm(args)
+    ad = demo.FIXTURES / "jobs" / args.job / "ad.md"
+    if not ad.is_file():
+        print(f"No job {args.job!r} in the fixtures.", file=sys.stderr)
+        return 2
+    if args.candidate == "john_doe":
+        # His profile as the demo leaves it after the review.
+        draft = extract_profile(
+            load_path(demo.FIXTURE / "material"), demo.demo_llm("extract")
+        ).profile
+        profile = apply_review_sheet(draft, demo.john_review_sheet(draft))
+        folder = demo.FIXTURE
+    else:
+        pool = load_pool()
+        if args.candidate not in pool.candidates:
+            print(f"No candidate {args.candidate!r} in the pool.", file=sys.stderr)
+            return 2
+        profile = pool.candidates[args.candidate].profile
+        folder = demo.FIXTURES / "pool" / args.candidate
+    material = (folder / "material" / "cv.md").read_text(encoding="utf-8")
+    contact = contact_from_cv(material, args.candidate)
+    drafted = tailor_cv(profile, contact, ad.read_text(encoding="utf-8"), llm)
+    print(drafted.markdown)
+    for problem in drafted.problems:
+        print(f"problem: {problem}")
     return 0
 
 
