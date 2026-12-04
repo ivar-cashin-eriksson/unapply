@@ -151,6 +151,8 @@ export const api = {
   discardQuestions: (name: string) => json<void>('DELETE', `${c(name)}/questions`),
   answer: (name: string, answers: Answers) =>
     json<{ answered: number }>('POST', `${c(name)}/answers`, answers),
+  editAnswer: (name: string, id: number, answer: string) =>
+    json<Questions>('PUT', `${c(name)}/answers/${id}`, { answer }),
   demoAnswers: (name: string) => json<Answers>('GET', `${c(name)}/demo/answers`),
   profile: (name: string) => json<CandidateProfile>('GET', `${c(name)}/profile`),
   dashboard: (name: string) => json<Dashboard>('GET', `${c(name)}/dashboard`),

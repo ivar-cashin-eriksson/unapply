@@ -489,13 +489,42 @@ describe('questions', () => {
     openQuestions(
       questions({
         waiting: [],
-        answered: [{ skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' }],
+        answered: [{ id: 1, skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' }],
       }),
       ['extracted', 'approved', 'interviewed'],
     )
     expect(await screen.findByText('Lots of it.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ask me more questions' })).toBeInTheDocument()
     expect(screen.getByText(/You can ask for that assessment at any time/)).toBeInTheDocument()
+  })
+
+  it('edits an earlier answer', async () => {
+    const answered = { id: 4, skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' as const }
+    const edit = vi
+      .spyOn(api, 'editAnswer')
+      .mockResolvedValue(questions({ waiting: [], answered: [{ ...answered, answer: 'Daily, in BigQuery.' }] }))
+    const { user } = openQuestions(questions({ waiting: [], answered: [answered] }), ['approved', 'interviewed'])
+    const open = () => user.click(screen.getByRole('button', { name: 'Edit your answer about sql' }))
+
+    await screen.findByText('Lots of it.')
+    await open()
+    const field = screen.getByRole('textbox', { name: 'About SQL?' })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await user.clear(field)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await user.type(field, 'Never mind')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Lots of it.')).toBeInTheDocument()
+    expect(edit).not.toHaveBeenCalled()
+
+    await open()
+    expect(screen.getByRole('textbox', { name: 'About SQL?' })).toHaveValue('Lots of it.')
+    await user.clear(screen.getByRole('textbox', { name: 'About SQL?' }))
+    await user.type(screen.getByRole('textbox', { name: 'About SQL?' }), 'Daily, in BigQuery.')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(edit).toHaveBeenCalledWith('john-doe', 4, 'Daily, in BigQuery.')
+    expect(await screen.findByText('Daily, in BigQuery.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
   it('waits for an approved profile', async () => {

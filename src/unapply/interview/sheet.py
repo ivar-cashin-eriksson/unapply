@@ -2,7 +2,8 @@
 
 `export_interview_sheet` writes the questions; `apply_interview_sheet` adds the answers
 to the profile as the candidate's own statements, each keeping its question, and
-clears the estimates they make outdated.
+clears the estimates they make outdated. `replace_answer` changes an answer given
+before, in the same way.
 """
 
 from __future__ import annotations
@@ -154,6 +155,70 @@ def apply_interview_sheet(profile: Profile, sheet_text: str) -> tuple[Profile, i
         }
     )
     return Profile.model_validate(updated.model_dump()), len(answered)
+
+
+def replace_answer(
+    profile: Profile, skill: str, question: str, old: str, new: str
+) -> Profile:
+    """Replace an earlier answer in the profile.
+
+    Parameters
+    ----------
+    profile : Profile
+        The profile the answer was added to.
+    skill : str
+        The skill the question asked about.
+    question : str
+        The question.
+    old : str
+        The answer as it is now.
+    new : str
+        The new answer; not blank.
+
+    Returns
+    -------
+    Profile
+        The profile with the answer's evidence quoting `new`, under the same id.
+        The skill loses its estimate and the profile its claim support, until
+        estimated again.
+
+    Raises
+    ------
+    InterviewError
+        If the profile doesn't hold that answer, such as after it was extracted
+        again.
+    """
+    interviews = {s.id for s in profile.sources if s.kind == SourceKind.INTERVIEW}
+    target = profile.skill(skill)
+    linked = set(target.evidence_ids) if target else set()
+    locator = " ".join(question.split())
+    found = next(
+        (
+            e
+            for e in profile.evidence
+            if e.id in linked
+            and e.source_id in interviews
+            and e.locator == locator
+            and e.quote == old.strip()
+        ),
+        None,
+    )
+    if found is None:
+        raise InterviewError(f"the profile doesn't hold this answer about {skill}")
+    updated = profile.model_copy(
+        update={
+            "evidence": [
+                e.model_copy(update={"quote": new.strip()}) if e.id == found.id else e
+                for e in profile.evidence
+            ],
+            "skills": [
+                s.model_copy(update={"estimate": None}) if s.name == skill else s
+                for s in profile.skills
+            ],
+            "claim_support": None,
+        }
+    )
+    return Profile.model_validate(updated.model_dump())
 
 
 def _parse(sheet_text: str) -> _Sheet:

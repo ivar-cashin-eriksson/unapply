@@ -24,6 +24,7 @@ from unapply.api.models import (
     CandidateProfile,
     CandidateSettings,
     CandidateSummary,
+    EditedAnswer,
     ExperienceEdit,
     Extraction,
     MaterialFile,
@@ -49,7 +50,11 @@ from unapply.interview.questions import (
     select_topics,
     write_questions,
 )
-from unapply.interview.sheet import apply_interview_sheet
+from unapply.interview.sheet import (
+    InterviewError,
+    apply_interview_sheet,
+    replace_answer,
+)
 from unapply.llm import LLMError, StructuredLLM
 from unapply.matching.filters import experience_kind
 from unapply.review import apply_review_sheet, export_review_sheet
@@ -318,16 +323,48 @@ def answer_questions(
     ctx.repo.record_answers(name, body.answers)
     ctx.repo.save_pending_questions(name, None)
     ctx.repo.save_profile(name, updated, "interviewed")
-    settings = ctx.repo.settings(name)
-    if may_call(settings, allow_api):
-        try:
-            estimator = ctx.model(settings, "estimate", allow_api, updated)
-            assessed = assess(updated, estimator, skills_without_estimate(updated))
-            ctx.repo.save_profile(name, assessed, "assessed")
-        except LLMError:
-            # The answers are saved; the assessment is updated next time.
-            log.warning("assessment after answers failed for %s", name, exc_info=True)
+    _assess_answers(ctx, name, updated, allow_api)
     return AnswerResult(answered=n)
+
+
+@router.put("/{name}/answers/{question_id}")
+def edit_answer(
+    name: str,
+    question_id: int,
+    body: EditedAnswer,
+    ctx: Ctx,
+    allow_api: AllowAPI = False,
+) -> Questions:
+    """Change an answer given before.
+
+    The new text replaces the old one in the profile, next to the same question.
+    The assessment of that skill is updated as after answering. Sending the same
+    text changes nothing.
+    """
+    profile = _need_profile(ctx, name)
+    answer = body.answer.strip()
+    if not answer:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "The answer can't be empty."
+        )
+    answered = {q["id"]: q for q in ctx.repo.answered_questions(name)}
+    old = answered.get(question_id)
+    if old is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such answer.")
+    if answer == old["answer"]:
+        return questions(ctx, name)
+    try:
+        updated = replace_answer(
+            profile, old["skill"], old["text"], old["answer"], answer
+        )
+    except InterviewError as e:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This answer is no longer in your profile."
+        ) from e
+    ctx.repo.edit_answer(name, question_id, answer)
+    ctx.repo.save_profile(name, updated, "interviewed")
+    _assess_answers(ctx, name, updated, allow_api)
+    return questions(ctx, name)
 
 
 @router.get("/{name}/profile")
@@ -464,6 +501,7 @@ def questions(ctx: Context, name: str) -> Questions:
         ],
         answered=[
             AnsweredQuestion(
+                id=q["id"],
                 skill=q["skill"],
                 text=q["text"],
                 answer=q["answer"],
@@ -472,6 +510,20 @@ def questions(ctx: Context, name: str) -> Questions:
             for q in ctx.repo.answered_questions(name)
         ],
     )
+
+
+def _assess_answers(ctx: Context, name: str, profile: Profile, allow: bool) -> None:
+    """Estimate the skills whose answers changed, if model calls are allowed."""
+    settings = ctx.repo.settings(name)
+    if not may_call(settings, allow):
+        return
+    try:
+        estimator = ctx.model(settings, "estimate", allow, profile)
+        assessed = assess(profile, estimator, skills_without_estimate(profile))
+        ctx.repo.save_profile(name, assessed, "assessed")
+    except LLMError:
+        # The answers are saved; the assessment is updated next time.
+        log.warning("assessment after answers failed for %s", name, exc_info=True)
 
 
 def assess(profile: Profile, llm: StructuredLLM, names: set[str] | None) -> Profile:

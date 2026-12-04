@@ -196,7 +196,7 @@ uv run unapply app
 Opens the app in your browser, with two sides switched in the sidebar:
 
 - **Candidate:** upload material, review the extracted profile, answer follow-up
-  questions and see the result. The assessment runs in the background and is never
+  questions (earlier answers can be edited) and see the result. The assessment runs in the background and is never
   shown to candidates; **Developer view** adds an internal Assessment page.
 - **Employer:** paste a job ad, extract a rubric (hard filters and weighted criteria,
   each quoting the ad), edit and approve it. Candidates never see rubrics.
@@ -239,8 +239,8 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   that candidate's folder; any path in the name is refused, 404), extract a
   draft profile, read and save the review form (with awards and certifications,
   and notes about the candidate as a person; a new one has no id; a form without
-  `personal_notes` leaves them as they are), prepare and answer questions, and
-  read the profile. Candidate routes never return the assessment.
+  `personal_notes` leaves them as they are), prepare and answer questions, edit an
+  earlier answer (`PUT /candidates/<name>/answers/<id>`), and read the profile. Candidate routes never return the assessment.
 - **Jobs** (`/jobs`): create with the ad, extract a rubric, read any version and
   save the recruiter's edit (any change raises the version). `/jobs?employer=<company>`
   lists one company's jobs, and `/employers` the companies with their jobs (the
