@@ -19,7 +19,7 @@ import { Overview } from '@/pages/employer/Overview'
 import { Rubric } from '@/pages/employer/Rubric'
 import { Shortlist } from '@/pages/employer/Shortlist'
 
-/** The app's pages. A router around it (BrowserRouter, or MemoryRouter in tests) is needed. */
+/** The app's pages. A data router around it (browser, or in memory in tests) is needed. */
 export function AppRoutes() {
   return (
     <TooltipProvider>

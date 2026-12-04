@@ -8,6 +8,7 @@ import { CategoryDot } from '@/components/CategoryColour'
 import { Field, LinesInput, ListInput, Quotes, WorkModes } from '@/components/fields'
 import { LevelPicker } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
+import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -70,6 +71,10 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
   const [form, setForm] = useState<ReviewForm>(initial)
   const [error, setError] = useState<unknown>(null)
   const [saving, setSaving] = useState(false)
+  // The form as last loaded or saved: anything else is lost by leaving.
+  const [stored, setStored] = useState<ReviewForm>(initial)
+  // Not while saving, which ends by going on to the questions.
+  const dirty = !saving && JSON.stringify(form) !== JSON.stringify(stored)
   const navigate = useNavigate()
   // The profile page links here with `?tab=` and, for one skill, `?skill=`.
   const [params] = useSearchParams()
@@ -93,6 +98,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
     setError(null)
     try {
       const saved = await api.saveReview(name, form)
+      setStored(form)
       const approved = saved.approved_by_candidate_at !== null
       toast.success(approved ? 'Profile approved.' : "Saved. Approve your profile when it's right.")
       await refresh()
@@ -106,6 +112,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
 
   return (
     <>
+      <UnsavedGuard dirty={dirty} what="Your changes" side="candidate" account={name} />
       <PageHeader
         title="Review your profile"
         actions={

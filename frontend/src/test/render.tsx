@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
-import { MemoryRouter, useLocation } from 'react-router'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 
 import { AppRoutes } from '@/App'
 
@@ -19,11 +19,13 @@ export function renderApp(path: string) {
   const onChange = (p: string) => {
     current = p
   }
-  const result = render(
-    <MemoryRouter initialEntries={[path]}>
+  const element = (
+    <>
       <AppRoutes />
       <LocationProbe onChange={onChange} />
-    </MemoryRouter>,
+    </>
   )
+  const router = createMemoryRouter([{ path: '*', element }], { initialEntries: [path] })
+  const result = render(<RouterProvider router={router} />)
   return { user, ...result, location: () => current }
 }
