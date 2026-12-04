@@ -196,13 +196,20 @@ instead of the database:
 uv run unapply app
 ```
 
-Opens the app in your browser, with two sides switched in the sidebar:
+Opens the app in your browser, with three sides switched in the sidebar:
 
 - **Candidate:** upload material, review the extracted profile, answer follow-up
   questions (earlier answers can be edited) and see the result. The assessment runs in the background and is never
   shown to candidates; **Developer view** adds an internal Assessment page.
 - **Employer:** paste a job ad, extract a rubric (hard filters and weighted criteria,
   each quoting the ad), edit and approve it. Candidates never see rubrics.
+- **Developer:** a read-only look into the database the API uses
+  (`UNAPPLY_DATABASE_URL`): the **skill taxonomy** (search a skill, its relations and
+  graph, how much it is used, skill names it doesn't know, whether the database copy
+  is behind `config/skills.yaml`), **candidates** (levels, estimates, claim support,
+  history, questions), **jobs** (rubric versions, matches and reasons, inferred
+  estimates, audit log) and the raw **tables**. It never writes or calls a model. It
+  shows the assessment and who candidates are, so it is for developers only.
 
 Candidates are kept in `data/<name>/` and jobs in `data/jobs/<name>/`, each with a
 copy after every step. Paid API calls stay off until you turn on the toggle in the
