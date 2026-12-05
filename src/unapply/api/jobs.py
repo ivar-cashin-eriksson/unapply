@@ -81,7 +81,10 @@ def set_ad(name: str, body: JobAd, ctx: Ctx) -> JobSummary:
                 "The demo's ad is fixed, so the recorded answer fits it; only its "
                 "vacancies and closing date can change.",
             )
-        changed = body.model_dump(mode="json", include={"vacancies", "closes_on"})
+        changed = body.model_dump(
+            mode="json",
+            include={"vacancies", "closes_on", "salary_max", "salary_currency"},
+        )
     else:
         changed = body.model_dump(mode="json")
     ctx.repo.save_job_settings(name, {**settings, **changed})
@@ -193,6 +196,8 @@ def summary(ctx: Context, name: str) -> JobSummary:
         title=settings.get("title") or (job.title if job else None),
         vacancies=job.vacancies if job else settings.get("vacancies", 1),
         closes_on=closing_date(settings),
+        salary_max=settings.get("salary_max"),
+        salary_currency=settings.get("salary_currency"),
     )
     return JobSummary(
         name=name,

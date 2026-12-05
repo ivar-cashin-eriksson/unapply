@@ -14,7 +14,13 @@ from pydantic import BaseModel, Field
 
 from unapply.jobs.ask import MAX_HISTORY, MAX_QUESTION_CHARS, Turn
 from unapply.jobs.board import Listing, ListingCounts
-from unapply.jobs.hiring import ApplicationFile, Contact, Progress, Stage
+from unapply.jobs.hiring import (
+    ApplicationFile,
+    Contact,
+    InvitationAnswer,
+    Progress,
+    Stage,
+)
 from unapply.jobs.messages import MAX_MESSAGE_CHARS, Message
 from unapply.matching.filters import (
     ExperienceKind,
@@ -591,6 +597,11 @@ class JobAd(BaseModel):
         How many people the job hires, 1 or more; shown to candidates.
     closes_on : date or None
         The day the job closes, shown to candidates; None for no closing date.
+    salary_max : int or None
+        The highest yearly gross salary the job pays, in `salary_currency`. Not
+        shown to candidates; a search doesn't find those who want more.
+    salary_currency : str or None
+        ISO 4217 code of `salary_max`, such as "DKK".
     """
 
     ad: str
@@ -598,6 +609,8 @@ class JobAd(BaseModel):
     title: str | None = None
     vacancies: int = Field(default=1, ge=1, le=1000)
     closes_on: date | None = None
+    salary_max: int | None = Field(default=None, ge=0)
+    salary_currency: str | None = Field(default=None, max_length=3)
 
 
 class JobSummary(BaseModel):
@@ -1086,3 +1099,92 @@ class AskOptions(BaseModel):
     """
 
     suggested: list[str]
+
+
+class FoundCandidate(AnonymousCandidate):
+    """A candidate an employer's search found: anonymous until revealed.
+
+    Parameters
+    ----------
+    progress : EmployerProgress
+        "connected" stage before a reveal (they haven't connected), "revealed"
+        after.
+    contact : Contact or None
+        Their name and contact details, once revealed; None before.
+    rank : int or None
+        Their place, if the search ranked against the rubric.
+    total : float or None
+        Their total on the rubric, from 0 to 1, likewise.
+    invitation_answer : {"connected", "declined"} or None
+        What they answered the invitation, if they did.
+    invited_at : datetime or None
+        When the employer first wrote to them.
+    """
+
+    progress: EmployerProgress
+    contact: Contact | None = None
+    rank: int | None = None
+    total: float | None = None
+    invited_at: datetime | None = None
+    invitation_answer: InvitationAnswer | None = None
+
+
+class SearchResults(BaseModel):
+    """What a search for candidates found for a job.
+
+    Parameters
+    ----------
+    candidates : list of FoundCandidate
+        Not yet revealed, matching the search: best first if ranked, else by alias.
+    revealed : list of FoundCandidate
+        Revealed from a search and not connected, whatever the search, newest
+        first.
+    ranked : bool
+        Whether they were ranked against the rubric.
+    rubric : Rubric
+        The job's rubric.
+    skills : list of str
+        The rubric's skills, in chart order.
+    skill_categories : dict of str to SkillCategory
+        The category of each that has one.
+    reveal_quota : int
+        How many reveals the job has.
+    reveals_used : int
+        How many are used, on the shortlist and here together.
+    """
+
+    candidates: list[FoundCandidate]
+    revealed: list[FoundCandidate]
+    ranked: bool
+    rubric: Rubric
+    skills: list[str]
+    skill_categories: dict[str, SkillCategory] = Field(default_factory=dict)
+    reveal_quota: int
+    reveals_used: int
+
+
+class Invitation(BaseModel):
+    """An employer who found and revealed a candidate, and asks them to connect.
+
+    Parameters
+    ----------
+    job : str
+        The job's name.
+    listing : Listing or None
+        The job's listing, or None if it is no longer on the board.
+    revealed_at : datetime
+        When the employer revealed the candidate.
+    invited_at : datetime or None
+        When the employer first wrote; None if they haven't yet.
+    answer : {"connected", "declined"} or None
+        What the candidate answered, if they have.
+    unread_messages : int
+        Messages from the employer the candidate hasn't read.
+    """
+
+    job: str
+    listing: Listing | None
+    revealed_at: datetime
+    invited_at: datetime | None = None
+    answer: InvitationAnswer | None = None
+    unread_messages: int = 0

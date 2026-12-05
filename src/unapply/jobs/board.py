@@ -670,8 +670,14 @@ def connect(repo: Repository, candidate: str, job: str) -> Consent:
     if find_listing(repo, job) is None:
         repo.job_settings(job)  # NotFound if there is no such job.
         raise ConnectError(f"job {job!r} isn't on the board yet")
-    existing = repo.consent(candidate, job)
-    return existing or repo.grant_consent(candidate, job)
+    consent = repo.consent(candidate, job) or repo.grant_consent(candidate, job)
+    # Found in a search and already revealed: connecting accepts the invitation.
+    progress = repo.progress(candidate, job)
+    if progress is not None and progress.source == "search":
+        repo.save_progress(
+            progress.model_copy(update={"invitation_answer": "connected"})
+        )
+    return consent
 
 
 def withdraw(repo: Repository, candidate: str, job: str) -> None:

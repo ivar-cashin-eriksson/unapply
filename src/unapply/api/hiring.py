@@ -62,9 +62,10 @@ router = APIRouter(tags=["hiring"])
 def reveal_candidate(
     job: str, profile_id: UUID, ctx: Ctx, response: Response
 ) -> EmployerProgress:
-    """Reveal a connected candidate: their name, contact details and quotes.
+    """Reveal a candidate: their name, contact details and quotes.
 
-    Anyone connected to the job can be revealed: connecting was their consent. No
+    Anyone connected to the job can be revealed: connecting was their consent. So
+    can a candidate a search finds, who turned on being found. No
     payment is taken; a charge intent is recorded where it would be, and the reveal
     goes in the audit log. Limited by the job's reveal quota (409 when used up).
     Revealing again changes nothing (200 instead of 201).

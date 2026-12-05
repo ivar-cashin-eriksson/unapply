@@ -172,7 +172,9 @@ def match_entry(
     )
 
 
-def ranking_entry(job: Job, ranking: list[Ranked], scorers: list[str]) -> AuditEntry:
+def ranking_entry(
+    job: Job, ranking: list[Ranked], scorers: list[str], pool: str = "connected"
+) -> AuditEntry:
     """Make the audit entry for a ranking.
 
     Parameters
@@ -183,6 +185,9 @@ def ranking_entry(job: Job, ranking: list[Ranked], scorers: list[str]) -> AuditE
         The ranking, best first, as shown.
     scorers : list of str
         The names of the scorers that made the matches, "baseline" or "llm".
+    pool : {"connected", "findable"}, optional
+        Whether the ranked candidates had connected, or were found in a search;
+        recorded for the latter.
 
     Returns
     -------
@@ -197,6 +202,7 @@ def ranking_entry(job: Job, ranking: list[Ranked], scorers: list[str]) -> AuditE
         scorer=", ".join(sorted(set(scorers))),
         model=", ".join(sorted({r.match.model for r in ranking})),
         payload={
+            **({"pool": pool} if pool != "connected" else {}),
             "rubric": job.rubric.model_dump(mode="json"),
             "ranking": [
                 {

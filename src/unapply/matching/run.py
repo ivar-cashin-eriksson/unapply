@@ -12,10 +12,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from unapply.db.repository import NotFound, Repository
 from unapply.jobs.board import connected
+from unapply.jobs.discovery import findable
 from unapply.matching.audit import AuditEntry, match_entry, ranking_entry
 from unapply.matching.scoring import MatchResult, Ranked, Scorer, match_candidate, rank
 from unapply.schemas import Job, Profile
@@ -23,6 +24,8 @@ from unapply.schemas import Job, Profile
 # Makes the scorer for one candidate, given their name and settings. Called for
 # every candidate before any is scored, so a refused paid call changes nothing.
 ScorerFor = Callable[[str, dict[str, Any]], Scorer]
+# Which of a job's candidates: those who connected, or those a search may find.
+Pool = Literal["connected", "findable"]
 
 
 class MatchingError(ValueError):
@@ -103,7 +106,10 @@ def approved_job(repo: Repository, name: str) -> Job:
 
 
 def approved_candidates(
-    repo: Repository, names: list[str] | None = None, job: str | None = None
+    repo: Repository,
+    names: list[str] | None = None,
+    job: str | None = None,
+    pool: Pool = "connected",
 ) -> dict[str, Profile]:
     """Read the candidates whose approved profile can be matched.
 
@@ -117,6 +123,9 @@ def approved_candidates(
         one (connected to `job`, if given).
     job : str or None, optional
         Only candidates connected to this job (see `unapply.jobs.board.connected`).
+    pool : {"connected", "findable"}, optional
+        "findable": instead of the connected, those the job's employer may find in
+        a search (see `unapply.jobs.discovery.findable`).
 
     Returns
     -------
@@ -130,7 +139,11 @@ def approved_candidates(
     MatchingError
         If a named candidate has no approved profile, or isn't connected to `job`.
     """
-    allowed = connected(repo, job) if job is not None else None
+    allowed = None
+    if job is not None:
+        allowed = (
+            list(findable(repo, job)) if pool == "findable" else connected(repo, job)
+        )
     named = names is not None
     if names is None:
         names = allowed if allowed is not None else repo.candidate_names()
@@ -154,6 +167,7 @@ def match_job(
     scorer_for: ScorerFor,
     candidates: list[str] | None = None,
     today: date | None = None,
+    pool: Pool = "connected",
 ) -> JobMatching:
     """Match candidates to a job, save the matches and rank them.
 
@@ -171,6 +185,8 @@ def match_job(
         connected to it with an approved profile.
     today : date or None, optional
         The date current roles run to, for years of experience; by default today.
+    pool : {"connected", "findable"}, optional
+        Match the connected candidates, or those an employer's search may find.
 
     Returns
     -------
@@ -186,7 +202,7 @@ def match_job(
         If a scorer would make a paid call that isn't allowed; nothing is saved.
     """
     job = approved_job(repo, job_name)
-    profiles = approved_candidates(repo, candidates, job_name)
+    profiles = approved_candidates(repo, candidates, job_name, pool)
     scorers = {name: scorer_for(name, repo.settings(name)) for name in profiles}
     results = {
         name: match_candidate(profile, job, scorers[name], today)
@@ -197,7 +213,7 @@ def match_job(
         repo.save_match(result.match, audit=entry)
     ranking = rank([r.match for r in results.values()], job.rubric)
     audit = repo.append_audit(
-        ranking_entry(job, ranking, [s.name for s in scorers.values()])
+        ranking_entry(job, ranking, [s.name for s in scorers.values()], pool)
     )
     return JobMatching(job=job, results=results, ranking=ranking, audit=audit)
 

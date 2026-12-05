@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException, status
 from unapply.api.deps import Context, Ctx
 from unapply.api.models import CandidateThread, MessageForm, Thread
 from unapply.jobs.board import find_listing
-from unapply.jobs.hiring import NotOnJob, candidate_on_job
+from unapply.jobs.hiring import NotOnJob, thread_candidate
 from unapply.jobs.messages import (
     BadMessage,
     Message,
@@ -111,7 +111,7 @@ def candidate_read(name: str, job: str, ctx: Ctx) -> Thread:
 
 def _on_job(ctx: Context, job: str, profile_id: UUID) -> str:
     try:
-        return candidate_on_job(ctx.repo, job, profile_id)
+        return thread_candidate(ctx.repo, job, profile_id)
     except NotOnJob as e:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "No such candidate connected to this job."

@@ -541,6 +541,30 @@ class ProgressRow(Base):
     answer: Mapped[str | None] = mapped_column(String(16))
     answered_at: Mapped[datetime | None] = mapped_column(DateTime)
     letter: Mapped[str] = mapped_column(Text, default="")
+    # "connected" or "search" (`Source`): how the employer came to reveal them.
+    source: Mapped[str] = mapped_column(
+        String(16), default="connected", server_default="connected"
+    )
+    invited_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # "connected" or "declined".
+    invitation_answer: Mapped[str | None] = mapped_column(String(16))
+
+
+class DiscoverabilityRow(Base):
+    """A candidate's choice to be found by employers (`unapply.jobs.discovery`).
+
+    One row once they turn it on; turning it off keeps the row, with when.
+    """
+
+    __tablename__ = "discoverability"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete=CASCADE), primary_key=True
+    )
+    # `DiscoveryCriteria`, JSON-ready.
+    criteria: Mapped[dict[str, Any]] = mapped_column()
+    enabled_at: Mapped[datetime] = mapped_column(DateTime)
+    disabled_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class DeclineRow(Base):

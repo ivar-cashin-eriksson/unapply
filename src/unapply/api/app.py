@@ -11,6 +11,7 @@ from unapply.api import (
     ask,
     board,
     candidates,
+    discovery,
     hiring,
     internal,
     jobs,
@@ -104,6 +105,7 @@ def create_app(
         board.router,
         hiring.router,
         messages.router,
+        discovery.router,
         ask.router,
         skills.router,
     ):
