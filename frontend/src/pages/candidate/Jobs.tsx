@@ -1052,22 +1052,24 @@ export function JobListing() {
             />
           )}
           {fit.data && <FitCard fit={fit.data} />}
-          {x.filled_at ? (
+          {x.filled_at && !(connections.data && invitations.data) ? (
+            <Loading label="Loading your connections" />
+          ) : x.filled_at ? (
             <FilledAlert
               hired={Boolean(connection?.hired || invitation?.hired)}
               onWithdraw={connection && !connection.progress?.revealed_at ? () => change(false) : undefined}
               busy={busy}
             />
           ) : (
-          <ConnectCard
-            company={x.company}
-            approved={summary.approved}
-            revealed={Boolean(invitation)}
-            connection={connection}
-            loading={!connections.data && !connections.error}
-            busy={busy}
-            onChange={change}
-          />
+            <ConnectCard
+              company={x.company}
+              approved={summary.approved}
+              revealed={Boolean(invitation)}
+              connection={connection}
+              loading={!connections.data && !connections.error}
+              busy={busy}
+              onChange={change}
+            />
           )}
           <ErrorAlert error={error} title={connection ? "Couldn't withdraw" : "Couldn't connect"} />
           <ErrorAlert error={connections.error} title="Couldn't load your connections" />

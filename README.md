@@ -174,6 +174,10 @@ npm run dev                   # http://localhost:5173
   (not saved; demo candidates have suggested questions that replay for free). Until a
   reveal, no quotes and no role
   summaries are shown. The job's counts sit above the list, beside its vacancies.
+  Once you have hired, **Mark as filled** names the revealed candidates you hired and
+  closes the position for good: it leaves the board and searches, takes no further
+  steps (messages stay open), and everyone else on it is told it has been filled, in
+  the same words for all, so a decline stays private.
   The **overview** sums up the job's candidates in aggregate, never one of them:
   how many connected, were matched and meet every hard filter (and which filters
   fail most), histograms of the totals and of the own and estimated scores with
@@ -331,6 +335,7 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   reveal), apply with a letter and files (PDF, Word, Markdown, text; up to 5 of 10
   MB, kept in the database) or decline, download application files, and the
   candidate's contact details (from the CV for demo candidates).
+  `GET`/`POST /jobs/<name>/fill` lists the revealed candidates and fills the job.
 - **CV drafts** (`POST /candidates/<name>/applications/<job>/cv-draft`): once asked
   to apply, the candidate drafts a CV in Markdown from their reviewed profile
   (skills by name only), either from a plain template or, with `?tailored=true`,
