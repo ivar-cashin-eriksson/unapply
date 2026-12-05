@@ -61,6 +61,7 @@ import {
   workModeLabel,
 } from '@/lib/format'
 import type { Board, BoardQuery, BoardSort, Connection, Fit, FitFilter, Invitation, Listing, SkillCategory } from '@/lib/types'
+import { FILLED_LINE, HIRED_LINE } from '@/lib/filled'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import {
@@ -158,8 +159,15 @@ export function JobBoard() {
   const connections = useResource(() => api.connections(name), name)
   const invitations = useResource(() => api.invitations(name), name)
   const connectionOf = new Map((connections.data ?? []).map((c) => [c.job, c]))
-  const invited = (invitations.data ?? []).filter((i) => i.answer !== 'connected' && i.listing)
-  const requests = (connections.data ?? []).filter((c) => c.stage === 'requested' && c.listing)
+  const invited = (invitations.data ?? []).filter((i) => i.answer !== 'connected' && i.listing && !i.filled_at)
+  const requests = (connections.data ?? []).filter((c) => c.stage === 'requested' && c.listing && !c.filled_at)
+  // Filled positions have left the board, so those you are on are listed apart. One
+  // you connected to is listed once, even if you were also invited.
+  const connected = (connections.data ?? []).filter((c) => c.filled_at)
+  const filled = [
+    ...connected,
+    ...(invitations.data ?? []).filter((i) => i.filled_at && !connected.some((c) => c.job === i.job)),
+  ]
   const fitOf = new Map((fits.data ?? []).map((f) => [f.job, f]))
   const filtered = Boolean(q || active.length)
   // The job whose connection is changing, and the error if that failed.
@@ -276,6 +284,7 @@ export function JobBoard() {
       </div>
       {requests.length > 0 && <Requests requests={requests} />}
       {invited.length > 0 && <Invitations invitations={invited} />}
+      {filled.length > 0 && <Filled jobs={filled} />}
       {!summary.approved && (
         <p className="mb-4 text-sm text-muted-foreground">
           Approve your profile to connect it to jobs:{' '}
@@ -718,6 +727,34 @@ function Requests({ requests }: { requests: Connection[] }) {
   )
 }
 
+/** The positions you are on that have been filled: they are no longer on the board. */
+function Filled({ jobs }: { jobs: (Connection | Invitation)[] }) {
+  return (
+    <section aria-labelledby="filled" className="mb-6 space-y-3 rounded-xl border bg-card p-4">
+      <h2 id="filled" className="font-semibold">
+        Filled positions
+      </h2>
+      <ul className="space-y-3">
+        {jobs.map((c) => (
+          <li key={c.job} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>
+              <Link to={c.job} className="font-medium underline-offset-4 hover:underline">
+                {c.listing?.title ?? c.job}
+              </Link>
+              {c.listing && <span className="text-muted-foreground"> · {c.listing.company}</span>}
+              <span className="block">{c.hired ? HIRED_LINE : FILLED_LINE}</span>
+            </span>
+            <span className="flex items-center gap-2">
+              <UnreadBadge count={c.unread_messages} />
+              <StageBadge stage="connected" filled hired={c.hired} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function ListingCard({
   listing: x,
   connection,
@@ -976,7 +1013,8 @@ export function JobListing() {
               )}
             </CardContent>
           </Card>
-          {connection?.progress && connection.stage !== 'revealed' && (
+          {/* Once filled there is nothing left to answer; what you sent stays shown. */}
+          {connection?.progress && connection.stage !== 'revealed' && !(x.filled_at && connection.stage === 'requested') && (
             <ApplicationCard
               candidate={name}
               connection={connection}
@@ -1005,7 +1043,7 @@ export function JobListing() {
               </CardContent>
             </Card>
           )}
-          {invitation && !connection && (
+          {invitation && !connection && !x.filled_at && (
             <InvitationCard
               candidate={name}
               invitation={invitation}
@@ -1014,6 +1052,13 @@ export function JobListing() {
             />
           )}
           {fit.data && <FitCard fit={fit.data} />}
+          {x.filled_at ? (
+            <FilledAlert
+              hired={Boolean(connection?.hired || invitation?.hired)}
+              onWithdraw={connection && !connection.progress?.revealed_at ? () => change(false) : undefined}
+              busy={busy}
+            />
+          ) : (
           <ConnectCard
             company={x.company}
             approved={summary.approved}
@@ -1023,11 +1068,30 @@ export function JobListing() {
             busy={busy}
             onChange={change}
           />
+          )}
           <ErrorAlert error={error} title={connection ? "Couldn't withdraw" : "Couldn't connect"} />
           <ErrorAlert error={connections.error} title="Couldn't load your connections" />
         </aside>
       </div>
     </>
+  )
+}
+
+/** The position is filled, in place of connecting. The same for everyone not hired. */
+function FilledAlert({ hired, busy, onWithdraw }: { hired: boolean; busy: boolean; onWithdraw?: () => void }) {
+  return (
+    <Alert role="region" aria-label="Position filled" className="border-primary/40">
+      <Briefcase aria-hidden />
+      <AlertTitle>{hired ? 'Hired' : 'Filled'}</AlertTitle>
+      <AlertDescription className="space-y-3">
+        <p>{hired ? HIRED_LINE : FILLED_LINE}</p>
+        {onWithdraw && (
+          <Button variant="outline" size="sm" disabled={busy} onClick={onWithdraw}>
+            <Link2Off aria-hidden /> Withdraw
+          </Button>
+        )}
+      </AlertDescription>
+    </Alert>
   )
 }
 

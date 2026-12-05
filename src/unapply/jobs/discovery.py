@@ -262,7 +262,7 @@ def findable(repo: Repository, job: str) -> dict[str, Profile]:
         By name: those with an approved profile who turned on being found, whose
         criteria the job fits, who aren't connected to it (they are on its
         shortlist), didn't withdraw from it and weren't revealed on it already. Empty for a job that isn't
-        on the board.
+        on the board or is filled.
 
     Raises
     ------
@@ -271,7 +271,7 @@ def findable(repo: Repository, job: str) -> dict[str, Profile]:
     """
     settings = repo.job_settings(job)
     listing = find_listing(repo, job)
-    if listing is None:
+    if listing is None or listing.filled_at is not None:
         return {}
     taken = (
         set(connected(repo, job))

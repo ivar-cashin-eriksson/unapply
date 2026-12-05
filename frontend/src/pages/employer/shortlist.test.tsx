@@ -16,6 +16,30 @@ function card(alias: string) {
 }
 
 describe('shortlist', () => {
+  it('closes the position, naming who was hired', async () => {
+    vi.spyOn(api, 'fillState').mockResolvedValue({
+      filled_at: null,
+      candidates: [{ profile_id: 'p-1', name: 'Astrid Holm', hired: false }],
+    })
+    const fill = vi.spyOn(api, 'fillJob').mockResolvedValue({ filled_at: '2026-12-05T10:00:00', candidates: [] })
+    const { user } = open()
+    await user.click(await screen.findByRole('button', { name: 'Mark as filled' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Who did you hire?' })
+    expect(dialog).toHaveTextContent('Everyone else connected will see that it has been filled.')
+    const close = within(dialog).getByRole('button', { name: 'Close the position' })
+    expect(close).toBeDisabled()
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Astrid Holm' }))
+    await user.click(close)
+    expect(fill).toHaveBeenCalledWith('fjord-grocery', ['p-1'])
+  })
+
+  it('offers no more actions on a filled job', async () => {
+    open(shortlist(), job({ approved: true, filled_at: '2026-12-05T10:00:00' }))
+    await screen.findByRole('heading', { name: '3 ranked' })
+    expect(screen.getByText(/The position is closed/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^(Mark as filled|Reveal:|Decline)/ })).toBeNull()
+  })
+
   it('waits for an approved rubric', async () => {
     vi.spyOn(api, 'job').mockResolvedValue(job({ approved: false }))
     const load = vi.spyOn(api, 'shortlist')

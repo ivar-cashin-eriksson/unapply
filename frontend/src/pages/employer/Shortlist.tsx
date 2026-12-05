@@ -29,6 +29,7 @@ import { AchievementList } from '@/components/AchievementList'
 import { AskPanel } from '@/components/AskPanel'
 import { CandidateAvatar } from '@/components/CandidateAvatar'
 import { Counts } from '@/components/Counts'
+import { FillJob } from '@/components/FillJob'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
 import { PersonalNoteList } from '@/components/PersonalNoteList'
 import { SpiderChart, type Series } from '@/components/SpiderChart'
@@ -94,7 +95,7 @@ export function Shortlist() {
 }
 
 function ShortlistPage() {
-  const { name, summary } = useJob()
+  const { name, summary, refresh } = useJob()
   const [scorer, setScorer] = useState<Scorer>('baseline')
   // Kept here, so switching scorers keeps the comparison: profiles stay the same.
   const [compared, setCompared] = useState<Compared[]>([])
@@ -105,6 +106,10 @@ function ShortlistPage() {
       <PageHeader
         title="Shortlist"
         actions={
+          <div className="flex flex-wrap items-center gap-3">
+          {!summary.filled_at && (
+            <FillJob job={name} onFilled={() => Promise.all([refresh(), loaded.reload()]).then(() => undefined)} />
+          )}
           <ToggleGroup
             type="single"
             variant="outline"
@@ -120,12 +125,19 @@ function ShortlistPage() {
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          </div>
         }
       >
         Candidates who connected their approved profile, ranked against rubric version {summary.rubric_version}. They
         are anonymised: you see an alias and a pattern, never a name, a photo or their quotes, until you reveal them.
         Then you can ask them to apply.
       </PageHeader>
+      {summary.filled_at && (
+        <p role="status" className="rounded-lg border bg-accent/40 px-4 py-3 text-sm">
+          <span className="font-medium">Filled on {day(summary.filled_at)}.</span> The position is closed: no one new can
+          connect, be revealed, asked to apply or declined. Messages stay open.
+        </p>
+      )}
       {loaded.data ? (
         <ShortlistView
           data={loaded.data}
@@ -201,7 +213,7 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
       } else {
         await api.declineCandidate(name, candidate.profile_id)
         setCompared(compared.filter((c) => c.id !== candidate.profile_id))
-        toast.success(`${who} is declined and off the list. They stay connected and aren't told.`, {
+        toast.success(`${who} is declined and off the list. They stay connected and aren't told unless you fill the position.`, {
           action: { label: 'Undo', onClick: () => void decline(candidate, true) },
         })
       }
@@ -386,7 +398,7 @@ function Declined({ count, children }: { count: number; children: ReactNode }) {
       {open && (
         <div id="declined" className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Off your list, but still connected to the job. They aren't told, and you can take a decline back.
+            Off your list, but still connected to the job. They aren't told unless you fill the position, and you can take a decline back.
           </p>
           <ol className="space-y-3 opacity-80" aria-label="Declined by you">
             {children}
@@ -443,7 +455,9 @@ function CandidateCard({
   onDecline,
   onRead,
 }: CardProps) {
-  const { name: job } = useJob()
+  const { name: job, summary } = useJob()
+  const filled = Boolean(summary.filled_at)
+  const hired = summary.hired.includes(candidate.profile_id)
   const [open, setOpen] = useState(false)
   const [talking, setTalking] = useState(false)
   // Questions stay mounted once opened, so closing them keeps the conversation.
@@ -507,6 +521,7 @@ function CandidateCard({
                 <Badge variant={stage === 'declined' ? 'outline' : 'secondary'}>{STAGE_BADGE[stage]}</Badge>
               )}
               {declined && <Badge variant="outline">Declined by you</Badge>}
+              {hired && <Badge>Hired</Badge>}
               <UnreadBadge count={candidate.progress.unread_messages} />
             </div>
             {candidate.contact && <ContactLine contact={candidate.contact} />}
@@ -589,7 +604,7 @@ function CandidateCard({
             </Button>
           )}
           <span className="flex-1" />
-          {declined ? (
+          {filled ? null : declined ? (
             <Button size="sm" variant="outline" disabled={busy} aria-label={`Undo decline: ${who}`} onClick={toggleDecline}>
               <Undo2 aria-hidden /> Undo decline
             </Button>

@@ -197,7 +197,7 @@ function FoundCard({
   reload: () => Promise<void>
   quotaUsed?: boolean
 }) {
-  const { name: job } = useJob()
+  const { name: job, summary } = useJob()
   const [busy, setBusy] = useState(false)
   const revealed = candidate.progress.stage !== 'connected'
   const who = candidate.contact?.name ?? candidate.alias
@@ -264,8 +264,10 @@ function FoundCard({
               )}
             </div>
             {!revealed && (
-              <WhyDisabled reason={quotaUsed && 'All reveals for this job are used'}>
-                <Button size="sm" disabled={busy || quotaUsed} aria-label={`Reveal: ${who}`} onClick={reveal}>
+              <WhyDisabled
+                reason={summary.filled_at ? 'The position is filled' : quotaUsed && 'All reveals for this job are used'}
+              >
+                <Button size="sm" disabled={busy || quotaUsed || Boolean(summary.filled_at)} aria-label={`Reveal: ${who}`} onClick={reveal}>
                   {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Eye aria-hidden />}
                   Reveal
                 </Button>

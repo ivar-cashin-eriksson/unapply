@@ -15,6 +15,10 @@ anonymously and the employer can reveal it later. Only approved profiles can
 connect; a connection can be withdrawn until the employer reveals the candidate.
 Synthetic pool candidates (`unapply.evaluation.pool`) count as connected to every
 demo job, so the demos always have people to rank.
+
+A filled job (`unapply.jobs.hiring.fill_job`) is no longer on the board and takes no
+new connections. Its listing can still be read by name, so those already on the job
+can see what it was.
 """
 
 from __future__ import annotations
@@ -209,6 +213,8 @@ class Listing(BaseModel):
     closes_on : date or None
         The day the job closes, as the employer set it; None if they set none.
         Shown to candidates and sorted by; connecting stays open after it.
+    filled_at : datetime or None
+        When the employer hired and closed the job for good; None while open.
     demo : bool
         Whether it is a demo job, with an invented company.
     counts : ListingCounts or None
@@ -230,6 +236,7 @@ class Listing(BaseModel):
     skills_via: dict[str, list[str]] = {}
     posted_at: datetime
     closes_on: date | None = None
+    filled_at: datetime | None = None
     demo: bool = False
     counts: ListingCounts | None = None
 
@@ -325,7 +332,7 @@ def listing(
 
 
 def listings(repo: Repository) -> list[Listing]:
-    """List every job on the board: those whose current rubric is approved.
+    """List every job on the board: approved rubric, and not filled.
 
     A job whose rubric is still a draft isn't ready to match anyone, so it isn't
     listed.
@@ -343,13 +350,17 @@ def listings(repo: Repository) -> list[Listing]:
     found = []
     for name in repo.job_names():
         job = repo.job(name)
-        if job is not None and job.rubric.approved_at is not None:
+        if (
+            job is not None
+            and job.rubric.approved_at is not None
+            and repo.filled_at(name) is None
+        ):
             found.append(_listing(repo, name, job))
     return sorted(found, key=lambda x: (-x.posted_at.timestamp(), x.name))
 
 
 def find_listing(repo: Repository, name: str) -> Listing | None:
-    """Read one job's listing, if it is on the board.
+    """Read one job's listing, if it is on the board or was until it was filled.
 
     Parameters
     ----------
@@ -361,7 +372,8 @@ def find_listing(repo: Repository, name: str) -> Listing | None:
     Returns
     -------
     Listing or None
-        The listing, or None if there is no such job or it isn't on the board.
+        The listing, with `filled_at` once filled; None if there is no such job or
+        its rubric isn't approved.
     """
     if name not in repo.job_names():
         return None
@@ -374,13 +386,14 @@ def find_listing(repo: Repository, name: str) -> Listing | None:
 def _listing(repo: Repository, name: str, job: Job) -> Listing:
     """Make a stored job's listing, with its settings and counts."""
     settings = repo.job_settings(name)
-    return listing(
+    found = listing(
         name,
         job,
         bool(settings.get("demo")),
         count(repo, name),
         closing_date(settings),
     )
+    return found.model_copy(update={"filled_at": repo.filled_at(name)})
 
 
 def closing_date(settings: dict[str, Any]) -> date | None:
@@ -662,14 +675,18 @@ def connect(repo: Repository, candidate: str, job: str) -> Consent:
     NotFound
         If there is no such candidate or job.
     ConnectError
-        If the candidate's profile isn't approved, or the job isn't on the board.
+        If the candidate's profile isn't approved, or the job isn't on the board or
+        is filled.
     """
     profile = repo.profile(candidate)
     if profile is None or profile.approved_by_candidate_at is None:
         raise ConnectError("approve your profile first; only approved profiles connect")
-    if find_listing(repo, job) is None:
+    found = find_listing(repo, job)
+    if found is None:
         repo.job_settings(job)  # NotFound if there is no such job.
         raise ConnectError(f"job {job!r} isn't on the board yet")
+    if found.filled_at is not None:
+        raise ConnectError("the position is filled")
     consent = repo.consent(candidate, job) or repo.grant_consent(candidate, job)
     # Found in a search and already revealed: connecting accepts the invitation.
     progress = repo.progress(candidate, job)
