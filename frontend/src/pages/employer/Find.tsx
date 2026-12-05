@@ -3,11 +3,13 @@ import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
+import { AchievementList } from '@/components/AchievementList'
 import { CandidateAvatar } from '@/components/CandidateAvatar'
 import { CategoryDot } from '@/components/CategoryColour'
 import { Field } from '@/components/fields'
 import { LevelChip } from '@/components/LevelChips'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
+import { PersonalNoteList } from '@/components/PersonalNoteList'
 import { TrackRecordTable } from '@/components/TrackRecordTable'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
@@ -310,6 +312,8 @@ function FoundCard({
             </p>
           )}
 
+          {revealed && <Shared candidate={candidate} />}
+
           {revealed && (
             <div className="space-y-2 border-t pt-4">
               {!invited && (
@@ -337,5 +341,42 @@ function FoundCard({
         </CardContent>
       </Card>
     </li>
+  )
+}
+
+/** What the reveal added: role summaries, quotes, awards and their notes about themselves. */
+function Shared({ candidate }: { candidate: FoundCandidate }) {
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer font-medium text-primary">Quotes, roles and more</summary>
+      <div className="mt-3 space-y-4">
+        <ul className="space-y-1">
+          {candidate.experiences.map((x, i) => (
+            <li key={i}>
+              <span className="font-medium">{x.title}</span>
+              <span className="text-muted-foreground"> · {x.organisation}</span>
+              {x.summary && <p className="text-muted-foreground">{x.summary}</p>}
+            </li>
+          ))}
+        </ul>
+        {candidate.evidence.length > 0 && (
+          <ul className="space-y-1.5 border-l-2 border-primary/20 pl-3" aria-label="Quotes">
+            {candidate.evidence.map((e) => (
+              <li key={e.id}>
+                <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">{e.source}</span>
+                “{e.quote}”
+              </li>
+            ))}
+          </ul>
+        )}
+        {candidate.achievements.length > 0 && <AchievementList achievements={candidate.achievements} />}
+        {candidate.personal_notes.length > 0 && (
+          <section aria-label="About them" className="space-y-1">
+            <p className="text-xs text-muted-foreground">In their own words. Never used to rank them.</p>
+            <PersonalNoteList notes={candidate.personal_notes} />
+          </section>
+        )}
+      </div>
+    </details>
   )
 }
