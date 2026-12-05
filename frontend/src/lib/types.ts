@@ -130,7 +130,8 @@ export interface Extraction {
 }
 
 export interface ExperienceEdit {
-  id: string
+  /** Null for one the candidate adds. */
+  id: string | null
   keep: boolean
   title: string
   organisation: string
@@ -140,10 +141,12 @@ export interface ExperienceEdit {
   summary: string
   /** "source: quote" lines; shown only. */
   evidence: string[]
-  /** Shown only. */
+  /** Shown only, except for an added entry: then the kind the candidate chose. */
   kind: ExperienceKind
   /** What the role shows they have done, such as "people management". */
   track_record?: string[]
+  /** Files in the candidate's material to attach as evidence when saved. */
+  documents?: string[]
 }
 
 export interface SkillEdit {

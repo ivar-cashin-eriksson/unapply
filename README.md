@@ -98,10 +98,10 @@ npm run dev                   # http://localhost:5173
   created it, or else to the company in its ad. The demos sign in as Fjord Grocery
   ApS, or make the demo job for the company signed in.
 - **Candidates:** upload and download material (drag and drop), review the draft
-  profile (edit experience, rate skills with level chips and add missing ones with a
+  profile (edit experience and add a missing job, degree or project, rate skills with level chips and add missing ones with a
   level and where they were used, in the same Skills tab, list awards and
   certifications in their own tab, attach supporting documents such as a
-  certificate to a skill, award or certification they add, say what they are like
+  certificate to a skill, experience, award or certification, say what they are like
   as a person in an "About you" tab (personality, interests, family; never used to
   match or rank them), set preferences, approve),
   answer a few questions, and see the profile as employers will. The assessment is
@@ -259,8 +259,8 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   LaTeX, YAML, JSON or a zipped LinkedIn export; up to 20 MB a file), download
   their own uploads (`/candidates/<name>/material/<file>`, only files directly in
   that candidate's folder; any path in the name is refused, 404), extract a
-  draft profile, read and save the review form (with awards and certifications,
-  and notes about the candidate as a person; a new one has no id; a form without
+  draft profile, read and save the review form (with experience, awards and
+  certifications, and notes about the candidate as a person; a new one has no id; a form without
   `personal_notes` leaves them as they are), prepare and answer questions, edit an
   earlier answer (`PUT /candidates/<name>/answers/<id>`), and read the profile. Candidate routes never return the assessment.
 - **Jobs** (`/jobs`): create with the ad, extract a rubric, read any version and

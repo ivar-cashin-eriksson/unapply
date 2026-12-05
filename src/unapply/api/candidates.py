@@ -217,12 +217,13 @@ def save_review(name: str, body: ReviewForm, ctx: Ctx) -> CandidateProfile:
     Every skill and experience of the profile must be in the form; set `keep`
     to false to remove one. Skill names are mapped to their canonical names, so
     synonyms merge. Employers only see approved profiles. Documents attached to
-    an added skill or an award or certification must be uploaded to the
+    an added skill, an experience or an award or certification must be uploaded to the
     candidate's material first (422 otherwise).
     """
     profile = _need_profile(ctx, name)
     attached = [f for s in body.add_skills for f in s.documents]
     attached += [f for a in body.achievements for f in a.documents]
+    attached += [f for x in body.experiences for f in x.documents]
     for filename in attached:
         try:
             _own_file(ctx, name, filename)
@@ -595,6 +596,10 @@ def review_sheet(profile: Profile, form: ReviewForm) -> str:
             },
         ),
     }
+    # The kind counts only for an added entry; an existing one's is derived.
+    for row, x in zip(sheet["experiences"], form.experiences, strict=True):
+        if x.id is None and "kind" in x.model_fields_set:
+            row["kind"] = x.kind.value
     sheet["add_skills"] = sheet["add_skills"] or None
     if form.personal_notes is None:
         del sheet["personal_notes"]
