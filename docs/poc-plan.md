@@ -324,6 +324,8 @@ TypeScript, Tailwind CSS, shadcn/ui), and Streamlit as the internal developer to
 - A read-only Developer side in the Streamlit app over the database: taxonomy
   browser with graph and health checks, candidates' assessments, jobs' matches and
   audit log, raw tables (`unapply.devtools`).
+- `unapply taxonomy unknown` (#85) lists the skills in use that the taxonomy doesn't
+  know, with the categories profiles give them, as the app's Taxonomy page does.
 - Graph database for the taxonomy: evaluated, not adopted for now. The taxonomy is
   YAML (not CSV) and already a graph (an edge list in `skill_relations`), small
   (~86 skills) and queried in memory; a graph database would add a second store, and

@@ -216,7 +216,8 @@ Opens the app in your browser, with three sides switched in the sidebar:
   each quoting the ad), edit and approve it. Candidates never see rubrics.
 - **Developer:** a read-only look into the database the API uses
   (`UNAPPLY_DATABASE_URL`): the **skill taxonomy** (search a skill, its relations and
-  graph, how much it is used, skill names it doesn't know, whether the database copy
+  graph, how much it is used, skill names it doesn't know with the categories
+  profiles give them, whether the database copy
   is behind `config/skills.yaml`), **candidates** (levels, estimates, claim support,
   history, questions), **jobs** (rubric versions, matches and reasons, inferred
   estimates, audit log) and the raw **tables**. It never writes or calls a model. It
@@ -384,6 +385,8 @@ about skills theirs build on that they don't list (an answer adds the skill); a 
 board filter by a skill also finds ads naming only a subskill ("machine learning via
 lightgbm"); and the dashboard names each skill's subskills. To use another file, set
 `UNAPPLY_SKILLS` to its path.
+`uv run unapply taxonomy unknown` lists the skills in the database that the file
+doesn't know, to add there.
 
 ## Matching
 
@@ -533,6 +536,7 @@ didn't opt in get the same answer. The server's instructions to the agent are in
 | `uv run unapply api` | Start the HTTP API over the database (docs at http://127.0.0.1:8000/docs) |
 | `uv run unapply db init` | Create the database's tables, or migrate them to the newest version, and load the skill taxonomy |
 | `uv run unapply db import data/me data/jobs/acme` | Import candidate and job workspace folders into the database |
+| `uv run unapply taxonomy unknown` | List the skills in profiles and rubrics that the skill taxonomy doesn't know, with how many use each and the categories profiles give them (read-only; `--url` for another database) |
 | `uv run unapply match acme` | Match the candidates connected to a job and rank them (`--scorer llm` calls the Claude API: add `--allow-api`) |
 | `uv run unapply consent grant john-doe acme [--sections ...]` | Opt a candidate in to a job, choosing what its agent may read (`withdraw`, `list` too) |
 | `uv run unapply mcp acme` | Serve a job's matching agent over MCP (stdio), scoped to the candidates who opted in |
