@@ -1,13 +1,13 @@
 """The candidate's review of their draft profile.
 
 `export_review_sheet` writes a YAML sheet the candidate edits in any editor: their
-own level per skill, what to remove, corrections to experiences, skills to add,
-their awards and certifications, notes about themselves as a person, and whether
+own level per skill, what to remove, corrections and additions to experiences,
+skills to add, their awards and certifications, notes about themselves as a person, and whether
 they approve. `apply_review_sheet` checks the sheet and returns the reviewed
-profile. Skills the candidate adds are recorded as their own statements, in a source
-of kind `interview`, so they stay distinguishable from evidence found in documents.
-A document the candidate attaches to an added skill or to an award or certification
-(`documents`, file names in their material) is recorded as evidence that names it,
+profile. Skills and experiences the candidate adds are recorded as their own
+statements, in a source of kind `interview`, so they stay distinguishable from
+evidence found in documents. A document the candidate attaches to an added skill, to
+an experience or to an award or certification (`documents`, file names in their material) is recorded as evidence that names it,
 from a source pointing to the file (see `ATTACHED`).
 """
 
@@ -21,11 +21,13 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from unapply.dates import format_partial_date, parse_partial_date
+from unapply.matching.filters import ExperienceKind, experience_kind
 from unapply.schemas import (
     Achievement,
     AchievementKind,
     DatePrecision,
     Evidence,
+    Experience,
     PersonalKind,
     PersonalNote,
     Preferences,
@@ -47,6 +49,21 @@ PERSONAL_KINDS = ", ".join(k.value for k in PersonalKind)
 MAX_PERSONAL_NOTE_CHARS = 500
 # The locator of evidence that is a document the candidate attached in the review.
 ATTACHED = "attached in the review"
+# What to write so that `experience_kind` reads an added entry as the kind chosen.
+KIND_HINTS = {
+    ExperienceKind.WORK: (
+        "a job's title can't name a degree or diploma, nor say it is a personal, "
+        "side or hobby project"
+    ),
+    ExperienceKind.EDUCATION: (
+        'name the degree in the title, such as "MSc Computer Science", '
+        '"Bachelor\'s in Economics" or "Diploma in Nursing"'
+    ),
+    ExperienceKind.PROJECT: (
+        'say "personal project" or "side project" in the title or organisation, '
+        "and name no degree in the title"
+    ),
+}
 
 
 class ReviewError(ValueError):
@@ -58,16 +75,20 @@ class _Strict(BaseModel):
 
 
 class _ExperienceRow(_Strict):
-    id: str
+    # Empty for an experience the candidate adds.
+    id: str | None = None
     keep: bool = True
+    # Only for an added entry: checked against what its title reads as, not stored.
+    kind: ExperienceKind | None = None
     title: str
-    organisation: str
+    organisation: str = ""
     # YAML reads a bare year such as 2019 as a number.
     start: int | str | None = None
     end: int | str | None = None
     summary: str = ""
     # None (left out) leaves the role's track record as it is.
     track_record: list[str] | None = None
+    documents: list[str] = Field(default_factory=list)
 
 
 class _SkillRow(_Strict):
@@ -149,6 +170,8 @@ def export_review_sheet(profile: Profile) -> str:
         "#   reference: lines starting with # are ignored.",
         "# experiences: correct anything, dates as YYYY or YYYY-MM. `track_record`",
         "#   lists what the role shows you have done, such as people management.",
+        "#   Add one without an `id`: `title` is required, `kind` (work, education or",
+        "#   project) and `documents` (files in your material) are optional.",
         "# achievements: your awards and certifications. Add one without an `id`;",
         "#   `kind` is award or certification, `received` YYYY or YYYY-MM.",
         "# personal_notes: you as a person, in your own words: traits, interests,",
@@ -260,7 +283,8 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     -------
     Profile
         A new profile with the candidate's levels, removals, corrections and added
-        skills. Skill categories aren't the candidate's to change: a kept skill
+        skills and experiences. An experience row without an `id` adds an entry,
+        backed by the candidate's own statement (see `_experiences`). Skill categories aren't the candidate's to change: a kept skill
         keeps its category, and an added one takes the taxonomy's, or the sheet's
         only if the taxonomy doesn't know the skill. It is approved, with the current time, if the sheet says
         `approve: true`; otherwise any earlier approval is cleared. A sheet
@@ -270,48 +294,22 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
         longer referenced is dropped; every source is kept. Skill names are
         canonical (see `unapply.taxonomy`): skills that turn out to be synonyms are
         merged, and an added skill that is a synonym of a kept one is refused.
-        Documents attached to an added skill or to an award or certification
+        Documents attached to an added skill, an experience or an award or
+        certification
         become evidence for it (see `ATTACHED`); the caller checks the files exist.
 
     Raises
     ------
     ReviewError
         If the sheet isn't valid YAML, is for another profile, or has invalid
-        values, unknown items, duplicate skills or an award without a name.
+        values, unknown items, duplicate items, an award without a name, an added
+        experience without a title, one that ends before it starts, or one whose
+        `kind` doesn't match its title.
     """
     sheet = _parse(sheet_text)
     if sheet.profile != str(profile.id):
         raise ReviewError(
             f"this sheet is for profile {sheet.profile}, not {profile.id}"
-        )
-
-    experiences = {str(x.id): x for x in profile.experiences}
-    unknown = [row.id for row in sheet.experiences if row.id not in experiences]
-    if unknown:
-        raise ReviewError(f"unknown experience ids: {unknown}")
-    new_experiences = []
-    for row in sheet.experiences:
-        if not row.keep:
-            continue
-        x = experiences[row.id]
-        start, start_precision = _parse_date(row.start, f"start of {row.title}")
-        end, end_precision = _parse_date(row.end, f"end of {row.title}")
-        new_experiences.append(
-            x.model_copy(
-                update={
-                    "title": row.title,
-                    "organisation": row.organisation,
-                    "start": start,
-                    "end": end,
-                    "start_precision": start_precision,
-                    "end_precision": end_precision,
-                    "summary": row.summary,
-                    "skills": sorted({canonical_skill(s) for s in x.skills}),
-                    "track_record": canonical_items(
-                        x.track_record if row.track_record is None else row.track_record
-                    ),
-                }
-            )
         )
 
     # Rows are matched to the profile's skills by the names the sheet was written
@@ -344,18 +342,17 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
     sources = list(profile.sources)
     evidence = list(profile.evidence)
     attach = _Attacher(sources, evidence)
+    statement = _Statement(sources, evidence)
+    experiences = _experiences(profile, sheet.experiences, statement, attach)
     if sheet.add_skills:
-        statement = Source(kind=SourceKind.INTERVIEW, uri="review sheet")
         taxonomy = default_taxonomy()
-        sources.append(statement)
         kept = {s.name for s in new_skills}
         for new in sheet.add_skills:
             name = canonical_skill(new.name)
             if name in kept:
                 raise ReviewError(f"{name!r} is already in skills; set its level there")
             kept.add(name)
-            note = Evidence(source_id=statement.id, quote=new.note.strip())
-            evidence.append(note)
+            note = statement(new.note.strip())
             new_skills.append(
                 Skill(
                     name=name,
@@ -384,7 +381,7 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
             update={
                 "headline": sheet.headline,
                 "preferences": sheet.preferences,
-                "experiences": new_experiences,
+                "experiences": experiences,
                 "skills": sorted(new_skills, key=lambda s: s.name),
                 "achievements": achievements,
                 "personal_notes": personal_notes,
@@ -394,6 +391,28 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
             }
         )
     )
+
+
+class _Statement:
+    """Record the candidate's own words as evidence, in one source per sheet.
+
+    Adds to `sources` and `evidence` in place. The source is made at the first
+    statement, so a sheet that adds nothing leaves no empty source.
+    """
+
+    def __init__(self, sources: list[Source], evidence: list[Evidence]) -> None:
+        self.sources = sources
+        self.evidence = evidence
+        self.source: Source | None = None
+
+    def __call__(self, quote: str) -> Evidence:
+        """Return new evidence quoting `quote`."""
+        if self.source is None:
+            self.source = Source(kind=SourceKind.INTERVIEW, uri="review sheet")
+            self.sources.append(self.source)
+        e = Evidence(source_id=self.source.id, quote=quote)
+        self.evidence.append(e)
+        return e
 
 
 class _Attacher:
@@ -431,6 +450,91 @@ class _Attacher:
             self.evidence.append(e)
             ids.append(e.id)
         return ids
+
+
+def _experiences(
+    profile: Profile,
+    rows: list[_ExperienceRow],
+    statement: _Statement,
+    attach: _Attacher,
+) -> list[Experience]:
+    """Apply the sheet's experiences: edits, removals and new ones.
+
+    A row with an `id` edits that entry and keeps its evidence; one without adds an
+    entry, whose evidence is the candidate's own statement of it. Attached documents
+    are added to either.
+    """
+    known = {str(x.id): x for x in profile.experiences}
+    ids = [row.id for row in rows if row.id]
+    unknown = [i for i in ids if i not in known]
+    if unknown:
+        raise ReviewError(f"unknown experience ids: {unknown}")
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    if duplicates:
+        raise ReviewError(f"experiences listed more than once: {duplicates}")
+    result = []
+    for row in rows:
+        if not row.keep:
+            continue
+        # Only an added entry may leave it out: here it would silently blank it.
+        if row.id and "organisation" not in row.model_fields_set:
+            raise ReviewError(f"give {row.title} its organisation, even if empty")
+        title = row.title if row.id else row.title.strip()
+        if not row.id and not title:
+            raise ReviewError("give each experience a title")
+        start, start_precision = _parse_date(row.start, f"start of {title}")
+        end, end_precision = _parse_date(row.end, f"end of {title}")
+        fields = {
+            "title": title,
+            "organisation": row.organisation,
+            "start": start,
+            "end": end,
+            "start_precision": start_precision,
+            "end_precision": end_precision,
+            "summary": row.summary,
+        }
+        if row.id:
+            x = known[row.id]
+            record = x.track_record if row.track_record is None else row.track_record
+            fields |= {
+                "skills": sorted({canonical_skill(s) for s in x.skills}),
+                "track_record": canonical_items(record),
+                "evidence_ids": x.evidence_ids + attach(row.documents, x.evidence_ids),
+            }
+            result.append(x.model_copy(update=fields))
+        else:
+            fields["organisation"] = row.organisation.strip()
+            fields["summary"] = row.summary.strip()
+            fields["track_record"] = canonical_items(row.track_record or [])
+            result.append(_new_experience(fields, row, statement, attach))
+    return result
+
+
+def _new_experience(
+    fields: dict, row: _ExperienceRow, statement: _Statement, attach: _Attacher
+) -> Experience:
+    """Build an added experience, checking its dates and the kind chosen for it."""
+    try:
+        entry = Experience(**fields)
+    except ValidationError:
+        raise ReviewError(f"{fields['title']} ends before it starts") from None
+    if row.kind and experience_kind(entry) != row.kind:
+        raise ReviewError(
+            f"{entry.title!r} doesn't read as {row.kind.value}: {KIND_HINTS[row.kind]}"
+        )
+    quote = entry.title
+    if entry.organisation:
+        quote += f" at {entry.organisation}"
+    start = format_partial_date(entry.start, entry.start_precision)
+    end = format_partial_date(entry.end, entry.end_precision)
+    if start and end:
+        quote += f", {start} to {end}"
+    elif start or end:
+        quote += f", from {start}" if start else f", until {end}"
+    if entry.summary:
+        quote += f": {entry.summary}"
+    ids = [statement(quote).id, *attach(row.documents)]
+    return entry.model_copy(update={"evidence_ids": ids})
 
 
 def _achievements(

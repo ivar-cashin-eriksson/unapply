@@ -362,6 +362,28 @@ describe('review', () => {
     ])
   })
 
+  it('adds education the extraction missed', async () => {
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
+    const { user } = openReview(reviewForm({ experiences: [] }), '?tab=experience')
+
+    expect(await screen.findByText('No experience was found in your material.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add education' }))
+    const card = within(screen.getByRole('region', { name: 'Education' }))
+    // A new entry is removed, not unticked.
+    expect(card.queryByRole('checkbox', { name: /^Keep / })).toBeNull()
+    await user.type(card.getByLabelText('Title'), 'MSc Statistics')
+    await user.type(card.getByLabelText('Organisation'), 'DTU')
+    await user.type(card.getByLabelText('Start'), '2014')
+    await user.click(screen.getByRole('button', { name: 'Add a job' }))
+    await user.click(screen.getByRole('button', { name: 'Remove the new work entry' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.experiences).toMatchObject([
+      { id: null, kind: 'education', title: 'MSc Statistics', organisation: 'DTU', start: '2014', end: null },
+    ])
+  })
+
   it("fills in John's review in the demo", async () => {
     const filled = reviewForm({ approve: true, headline: 'Filled in' })
     vi.spyOn(api, 'demoReview').mockResolvedValue(filled)

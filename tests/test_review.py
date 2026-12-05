@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 import yaml
 
+from unapply.matching.filters import experience_kind
 from unapply.review import (
     ATTACHED,
     ReviewError,
@@ -366,3 +367,96 @@ def test_attached_documents_become_evidence_once(profile):
     [award_evidence] = [e for e in twice.evidence if e.id in award.evidence_ids]
     assert award_evidence.source_id == thesis.source_id
     assert [s.uri for s in twice.sources].count("thesis.pdf") == 1
+
+
+def _add_experiences(profile, *rows):
+    def add(d):
+        d["experiences"] += list(rows)
+
+    return apply_review_sheet(profile, _edit(export_review_sheet(profile), add))
+
+
+def test_experiences_are_added_as_the_candidates_own_statements(profile):
+    added = _add_experiences(
+        profile,
+        {
+            "kind": "work",
+            "title": " Analyst ",
+            "organisation": "Nordbank",
+            "start": "2019-03",
+            "end": 2021,
+            "summary": "Credit models.",
+        },
+        {"kind": "education", "title": "MSc Computer Science", "organisation": "KTH"},
+        {"kind": "project", "title": "Weather station (side project)"},
+        # Without a kind, the title says which it is.
+        {"title": "BSc Mathematics", "start": 2012},
+    )
+    kept, *new = added.experiences
+    assert kept == profile.experiences[0]
+    assert [(x.title, experience_kind(x).value) for x in new] == [
+        ("Analyst", "work"),
+        ("MSc Computer Science", "education"),
+        ("Weather station (side project)", "project"),
+        ("BSc Mathematics", "education"),
+    ]
+    assert new[0].start == date(2019, 3, 1)
+    assert new[0].end_precision == DatePrecision.YEAR
+    sources = {s.id: s for s in added.sources}
+    quotes = {e.id: e for e in added.evidence}
+    stated = [quotes[i] for x in new for i in x.evidence_ids]
+    assert [e.quote for e in stated] == [
+        "Analyst at Nordbank, 2019-03 to 2021: Credit models.",
+        "MSc Computer Science at KTH",
+        "Weather station (side project)",
+        "BSc Mathematics, from 2012",
+    ]
+    assert {sources[e.source_id].kind for e in stated} == {SourceKind.INTERVIEW}
+    # One statement source for the whole sheet.
+    assert len(added.sources) == len(profile.sources) + 1
+
+
+def test_a_sheet_that_adds_nothing_adds_no_source(profile):
+    reviewed = apply_review_sheet(profile, export_review_sheet(profile))
+    assert reviewed.sources == profile.sources
+
+
+def test_documents_are_attached_to_new_and_existing_experiences(profile):
+    def add(d):
+        d["experiences"][0]["documents"] = ["reference.pdf"]
+        d["experiences"].append({"title": "Analyst", "documents": ["reference.pdf"]})
+
+    added = apply_review_sheet(profile, _edit(export_review_sheet(profile), add))
+    quotes = {e.id: e for e in added.evidence}
+    old, new = ([quotes[i] for i in x.evidence_ids] for x in added.experiences)
+    assert old[0].id == profile.experiences[0].evidence_ids[0]
+    assert [e.locator for e in old] == [None, ATTACHED]
+    assert [e.locator for e in new] == [None, ATTACHED]
+    assert [s.uri for s in added.sources].count("reference.pdf") == 1
+
+
+@pytest.mark.parametrize(
+    "row, message",
+    [
+        ({"title": " "}, "title"),
+        ({"title": "Analyst", "start": 2022, "end": 2020}, "ends before it starts"),
+        ({"kind": "education", "title": "Computer Science"}, "name the degree"),
+        ({"kind": "project", "title": "Weather station"}, "side project"),
+        ({"kind": "work", "title": "MSc Physics"}, "doesn't read as work"),
+    ],
+)
+def test_invalid_new_experiences_are_refused(profile, row, message):
+    with pytest.raises(ReviewError, match=message):
+        _add_experiences(profile, row)
+
+
+def test_invalid_existing_experience_rows_are_refused(profile):
+    def twice(d):
+        d["experiences"] *= 2
+
+    def no_organisation(d):
+        del d["experiences"][0]["organisation"]
+
+    for change, message in [(twice, "more than once"), (no_organisation, "its organ")]:
+        with pytest.raises(ReviewError, match=message):
+            apply_review_sheet(profile, _edit(export_review_sheet(profile), change))

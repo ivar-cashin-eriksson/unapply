@@ -269,8 +269,8 @@ class ExperienceEdit(BaseModel):
 
     Parameters
     ----------
-    id : str
-        The experience's id, as given by the form.
+    id : str or None
+        The experience's id, as given by the form; None for one the candidate adds.
     keep : bool
         False removes it.
     title : str
@@ -287,14 +287,19 @@ class ExperienceEdit(BaseModel):
         The quotes behind it, as "source: quote" lines. Shown only; ignored when
         the form is sent back.
     kind : ExperienceKind
-        Work, education or a personal project, as the stored entry reads. Shown
-        only; ignored when the form is sent back.
+        Work, education or a personal project, as the stored entry reads. For an
+        existing entry it is shown only and ignored when the form is sent back; for
+        an added one it is what the candidate chose, and the review is refused if
+        the title reads as another kind.
     track_record : list of str or None
         What the role shows they have done (`unapply.track_record`). Sent back, it
         replaces the role's list; None leaves it as it is.
+    documents : list of str
+        Files in the candidate's material to attach to it as evidence when the
+        review is saved. Documents attached before are in `evidence`.
     """
 
-    id: str
+    id: str | None = None
     keep: bool = True
     title: str
     organisation: str
@@ -304,6 +309,7 @@ class ExperienceEdit(BaseModel):
     evidence: list[str] = Field(default_factory=list)
     kind: ExperienceKind = ExperienceKind.WORK
     track_record: list[str] | None = None
+    documents: list[str] = Field(default_factory=list)
 
 
 class SkillEdit(BaseModel):

@@ -21,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ACHIEVEMENT_KINDS, ACHIEVEMENT_ORDER } from '@/lib/achievementKind'
 import { categoryBorder } from '@/lib/categoryColour'
-import { byKind, EXPERIENCE_KINDS } from '@/lib/experienceKind'
+import { byKind, EXPERIENCE_KINDS, KIND_ORDER } from '@/lib/experienceKind'
 import { api, describeError } from '@/lib/api'
 import { CATEGORIES, categoryLabel, LEVELS } from '@/lib/format'
 import { PERSONAL_KINDS, PERSONAL_ORDER } from '@/lib/personalKind'
@@ -30,6 +30,7 @@ import type {
   AchievementEdit,
   AchievementKind,
   ExperienceEdit,
+  ExperienceKind,
   NewSkill,
   PersonalKind,
   PersonalNoteEdit,
@@ -372,6 +373,26 @@ function SkillItem({
   )
 }
 
+/** How each kind of added experience is offered, and what its title must say. */
+const NEW_EXPERIENCE: Record<ExperienceKind, { add: string; title: string; hint: string }> = {
+  work: { add: 'Add a job', title: 'Data engineer', hint: 'Required: your role.' },
+  education: {
+    add: 'Add education',
+    title: 'MSc Computer Science',
+    hint: 'Required, naming the degree: MSc …, Bachelor\'s …, Diploma …',
+  },
+  project: {
+    add: 'Add a project',
+    title: 'Weather station (side project)',
+    hint: 'Required. Say "personal project" or "side project" here or under Organisation.',
+  },
+}
+
+function newExperience(kind: ExperienceKind): ExperienceEdit {
+  return { id: null, keep: true, kind, title: '', organisation: '', start: null, end: null, summary: '', evidence: [] }
+}
+
+/** Jobs, education and projects: correct or untick those listed, add missing ones. */
 function Experiences({
   experiences,
   onChange,
@@ -382,11 +403,12 @@ function Experiences({
   const set = (i: number, patch: Partial<ExperienceEdit>) =>
     onChange(experiences.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   const known = useResource(() => api.trackRecord(), 'track-record').data ?? []
-  if (!experiences.length) {
-    return <p className="text-sm text-muted-foreground">No experience was found in your material.</p>
-  }
+  const { name, summary, refresh } = useCandidate()
   return (
     <div className="space-y-6">
+      {experiences.length === 0 && (
+        <p className="text-sm text-muted-foreground">No experience was found in your material.</p>
+      )}
       {byKind(experiences).map(({ kind, entries }) => {
         const look = EXPERIENCE_KINDS[kind]
         const Icon = look.icon
@@ -396,74 +418,120 @@ function Experiences({
               <Icon className="size-4" aria-hidden /> {look.plural}
             </h3>
             <ul className="space-y-3">
-              {entries.map(({ entry: x, index: i }) => (
-                <li key={x.id}>
-                  <Card className={cn('border-l-4 py-0', look.border, !x.keep && 'opacity-55')}>
-                    <CardContent className="space-y-4 p-5">
-                      <div className="flex items-center gap-3">
-                        <Checkbox
-                          checked={x.keep}
-                          aria-label={`Keep ${x.title} at ${x.organisation}`}
-                          onCheckedChange={(v) => set(i, { keep: v === true })}
-                        />
-                        <p className={cn('font-medium', !x.keep && 'line-through')}>
-                          {x.title || 'Untitled'} · {x.organisation}
-                        </p>
-                      </div>
-                      <fieldset disabled={!x.keep} className="grid gap-4 sm:grid-cols-2">
-                        <Field label="Title">
-                          {(id) => <Input id={id} value={x.title} onChange={(e) => set(i, { title: e.target.value })} />}
-                        </Field>
-                        <Field label="Organisation">
-                          {(id) => (
-                            <Input id={id} value={x.organisation} onChange={(e) => set(i, { organisation: e.target.value })} />
-                          )}
-                        </Field>
-                        <Field label="Start" hint="YYYY or YYYY-MM">
-                          {(id) => (
-                            <Input
-                              id={id}
-                              value={x.start ?? ''}
-                              placeholder="2019-08"
-                              onChange={(e) => set(i, { start: e.target.value.trim() || null })}
+              {entries.map(({ entry: x, index: i }) => {
+                const what = x.title || `the new ${look.label.toLowerCase()} entry`
+                const role = x.id === null ? what : `${x.title} at ${x.organisation}`
+                return (
+                  <li key={x.id ?? `new-${i}`}>
+                    <Card className={cn('border-l-4 py-0', look.border, !x.keep && 'opacity-55')}>
+                      <CardContent className="space-y-4 p-5">
+                        <div className="flex items-center gap-3">
+                          {x.id !== null && (
+                            <Checkbox
+                              checked={x.keep}
+                              aria-label={`Keep ${role}`}
+                              onCheckedChange={(v) => set(i, { keep: v === true })}
                             />
                           )}
-                        </Field>
-                        <Field label="End" hint="YYYY or YYYY-MM; empty means now">
-                          {(id) => (
-                            <Input
-                              id={id}
-                              value={x.end ?? ''}
-                              placeholder="now"
-                              onChange={(e) => set(i, { end: e.target.value.trim() || null })}
-                            />
-                          )}
-                        </Field>
-                        <div className="sm:col-span-2">
-                          <Field label="Summary">
+                          <p className={cn('font-medium', !x.keep && 'line-through')}>
+                            {x.title || 'Untitled'}
+                            {x.organisation && ` · ${x.organisation}`}
+                          </p>
+                        </div>
+                        <fieldset disabled={!x.keep} className="grid gap-4 sm:grid-cols-2">
+                          <Field label="Title" hint={x.id === null ? NEW_EXPERIENCE[x.kind].hint : undefined}>
                             {(id) => (
-                              <Textarea id={id} rows={3} value={x.summary} onChange={(e) => set(i, { summary: e.target.value })} />
+                              <Input
+                                id={id}
+                                value={x.title}
+                                placeholder={x.id === null ? NEW_EXPERIENCE[x.kind].title : undefined}
+                                onChange={(e) => set(i, { title: e.target.value })}
+                              />
                             )}
                           </Field>
-                        </div>
-                        <div className="sm:col-span-2">
-                          <TrackRecordItems
-                            role={`${x.title} at ${x.organisation}`}
-                            items={x.track_record ?? []}
-                            known={known}
-                            onChange={(track_record) => set(i, { track_record })}
+                          <Field label="Organisation">
+                            {(id) => (
+                              <Input id={id} value={x.organisation} onChange={(e) => set(i, { organisation: e.target.value })} />
+                            )}
+                          </Field>
+                          <Field label="Start" hint="YYYY or YYYY-MM">
+                            {(id) => (
+                              <Input
+                                id={id}
+                                value={x.start ?? ''}
+                                placeholder="2019-08"
+                                onChange={(e) => set(i, { start: e.target.value.trim() || null })}
+                              />
+                            )}
+                          </Field>
+                          <Field label="End" hint="YYYY or YYYY-MM; empty means now">
+                            {(id) => (
+                              <Input
+                                id={id}
+                                value={x.end ?? ''}
+                                placeholder="now"
+                                onChange={(e) => set(i, { end: e.target.value.trim() || null })}
+                              />
+                            )}
+                          </Field>
+                          <div className="sm:col-span-2">
+                            <Field label="Summary">
+                              {(id) => (
+                                <Textarea id={id} rows={3} value={x.summary} onChange={(e) => set(i, { summary: e.target.value })} />
+                              )}
+                            </Field>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <TrackRecordItems
+                              role={role}
+                              items={x.track_record ?? []}
+                              known={known}
+                              onChange={(track_record) => set(i, { track_record })}
+                            />
+                          </div>
+                        </fieldset>
+                        <Quotes lines={x.evidence} label="From your material" />
+                        {/* The demo's material is fixed, so nothing can be uploaded to it. */}
+                        {!summary.demo && x.keep && (
+                          <AttachDocuments
+                            name={name}
+                            documents={x.documents ?? []}
+                            what={what}
+                            onChange={(documents) => set(i, { documents })}
+                            onUploaded={refresh}
                           />
-                        </div>
-                      </fieldset>
-                      <Quotes lines={x.evidence} label="From your material" />
-                    </CardContent>
-                  </Card>
-                </li>
-              ))}
+                        )}
+                        {x.id === null && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Remove ${what}`}
+                            onClick={() => onChange(experiences.filter((_, j) => j !== i))}
+                          >
+                            <Trash2 aria-hidden /> Remove
+                          </Button>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </li>
+                )
+              })}
             </ul>
           </section>
         )
       })}
+      <div className="space-y-2">
+        <p className="text-sm text-muted-foreground">
+          Something missing? Add it; it's kept as your own statement.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {KIND_ORDER.map((k) => (
+            <Button key={k} variant="outline" onClick={() => onChange([...experiences, newExperience(k)])}>
+              <Plus aria-hidden /> {NEW_EXPERIENCE[k].add}
+            </Button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

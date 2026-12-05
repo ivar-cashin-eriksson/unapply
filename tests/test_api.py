@@ -1149,3 +1149,40 @@ def test_employer_accounts_group_jobs_by_company(client):
     ]
     assert ok(client.get("/jobs", params={"employer": "Nobody"})) == []
     assert "unnamed" in ok(client.get("/jobs"))
+
+
+def test_review_adds_experience(client):
+    name = demo_candidate(client)
+    ok(client.post(f"/candidates/{name}/extract"))
+    review = ok(client.get(f"/candidates/{name}/review"))
+    count = len(review["experiences"])
+    new = {
+        "id": None,
+        "kind": "education",
+        "title": "MSc Statistics",
+        "organisation": "DTU",
+        "start": "2014",
+        "end": "2016",
+    }
+    review["experiences"].append(new)
+    # A document must be in the candidate's material.
+    new["documents"] = ["diploma.pdf"]
+    response = client.put(f"/candidates/{name}/review", json=review)
+    assert response.status_code == 422
+    assert "diploma.pdf" in response.json()["detail"]
+    new["documents"] = []
+    # The title must read as the kind chosen.
+    new["kind"] = "project"
+    response = client.put(f"/candidates/{name}/review", json=review)
+    assert response.status_code == 422
+    assert "side project" in response.json()["detail"]
+    new["kind"] = "education"
+
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    added = next(x for x in saved["experiences"] if x["title"] == "MSc Statistics")
+    assert added["kind"] == "education"
+    form = ok(client.get(f"/candidates/{name}/review"))
+    assert len(form["experiences"]) == count + 1
+    shown = next(x for x in form["experiences"] if x["title"] == "MSc Statistics")
+    assert shown["id"]
+    assert shown["evidence"] == ["your statement: MSc Statistics at DTU, 2014 to 2016"]
