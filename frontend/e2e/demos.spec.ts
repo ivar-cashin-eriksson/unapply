@@ -286,6 +286,7 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   const record = page.getByRole('table', { name: 'Track record' })
   await expect(record.getByRole('rowheader', { name: /retail/ })).toBeVisible()
   await record.scrollIntoViewIfNeeded()
+  await shot(page, '13b-shortlist-track-record', { fullPage: false })
   await page.getByRole('heading', { name: 'Shortlist', exact: true }).scrollIntoViewIfNeeded()
   await shot(page, '13-shortlist-compare', { fullPage: false })
   await page.getByRole('radio', { name: 'Estimated' }).click()

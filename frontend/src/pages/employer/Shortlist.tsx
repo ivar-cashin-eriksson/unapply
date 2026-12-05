@@ -322,13 +322,13 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
         {declined.length > 0 && <Declined count={declined.length}>{declined.map(card)}</Declined>}
       </section>
 
-      <aside className="lg:sticky lg:top-6 lg:self-start">
+      <aside className="lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
         <Card>
           <CardHeader>
             <CardTitle>Compare</CardTitle>
             <CardDescription>
               Levels in the rubric's skills, from 1 (aware) to 5 (expert). Estimated levels come from the evidence; own
-              levels are what candidates said.
+              levels are what candidates said. Experience and certifications are shown below as held or not.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
