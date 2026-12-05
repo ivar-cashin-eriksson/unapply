@@ -24,6 +24,8 @@ interface Props {
   send: (text: string) => Promise<Message>
   /** Called once the other side's messages are marked read, to update unread counts. */
   onRead?: () => void
+  /** What the send button says, by default "Send". */
+  sendLabel?: string
 }
 
 /**
@@ -32,7 +34,7 @@ interface Props {
  * side's messages read; those that were unread are marked "New" until it is
  * opened again.
  */
-export function MessageThread({ label, me, other, threadKey, load, markRead, send, onRead }: Props) {
+export function MessageThread({ label, me, other, threadKey, load, markRead, send, onRead, sendLabel = 'Send' }: Props) {
   const thread = useResource(load, threadKey)
   const [fresh, setFresh] = useState<Set<number>>(new Set())
   const [text, setText] = useState('')
@@ -142,7 +144,7 @@ export function MessageThread({ label, me, other, threadKey, load, markRead, sen
           <p className="text-xs text-muted-foreground">No email is sent: {other} sees it here.</p>
           <Button type="submit" size="sm" disabled={busy || !text.trim() || tooLong}>
             {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />}
-            Send
+            {sendLabel}
           </Button>
         </div>
       </form>

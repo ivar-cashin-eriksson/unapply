@@ -19,10 +19,13 @@ import type {
   Contact,
   CVDraft,
   Dashboard,
+  Discoverability,
+  DiscoveryCriteria,
   Employer,
   EmployerProgress,
   Extraction,
   Fit,
+  Invitation,
   JobAd,
   JobSummary,
   Listing,
@@ -36,6 +39,8 @@ import type {
   RubricExtraction,
   RubricForm,
   Scorer,
+  SearchQuery,
+  SearchResults,
   Shortlist,
   ShortlistDemo,
   TaxonomySkill,
@@ -125,6 +130,16 @@ const forEmployer = (employer?: string) =>
 const c = (name: string) => `/candidates/${encodeURIComponent(name)}`
 const j = (name: string) => `/jobs/${encodeURIComponent(name)}`
 
+/** The query string of a candidate search; nothing for an empty one. */
+function searchParams(query: SearchQuery): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
 export const api = {
   // Candidates
   candidates: () => json<string[]>('GET', '/candidates'),
@@ -206,6 +221,20 @@ export const api = {
   /** Where the employer downloads a file of a candidate's application. */
   applicationFileUrl: (name: string, profileId: string, fileId: number) =>
     `${BASE}${j(name)}/candidates/${encodeURIComponent(profileId)}/files/${fileId}`,
+
+  // Finding candidates who let employers find them, and their side of it
+  search: (name: string, query: SearchQuery, ranked: boolean) =>
+    json<SearchResults>(
+      ranked ? 'POST' : 'GET',
+      `${j(name)}/search${ranked ? '/rank' : ''}${searchParams(query)}`,
+    ),
+  discoverability: (name: string) => json<Discoverability>('GET', `${c(name)}/discoverability`),
+  saveDiscoverability: (name: string, criteria: DiscoveryCriteria) =>
+    json<Discoverability>('PUT', `${c(name)}/discoverability`, criteria),
+  stopDiscoverability: (name: string) => json<Discoverability>('DELETE', `${c(name)}/discoverability`),
+  invitations: (name: string) => json<Invitation[]>('GET', `${c(name)}/invitations`),
+  declineInvitation: (name: string, job: string) =>
+    json<Invitation>('POST', `${c(name)}/invitations/${encodeURIComponent(job)}/decline`),
 
   // The job board: listings (never the rubric), and the candidate's connections
   board: (query: BoardQuery = {}) => {
