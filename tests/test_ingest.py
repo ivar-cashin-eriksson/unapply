@@ -13,6 +13,7 @@ from unapply.ingest.documents import SourceDocument, load_path
 from unapply.ingest.extract import (
     ExtractedAchievement,
     ExtractedExperience,
+    ExtractedPersonalNote,
     ExtractedPreferences,
     ExtractedProfile,
     ExtractedQuote,
@@ -25,6 +26,7 @@ from unapply.ingest.github import _fetch, cached_fetcher, fetch_github
 from unapply.schemas import (
     AchievementKind,
     DatePrecision,
+    PersonalKind,
     SkillCategory,
     SkillLevel,
     Source,
@@ -61,12 +63,13 @@ def _q(quote, source="S1"):
     return ExtractedQuote(source=source, quote=quote)
 
 
-def _answer(experiences=(), skills=(), achievements=()):
+def _answer(experiences=(), skills=(), achievements=(), personal_notes=()):
     return ExtractedProfile(
         headline="Data engineer",
         experiences=list(experiences),
         skills=list(skills),
         achievements=list(achievements),
+        personal_notes=list(personal_notes),
         preferences=ExtractedPreferences(
             locations=["Copenhagen"],
             work_modes=["hybrid"],
@@ -187,6 +190,41 @@ def test_answers_recorded_before_achievements_still_replay():
     answer = _answer().model_dump(mode="json")
     del answer["achievements"]
     assert ExtractedProfile.model_validate(answer).achievements == []
+
+
+def _note(text, *quotes, kind="interest"):
+    return ExtractedPersonalNote(kind=kind, text=text, evidence=list(quotes))
+
+
+def test_personal_notes_keep_their_quotes_out_of_the_evidence():
+    quote = "Interests: trail running, I bake sourdough"
+    notes = [
+        _note("I run trails", _q(quote), _q("I climb Everest")),
+        _note("b" * 600, _q(quote)),
+    ]
+    result = build_profile(_answer(personal_notes=notes), [_doc(f"{CV}\n{quote}.")])
+    run, long = result.profile.personal_notes
+    assert run.kind is PersonalKind.INTEREST
+    assert run.quotes == [quote]
+    assert len(long.text) == 500
+    assert result.profile.evidence == []
+    assert [q.quote for q in result.rejected_quotes] == ["I climb Everest"]
+
+
+def test_personal_notes_without_a_found_quote_or_text_are_dropped():
+    notes = [
+        _note("I sail", _q("I sail every summer")),
+        _note("  ", _q("Skills: Python, Kafka, SQL.")),
+    ]
+    result = build_profile(_answer(personal_notes=notes), [_doc()])
+    assert result.profile.personal_notes == []
+    assert result.unsupported == ["personal note: I sail", "personal note:   "]
+
+
+def test_answers_recorded_before_personal_notes_still_replay():
+    answer = _answer().model_dump(mode="json")
+    del answer["personal_notes"]
+    assert ExtractedProfile.model_validate(answer).personal_notes == []
 
 
 def test_extract_profile_sends_sources_and_prompt():

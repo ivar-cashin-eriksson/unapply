@@ -39,6 +39,7 @@ from unapply.schemas import (
     Experience,
     Job,
     Match,
+    PersonalNote,
     Profile,
     Rubric,
 )
@@ -184,6 +185,14 @@ def test_profiles_load_back_equal(repo, john, step):
     repo.save_profile("john-doe", john[step], step)
     assert repo.profile("john-doe") == john[step]
     assert repo.profile_by_id(john[step].id) == john[step]
+
+
+def test_a_suggested_notes_quotes_round_trip(repo, john):
+    note = PersonalNote(text="I run.", quotes=["Interests: trail running"])
+    profile = john["extracted"].model_copy(update={"personal_notes": [note]})
+    repo.create_candidate("john-doe", demo=True)
+    repo.save_profile("john-doe", profile, "extracted")
+    assert repo.profile("john-doe").personal_notes == [note]
 
 
 def test_the_fixture_fills_every_profile_table(john):

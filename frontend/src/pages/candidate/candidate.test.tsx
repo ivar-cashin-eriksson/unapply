@@ -455,12 +455,14 @@ describe('review', () => {
   })
 
   it('adds, edits and removes notes about the candidate as a person', async () => {
-    const listed = { id: 'note-1', keep: true, kind: 'interest' as const, text: 'I bake sourdough.' }
+    const listed = { id: 'note-1', keep: true, kind: 'interest' as const, text: 'I bake sourdough.', evidence: ['material: Interests: baking'] }
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
     const { user } = openReview(reviewForm({ personal_notes: [listed] }), '?tab=about')
 
     expect(await screen.findByRole('tab', { name: 'About you (1)' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText(/never used to match or rank you/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'From your material: 1 quote' }))
+    expect(screen.getByText(/Interests: baking/)).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: 'Keep the interests note' }))
     await user.click(screen.getByRole('button', { name: 'Add something about you' }))
     await user.type(screen.getByLabelText('Text of the personality note you added'), 'Curious and calm.')
@@ -471,7 +473,7 @@ describe('review', () => {
     const sent = save.mock.calls[0][1] as ReviewForm
     expect(sent.personal_notes).toEqual([
       { ...listed, keep: false },
-      { id: null, keep: true, kind: 'trait', text: 'Curious and calm.' },
+      { id: null, keep: true, kind: 'trait', text: 'Curious and calm.', evidence: [] },
     ])
   })
 

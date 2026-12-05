@@ -19,12 +19,15 @@ from pydantic import BaseModel, Field
 from unapply.dates import parse_partial_date
 from unapply.ingest.documents import SourceDocument
 from unapply.llm import StructuredLLM
+from unapply.review import MAX_PERSONAL_NOTE_CHARS
 from unapply.schemas import (
     Achievement,
     AchievementKind,
     DatePrecision,
     Evidence,
     Experience,
+    PersonalKind,
+    PersonalNote,
     Preferences,
     Profile,
     Skill,
@@ -116,6 +119,24 @@ class ExtractedAchievement(BaseModel):
     evidence: list[ExtractedQuote]
 
 
+class ExtractedPersonalNote(BaseModel):
+    """Something about the candidate as a person, as the model suggests it."""
+
+    kind: Literal["trait", "interest"] = Field(
+        description=(
+            "'trait' for personality the candidate states; 'interest' for hobbies "
+            "and interests outside work."
+        )
+    )
+    text: str = Field(
+        description=(
+            "One short note close to the material's own words, in the first person "
+            "where natural, such as 'I run marathons'."
+        )
+    )
+    evidence: list[ExtractedQuote]
+
+
 class ExtractedPreferences(BaseModel):
     """Job preferences stated in the material."""
 
@@ -138,6 +159,14 @@ class ExtractedProfile(BaseModel):
         default_factory=list,
         description="Awards and certifications the material names.",
     )
+    # A default, so answers recorded before notes were suggested still replay.
+    personal_notes: list[ExtractedPersonalNote] = Field(
+        default_factory=list,
+        description=(
+            "Traits and interests the candidate states about themselves. Never "
+            "family, health, religion or politics."
+        ),
+    )
     preferences: ExtractedPreferences
 
 
@@ -152,8 +181,8 @@ class ExtractionResult:
     rejected_quotes : list of ExtractedQuote
         Quotes that were not found in the source they cite.
     unsupported : list of str
-        Experiences, skills and achievements dropped because none of their quotes
-        were found.
+        Experiences, skills, achievements and personal notes dropped because none
+        of their quotes were found.
     """
 
     profile: Profile
@@ -229,25 +258,27 @@ def build_profile(
     Returns
     -------
     ExtractionResult
-        The profile and what was dropped. Experiences, skills and achievements
-        with no verified quote are dropped; skills with the same canonical name are
-        merged.
+        The profile and what was dropped. Experiences, skills, achievements and
+        personal notes with no verified quote are dropped; skills with the same
+        canonical name are merged. A note's quotes stay on the note, not in the
+        profile's evidence.
     """
     by_id = {f"S{i}": d for i, d in enumerate(documents, start=1)}
     normalised = {sid: normalise_quote(d.text) for sid, d in by_id.items()}
     evidence: dict[tuple[str, str], Evidence] = {}
     result = ExtractionResult(profile=Profile())
 
+    def in_sources(q: ExtractedQuote) -> bool:
+        text = normalised.get(q.source)
+        if text is None or not q.quote.strip() or normalise_quote(q.quote) not in text:
+            result.rejected_quotes.append(q)
+            return False
+        return True
+
     def verified(quotes: list[ExtractedQuote]) -> list[Evidence]:
         found: list[Evidence] = []
         for q in quotes:
-            text = normalised.get(q.source)
-            if (
-                text is None
-                or not q.quote.strip()
-                or normalise_quote(q.quote) not in text
-            ):
-                result.rejected_quotes.append(q)
+            if not in_sources(q):
                 continue
             key = (q.source, normalise_quote(q.quote))
             if key not in evidence:
@@ -322,6 +353,23 @@ def build_profile(
             )
         )
 
+    # Not `verified`: a note's quotes must never become evidence, which is sent to
+    # models and to employers before a reveal.
+    notes: list[PersonalNote] = []
+    for n in extracted.personal_notes:
+        quotes = [q.quote.strip() for q in n.evidence if in_sources(q)]
+        text = n.text.strip()[:MAX_PERSONAL_NOTE_CHARS].strip()
+        if not text or not quotes:
+            result.unsupported.append(f"personal note: {n.text}")
+            continue
+        notes.append(
+            PersonalNote(
+                kind=PersonalKind(n.kind),
+                text=text,
+                quotes=list(dict.fromkeys(quotes)),
+            )
+        )
+
     p = extracted.preferences
     result.profile = Profile(
         headline=extracted.headline,
@@ -330,6 +378,7 @@ def build_profile(
         experiences=experiences,
         skills=sorted(skills.values(), key=lambda s: s.name),
         achievements=achievements,
+        personal_notes=notes,
         preferences=Preferences(
             locations=p.locations,
             work_modes=[WorkMode(m) for m in p.work_modes],

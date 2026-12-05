@@ -103,7 +103,8 @@ npm run dev                   # http://localhost:5173
   certifications in their own tab, attach supporting documents such as a
   certificate to a skill, experience, award or certification, say what they are like
   as a person in an "About you" tab (personality, interests, family; never used to
-  match or rank them), set preferences, approve),
+  match or rank them; some notes are suggested from their material), set preferences,
+  approve),
   answer a few questions, and see the profile as employers will. The assessment is
   never shown. Then the **job board**: browse and search the jobs (free text over
   title, company and ad; filters for location, work mode, seniority and their own
@@ -260,7 +261,8 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   their own uploads (`/candidates/<name>/material/<file>`, only files directly in
   that candidate's folder; any path in the name is refused, 404), extract a
   draft profile, read and save the review form (with experience, awards and
-  certifications, and notes about the candidate as a person; a new one has no id; a form without
+  certifications, and notes about the candidate as a person, some suggested from their
+  material with the quotes behind them; a new one has no id; a form without
   `personal_notes` leaves them as they are), prepare and answer questions, edit an
   earlier answer (`PUT /candidates/<name>/answers/<id>`), and read the profile. Candidate routes never return the assessment.
 - **Jobs** (`/jobs`): create with the ad, extract a rubric, read any version and

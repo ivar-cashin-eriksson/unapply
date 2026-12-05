@@ -284,6 +284,8 @@ class PersonalKind(StrEnum):
 class PersonalNote(BaseModel):
     """Something about the candidate as a person, in their own words.
 
+    The candidate writes notes, or keeps ones suggested from their own material.
+
     Notes help an employer get a feeling for who the candidate is. They are never
     used to match, rank, score or estimate anything, are never sent to a model,
     and employers see them only once they reveal the candidate: things like family
@@ -297,11 +299,16 @@ class PersonalNote(BaseModel):
         What the note is about.
     text : str
         The note, in the candidate's words, such as "I bake sourdough".
+    quotes : list of str
+        Verbatim quotes from the material backing a suggested note; empty for one
+        the candidate wrote. Shown only to the candidate, and never added to
+        `Profile.evidence`, which is sent to models and employers.
     """
 
     id: UUID = Field(default_factory=uuid4)
     kind: PersonalKind = PersonalKind.OTHER
     text: str = Field(min_length=1)
+    quotes: list[str] = Field(default_factory=list)
 
 
 class WorkMode(StrEnum):

@@ -17,6 +17,7 @@ from unapply.db.repository import Repository
 from unapply.evaluation.pool import DEFAULT_POOL, DEMO_PREFIX
 from unapply.jobs.hiring import ChargeIntent, Progress, Stage, contact_from_cv
 from unapply.matching.audit import AuditKind
+from unapply.schemas import PersonalNote
 
 JOHN = ("John Doe", "john.doe@example.com", "+45 00 00 00 00")
 
@@ -474,6 +475,30 @@ def test_personal_notes_reach_the_employer_only_once_revealed(client):
     assert card(client, job, profile_id)["personal_notes"] == [
         {"kind": "interest", "text": "I race pigeons."}
     ]
+
+
+def test_a_suggested_notes_quote_is_shown_only_to_the_candidate(client, repo):
+    job = board(client)[0]
+    name, profile_id = john_on(client, job)
+    note = PersonalNote(text="I keep bees.", quotes=["Interests: zebrafinch breeding"])
+    profile = repo.profile(name).model_copy(update={"personal_notes": [note]})
+    repo.save_profile(name, profile, "reviewed")
+
+    review = ok(client.get(f"/candidates/{name}/review"))
+    assert review["personal_notes"][0]["evidence"] == [f"material: {note.quotes[0]}"]
+    # The form's quotes are read-only; saving an edit keeps the note's own.
+    review["personal_notes"][0] |= {"text": "I keep two hives.", "evidence": []}
+    review["approve"] = True
+    saved = ok(client.put(f"/candidates/{name}/review", json=review))
+    assert saved["personal_notes"][0]["quotes"] == note.quotes
+
+    ok(client.post(f"/jobs/{job}/match"))
+    assert "zebrafinch" not in json.dumps(ok(client.get(f"/jobs/{job}/shortlist")))
+    ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+    assert card(client, job, profile_id)["personal_notes"] == [
+        {"kind": "other", "text": "I keep two hives."}
+    ]
+    assert "zebrafinch" not in json.dumps(ok(client.get(f"/jobs/{job}/shortlist")))
 
 
 # Messages after a reveal

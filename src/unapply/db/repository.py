@@ -1720,7 +1720,12 @@ def _store_profile(s: Session, row: CandidateRow, profile: Profile) -> None:
     )
     s.add_all(
         PersonalNoteRow(
-            candidate_id=cid, id=n.id, position=i, kind=n.kind.value, text=n.text
+            candidate_id=cid,
+            id=n.id,
+            position=i,
+            kind=n.kind.value,
+            text=n.text,
+            quotes=n.quotes,
         )
         for i, n in enumerate(profile.personal_notes)
     )
@@ -1838,7 +1843,7 @@ def _load_profile(s: Session, row: CandidateRow) -> Profile | None:
                 for a in _rows(s, AchievementRow, row.id)
             ],
             "personal_notes": [
-                {"id": n.id, "kind": n.kind, "text": n.text}
+                {"id": n.id, "kind": n.kind, "text": n.text, "quotes": n.quotes}
                 for n in _rows(s, PersonalNoteRow, row.id)
             ],
             "preferences": {

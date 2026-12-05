@@ -112,8 +112,11 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   These notes are never used to match, rank, score or estimate anything, and are
   never sent to a model (scorers, estimation, questions, Ask) nor to the MCP agent.
   Employers see them only once they reveal the candidate, like awards: things such
-  as family can identify someone and invite bias. They are not extracted from the
-  material: only what the candidate writes there is shown.
+  as family can identify someone and invite bias. Extraction suggests trait and
+  interest notes (never family), each with a verified quote, which the candidate
+  keeps or unticks in the Review (issue #87). The quotes stay on the note, shown only
+  to the candidate, and are never added to the profile's evidence, so nothing reaches
+  a model or an employer before a reveal.
 - **Inferred skill estimates** (issue #95): for a rubric skill a candidate doesn't
   have, employers see an estimate inferred from the skills it directly builds on
   (all of them estimated; the weakest minus one level, at half the confidence). It is
