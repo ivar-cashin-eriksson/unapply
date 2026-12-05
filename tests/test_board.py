@@ -156,9 +156,6 @@ def test_the_new_jobs_are_stand_ins_listed_to_record():
     )
     for folder in folders():
         record = json.loads((JOBS / folder / "extraction.json").read_text("utf-8"))
-        if folder == "fjord_grocery":
-            assert record["model"] == "claude-opus-5-5"  # A real recording.
-            continue
         assert record["model"] == STAND_IN, folder
         assert f"tests/fixtures/jobs/{folder}/extraction.json" in listed
 

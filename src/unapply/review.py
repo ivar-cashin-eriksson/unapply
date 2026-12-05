@@ -38,6 +38,7 @@ from unapply.schemas import (
 )
 from unapply.sheet_yaml import load_sheet
 from unapply.taxonomy import canonical_skill, default_taxonomy, normalise_skill_name
+from unapply.track_record import canonical_items
 
 LEVELS = "1 aware, 2 basic, 3 working, 4 advanced, 5 expert"
 CATEGORIES = ", ".join(c.value for c in SkillCategory)
@@ -65,6 +66,8 @@ class _ExperienceRow(_Strict):
     start: int | str | None = None
     end: int | str | None = None
     summary: str = ""
+    # None (left out) leaves the role's track record as it is.
+    track_record: list[str] | None = None
 
 
 class _SkillRow(_Strict):
@@ -144,7 +147,8 @@ def export_review_sheet(profile: Profile) -> str:
         f"# skills: set `level` to your own level ({LEVELS}), or leave it empty.",
         "#   Set `keep: false` on anything that is wrong. Evidence is shown for",
         "#   reference: lines starting with # are ignored.",
-        "# experiences: correct anything, dates as YYYY or YYYY-MM.",
+        "# experiences: correct anything, dates as YYYY or YYYY-MM. `track_record`",
+        "#   lists what the role shows you have done, such as people management.",
         "# achievements: your awards and certifications. Add one without an `id`;",
         "#   `kind` is award or certification, `received` YYYY or YYYY-MM.",
         "# personal_notes: you as a person, in your own words: traits, interests,",
@@ -175,6 +179,7 @@ def export_review_sheet(profile: Profile) -> str:
             f"    start: {_d(x.start, x.start_precision)}",
             f"    end: {_d(x.end, x.end_precision)}",
             f"    summary: {_s(x.summary)}",
+            f"    track_record: {json.dumps(x.track_record, ensure_ascii=False)}",
         ]
         out += [f"    # {q}" for q in _evidence_lines(x.evidence_ids, quotes)]
     out += _achievement_lines(profile, quotes)
@@ -302,6 +307,9 @@ def apply_review_sheet(profile: Profile, sheet_text: str) -> Profile:
                     "end_precision": end_precision,
                     "summary": row.summary,
                     "skills": sorted({canonical_skill(s) for s in x.skills}),
+                    "track_record": canonical_items(
+                        x.track_record if row.track_record is None else row.track_record
+                    ),
                 }
             )
         )

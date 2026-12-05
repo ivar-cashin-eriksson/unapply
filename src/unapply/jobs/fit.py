@@ -178,7 +178,7 @@ def missed_filters(
     ]
 
 
-def own_band(profile: Profile, rubric: Rubric) -> FitBand:
+def own_band(profile: Profile, rubric: Rubric, today: date | None = None) -> FitBand:
     """Band a profile against a rubric on the candidate's own levels only.
 
     Parameters
@@ -187,13 +187,15 @@ def own_band(profile: Profile, rubric: Rubric) -> FitBand:
         The candidate's profile; its estimates and claim support are dropped first.
     rubric : Rubric
         The job's rubric.
+    today : date or None, optional
+        The date current roles run to, by default today.
 
     Returns
     -------
     FitBand
         The band of the baseline's own-level total.
     """
-    return band(own_total(candidate_view(profile), rubric))
+    return band(own_total(candidate_view(profile), rubric, today=today))
 
 
 def place(repo: Repository, candidate: str, job: str) -> Place | None:
@@ -266,17 +268,14 @@ def _fit(repo: Repository, candidate: str, job: str, profile: Profile | None) ->
     """Work out the fit to a job known to be on the board, for a profile loaded once."""
     current = repo.job(job)
     assert current is not None  # A listed job has an approved rubric.
-    today = repo.job_settings(job).get("today")
+    settings = repo.job_settings(job)
+    today = date.fromisoformat(settings["today"]) if settings.get("today") else None
     connected = is_connected(repo, candidate, job)
     return Fit(
         job=job,
-        band=own_band(profile, current.rubric) if profile is not None else None,
+        band=own_band(profile, current.rubric, today) if profile is not None else None,
         missed=(
-            missed_filters(
-                profile,
-                current.rubric.hard_filters,
-                date.fromisoformat(today) if today else None,
-            )
+            missed_filters(profile, current.rubric.hard_filters, today)
             if profile is not None
             else []
         ),

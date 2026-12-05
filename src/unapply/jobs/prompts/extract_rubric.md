@@ -33,6 +33,17 @@ Everything else the ad asks for that a profile could show:
   about a single skill.
 - `min_level`: only if the ad indicates a level: 1 aware or familiar, 2 basic, 3 working
   or hands-on, 4 strong or advanced, 5 expert. Otherwise null.
+- `experience`: use it instead of `skill` when the ad asks that the candidate *has done*
+  or *worked in* something, rather than how well they can do it: "has managed a team"
+  ("people management"), "experience from banking" ("banking"), "has been on call"
+  ("on-call"). Use a short lowercase name, such as "people management", "hiring",
+  "mentoring", "product ownership", "on-call", "client-facing", "budget
+  responsibility", "project management", "banking", "insurance", "retail",
+  "e-commerce", "healthcare", "pharmaceuticals", "energy", "logistics" or "public
+  sector". Never set both `skill` and `experience`; with `experience`, `min_level` is
+  null. A domain skill such as "retail analytics" is a `skill`.
+- `min_years`: only with `experience`, and only if the ad gives a number of years for
+  it. Otherwise null.
 - `weight`: how much it matters, from 1 (minor) to 5 (essential). Must-haves are
   usually 3 to 5, nice-to-haves 1 or 2.
 - `quote`: the words in the ad it comes from, copied character for character. Quotes

@@ -25,6 +25,7 @@ from unapply.schemas import (
     WorkMode,
 )
 from unapply.taxonomy import canonical_skill
+from unapply.track_record import canonical as canonical_experience
 
 # Weights the app and review sheet use: 1 (minor) to 5 (essential).
 MIN_WEIGHT, MAX_WEIGHT = 1, 5
@@ -51,6 +52,17 @@ class ExtractedCriterion(BaseModel):
     min_level: int | None = Field(description="1 to 5, or null.")
     weight: int = Field(description="1 (minor) to 5 (essential).")
     quote: str = Field(description="Verbatim words from the ad.")
+    # Defaults, so answers recorded before experience criteria still replay.
+    experience: str | None = Field(
+        default=None,
+        description=(
+            "What the candidate must have done or where they must have worked, such "
+            "as 'people management' or 'banking'; then `skill` is null."
+        ),
+    )
+    min_years: float | None = Field(
+        default=None, description="Years of `experience` the ad asks for, or null."
+    )
 
 
 class ExtractedJob(BaseModel):
@@ -143,7 +155,8 @@ def build_job(
     Returns
     -------
     RubricResult
-        The job, with criteria whose quote is in the ad. Skills are canonical,
+        The job, with criteria whose quote is in the ad. Skills and experiences
+        are canonical,
         levels outside 1 to 5 are dropped and weights are clamped to 1 to 5.
     """
     ad = normalise_quote(ad_text)
@@ -155,8 +168,19 @@ def build_job(
         if not c.quote.strip() or normalise_quote(c.quote) not in ad:
             dropped.append(f"{description} (quote not found in the ad)")
             continue
-        skill = canonical_skill(c.skill) if c.skill and c.skill.strip() else None
-        key = (c.kind, skill or description.lower())
+        experience = (
+            canonical_experience(c.experience)
+            if c.experience and c.experience.strip()
+            else None
+        )
+        # A criterion has one subject; an experience wins over a skill.
+        skill = (
+            canonical_skill(c.skill)
+            if not experience and c.skill and c.skill.strip()
+            else None
+        )
+        subject = f"experience:{experience}" if experience else skill
+        key = (c.kind, subject or description.lower())
         if key in seen:
             dropped.append(f"{description} (repeats another criterion)")
             continue
@@ -167,7 +191,11 @@ def build_job(
                 description=description,
                 skill=skill,
                 min_level=SkillLevel(c.min_level)
-                if c.min_level in range(1, 6)
+                if not experience and c.min_level in range(1, 6)
+                else None,
+                experience=experience,
+                min_years=c.min_years
+                if experience and c.min_years is not None and c.min_years > 0
                 else None,
                 weight=float(min(max(c.weight, MIN_WEIGHT), MAX_WEIGHT)),
                 source_quote=" ".join(c.quote.split()),

@@ -110,3 +110,9 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   the assessment, preferences or "About you" notes, and its lines must cite the
   candidate's quotes. The candidate edits it before sending; unsent drafts aren't
   stored.
+- **Experience is not a skill level** (issue #127): what an employer asks to have
+  *done* (managed people, worked in banking, been on call) is an experience
+  criterion, scored on presence and years, not on a level. Before a reveal,
+  employers see it, and certification criteria, beside the spider chart as yes/no,
+  years and number of roles, without organisations, names or quotes. Industries are
+  track record items (`config/track_record.yaml`); domain skills stay skills.

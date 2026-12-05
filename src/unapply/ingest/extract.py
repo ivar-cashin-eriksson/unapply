@@ -33,6 +33,7 @@ from unapply.schemas import (
     WorkMode,
 )
 from unapply.taxonomy import canonical_skill
+from unapply.track_record import canonical_items
 
 # The Extracted* models are the schema the model answers in. Their field
 # descriptions are sent to the model, so they are written as instructions.
@@ -59,6 +60,14 @@ class ExtractedExperience(BaseModel):
     )
     skills: list[str] = Field(description="Names of skills used in this role.")
     evidence: list[ExtractedQuote]
+    # A default, so answers recorded before track records still replay.
+    track_record: list[str] = Field(
+        default_factory=list,
+        description=(
+            "What this role's quotes show the candidate has done, or the industry "
+            "it was in, such as 'people management' or 'retail'."
+        ),
+    )
 
 
 class ExtractedSkill(BaseModel):
@@ -267,6 +276,7 @@ def build_profile(
                 summary=x.summary,
                 skills=sorted({canonical_skill(s) for s in x.skills}),
                 evidence_ids=[e.id for e in ev],
+                track_record=canonical_items(x.track_record),
             )
         )
 

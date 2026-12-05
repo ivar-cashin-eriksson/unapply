@@ -159,6 +159,21 @@ describe('rubric editor', () => {
     ])
   })
 
+  it('turns a criterion into an experience with years, and saves it without a skill', async () => {
+    vi.spyOn(api, 'trackRecord').mockResolvedValue(['banking', 'people management'])
+    const save = vi.spyOn(api, 'saveRubric').mockResolvedValue(rubric({ version: 2 }))
+    const { user } = openRubric()
+    const asks = await screen.findByRole('radiogroup', { name: 'What Strong Python asks for' })
+    await user.click(within(asks).getByRole('radio', { name: 'Experience' }))
+    await user.type(screen.getByRole('combobox', { name: 'Experience' }), 'bank')
+    await user.click(screen.getByRole('option', { name: /^banking/ }))
+    await user.type(screen.getByLabelText('At least N years'), '3')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect((save.mock.calls[0][1] as RubricForm).criteria[0]).toEqual(
+      expect.objectContaining({ experience: 'banking', min_years: 3, skill: null, min_level: null }),
+    )
+  })
+
   it('drops a new criterion outright when removed', async () => {
     const save = vi.spyOn(api, 'saveRubric').mockResolvedValue(rubric({ version: 2 }))
     const { user } = openRubric()

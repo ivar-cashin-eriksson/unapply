@@ -64,6 +64,11 @@ class CriterionView(BaseModel):
         The canonical skill it is about, if any.
     min_level : SkillLevel or None
         The lowest level that meets it, from 1 to 5, if given.
+    experience : str or None
+        Instead of a skill, something the candidate must have done or an industry
+        they must have worked in; see their roles' `track_record`.
+    min_years : float or None
+        Fewest years of `experience`, if given.
     weight : float
         How much it counts, from 1 to 5.
     """
@@ -73,6 +78,8 @@ class CriterionView(BaseModel):
     description: str
     skill: str | None
     min_level: SkillLevel | None
+    experience: str | None
+    min_years: float | None
     weight: float
 
 
@@ -342,6 +349,8 @@ class AgentTools:
                     description=c.description,
                     skill=self.taxonomy.canonical(c.skill) if c.skill else None,
                     min_level=c.min_level,
+                    experience=c.experience,
+                    min_years=c.min_years,
                     weight=c.weight,
                 )
                 for c in job.rubric.criteria

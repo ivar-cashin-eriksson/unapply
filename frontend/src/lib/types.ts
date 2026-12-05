@@ -142,6 +142,8 @@ export interface ExperienceEdit {
   evidence: string[]
   /** Shown only. */
   kind: ExperienceKind
+  /** What the role shows they have done, such as "people management". */
+  track_record?: string[]
 }
 
 export interface SkillEdit {
@@ -275,6 +277,9 @@ export interface Criterion {
   description: string
   skill: string | null
   min_level: SkillLevel | null
+  /** Instead of a skill: something done, judged by whether and for how long. */
+  experience?: string | null
+  min_years?: number | null
   weight: number
   source_quote: string | null
 }
@@ -309,6 +314,8 @@ export interface CriterionEdit {
   description: string
   skill: string | null
   min_level: SkillLevel | null
+  experience?: string | null
+  min_years?: number | null
   /** 1 (minor) to 5 (essential). */
   weight: number
 }
@@ -395,6 +402,15 @@ export interface AnonymousExperience {
   end_precision: DatePrecision
   summary: string
   kind: ExperienceKind
+  track_record?: string[]
+}
+
+/** Whether a candidate meets an experience or certification criterion. */
+export interface TrackRecordFit {
+  criterion_id: string
+  held: boolean
+  years: number | null
+  roles: number
 }
 
 export interface AnonymousAchievement {
@@ -423,6 +439,7 @@ export interface AnonymousCandidate {
   achievements: AnonymousAchievement[]
   /** What they wrote about themselves as a person; empty until revealed, never used to rank. */
   personal_notes: { kind: PersonalKind; text: string }[]
+  track_record?: TrackRecordFit[]
 }
 
 /** How far a connected candidate got on a job, in order. */

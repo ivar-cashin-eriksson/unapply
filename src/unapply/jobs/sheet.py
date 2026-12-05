@@ -14,7 +14,14 @@ from datetime import datetime
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from unapply.jobs.extract import MAX_WEIGHT, MIN_WEIGHT
 from unapply.schemas import (
@@ -27,6 +34,7 @@ from unapply.schemas import (
 )
 from unapply.sheet_yaml import load_sheet
 from unapply.taxonomy import canonical_skill
+from unapply.track_record import canonical as canonical_experience
 
 
 class RubricError(ValueError):
@@ -44,6 +52,8 @@ class _CriterionRow(_Strict):
     description: str
     skill: str | None = None
     min_level: int | None = Field(default=None, ge=1, le=5)
+    experience: str | None = None
+    min_years: float | None = Field(default=None, ge=0, le=50)
     weight: int = Field(default=3, ge=MIN_WEIGHT, le=MAX_WEIGHT)
 
     @field_validator("description")
@@ -52,6 +62,12 @@ class _CriterionRow(_Strict):
         if not v.strip():
             raise ValueError("say what the criterion asks for")
         return v
+
+    @model_validator(mode="after")
+    def _one_subject(self) -> _CriterionRow:
+        if (self.skill or "").strip() and (self.experience or "").strip():
+            raise ValueError("give a skill or an experience, not both")
+        return self
 
 
 class _Filters(_Strict):
@@ -92,7 +108,10 @@ def export_rubric_sheet(job: Job) -> str:
         "# criteria: kind is must_have or nice_to_have; weight 1 (minor) to 5",
         "#   (essential); min_level 1 aware, 2 basic, 3 working, 4 advanced, 5 expert,",
         "#   or empty. Set `keep: false` to remove one. Add new criteria at the end,",
-        "#   without an id. Lines starting with # are ignored.",
+        "#   without an id. Instead of a skill, a criterion can name an `experience`",
+        "#   (something done, such as people management or banking), with `min_years`",
+        "#   or empty.",
+        "#   Lines starting with # are ignored.",
         "# approve: set to true when the rubric is right.",
         "",
         f"job: {job.id}",
@@ -116,6 +135,8 @@ def export_rubric_sheet(job: Job) -> str:
             f"    description: {_s(c.description)}",
             f"    skill: {_s(c.skill) if c.skill else ''}",
             f"    min_level: {int(c.min_level) if c.min_level else ''}",
+            f"    experience: {_s(c.experience) if c.experience else ''}",
+            f"    min_years: {'' if c.min_years is None else f'{c.min_years:g}'}",
             f"    weight: {int(round(c.weight))}",
         ]
         if c.source_quote:
@@ -166,13 +187,22 @@ def apply_rubric_sheet(job: Job, sheet_text: str) -> Job:
     for row in sheet.criteria:
         if not row.keep:
             continue
+        experience = (
+            canonical_experience(row.experience)
+            if row.experience and row.experience.strip()
+            else None
+        )
         values = {
             "kind": row.kind,
             "description": " ".join(row.description.split()),
             "skill": canonical_skill(row.skill)
             if row.skill and row.skill.strip()
             else None,
-            "min_level": SkillLevel(row.min_level) if row.min_level else None,
+            "min_level": SkillLevel(row.min_level)
+            if row.min_level and not experience
+            else None,
+            "experience": experience,
+            "min_years": row.min_years if experience else None,
             "weight": float(row.weight),
         }
         if row.id:
@@ -213,7 +243,17 @@ def apply_rubric_sheet(job: Job, sheet_text: str) -> Job:
 def _content(criteria: list[Criterion]) -> list[tuple]:
     """List what a match depends on, to tell whether the rubric changed."""
     return [
-        (c.id, c.kind, c.description, c.skill, c.min_level, c.weight) for c in criteria
+        (
+            c.id,
+            c.kind,
+            c.description,
+            c.skill,
+            c.min_level,
+            c.experience,
+            c.min_years,
+            c.weight,
+        )
+        for c in criteria
     ]
 
 

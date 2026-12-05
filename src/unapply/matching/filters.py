@@ -307,10 +307,30 @@ def years_of_experience(profile: Profile, today: date | None = None) -> float | 
     float or None
         Years, as months divided by 12. None if no work entry has a start date.
     """
+    return years_spanned([x for x in profile.experiences if counts_as_work(x)], today)
+
+
+def years_spanned(
+    experiences: list[Experience], today: date | None = None
+) -> float | None:
+    """Count the years that roles cover, counting overlapping ones once.
+
+    Parameters
+    ----------
+    experiences : list of Experience
+        The roles, of any kind. Months are counted as `years_of_experience` does.
+    today : date or None, optional
+        The date current roles run to, by default today.
+
+    Returns
+    -------
+    float or None
+        Years, as months divided by 12. None if no role has a start date.
+    """
     today = today or date.today()
     spans = []
-    for x in profile.experiences:
-        if x.start is None or not counts_as_work(x):
+    for x in experiences:
+        if x.start is None:
             continue
         end = x.end or today
         first, last = _month(x.start), _month(end)

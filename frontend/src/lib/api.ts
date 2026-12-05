@@ -148,6 +148,8 @@ export const api = {
   saveReview: (name: string, form: ReviewForm) =>
     json<CandidateProfile>('PUT', `${c(name)}/review`, form),
   skills: () => json<TaxonomySkill[]>('GET', '/skills'),
+  /** The known things done that a job can ask for. */
+  trackRecord: () => json<string[]>('GET', '/track-record'),
   demoReview: (name: string) => json<ReviewForm>('GET', `${c(name)}/demo/review`),
   questions: (name: string) => json<Questions>('GET', `${c(name)}/questions`),
   prepareQuestions: (name: string) => json<Questions>('POST', `${c(name)}/questions`),

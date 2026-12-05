@@ -649,6 +649,7 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
                     profile, experiences[x["id"]].evidence_ids
                 ),
                 kind=experience_kind(experiences[x["id"]]),
+                track_record=x.get("track_record") or [],
             )
             for x in sheet.get("experiences") or []
         ],

@@ -107,11 +107,14 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   (rubric version and hash, profile hash, scorer, model, scores, hard filter
   outcomes, time) and every ranking (the rubric and the ranked matches in full), so
   a ranking can be reproduced from the log alone. `unapply audit <job>` checks it.
-- John Doe against Fjord Grocery: 0.81 (baseline) and 0.71 (LLM, from a hand-written
+- Experience criteria (issue #127): a criterion can ask for something done
+  (`config/track_record.yaml`) instead of a skill; extraction records what each
+  role shows, and the shortlist shows it as held or not, with years.
+- John Doe against Fjord Grocery: 0.76 (baseline) and 0.71 (LLM, from a hand-written
   stand-in answer until it is recorded). Both put forecasting, Python and A/B
   testing high and SQL, Spark and deep learning low.
-- Known limits: the baseline can't score criteria without a skill (Fjord's "retail or
-  e-commerce"); places know only a little geography: a small
+- Known limits: the baseline can't score criteria that name neither a skill nor an
+  experience; places know only a little geography: a small
   gazetteer (`matching/places.py`) matches a city to its country and native names
   ("Denmark" and "København" match "Copenhagen"), and other places are matched by
   name; hard filter outcomes are kept in the audit log, not with the

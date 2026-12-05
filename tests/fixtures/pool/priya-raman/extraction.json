@@ -40,6 +40,9 @@
             "source": "S1",
             "quote": "Present forecast accuracy and experiment results to category heads."
           }
+        ],
+        "track_record": [
+          "retail"
         ]
       },
       {
@@ -58,6 +61,10 @@
             "source": "S1",
             "quote": "Statistical modelling for retail clients: regression, time series and causal inference."
           }
+        ],
+        "track_record": [
+          "client-facing",
+          "retail"
         ]
       },
       {

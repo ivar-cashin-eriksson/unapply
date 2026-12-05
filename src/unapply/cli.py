@@ -562,7 +562,7 @@ def _match(args: argparse.Namespace) -> int:
 
     def scorer_for(name: str, settings: dict) -> Scorer:
         if args.scorer == "baseline":
-            return BaselineScorer()
+            return BaselineScorer(today=args.today)
         names = [settings["github"]] if settings.get("github") else []
         if args.replay:
             path = args.replay / f"{name}.json" if args.replay.is_dir() else args.replay

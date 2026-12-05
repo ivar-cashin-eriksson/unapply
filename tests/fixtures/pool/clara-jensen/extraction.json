@@ -31,6 +31,10 @@
             "source": "S1",
             "quote": "Write SQL in Snowflake and dbt."
           }
+        ],
+        "track_record": [
+          "e-commerce",
+          "logistics"
         ]
       },
       {
@@ -47,6 +51,9 @@
             "source": "S1",
             "quote": "Statistical analysis of service data for the city council."
           }
+        ],
+        "track_record": [
+          "public sector"
         ]
       }
     ],

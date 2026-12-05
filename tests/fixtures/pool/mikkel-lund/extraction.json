@@ -44,6 +44,9 @@
             "source": "S1",
             "quote": "Communicating with stakeholders is a big part of the job: I present results to the buyers every month."
           }
+        ],
+        "track_record": [
+          "e-commerce"
         ]
       },
       {
@@ -73,6 +76,11 @@
             "source": "S1",
             "quote": "Applied statistics for client reports: regression, survival models and bootstrapping."
           }
+        ],
+        "track_record": [
+          "client-facing",
+          "energy",
+          "retail"
         ]
       },
       {

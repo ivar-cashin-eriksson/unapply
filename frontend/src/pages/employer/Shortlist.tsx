@@ -32,6 +32,7 @@ import { Counts } from '@/components/Counts'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
 import { PersonalNoteList } from '@/components/PersonalNoteList'
 import { SpiderChart, type Series } from '@/components/SpiderChart'
+import { TrackRecordTable } from '@/components/TrackRecordTable'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
@@ -43,6 +44,7 @@ import { api, describeError } from '@/lib/api'
 import { MAX_COMPARED, type LevelView } from '@/lib/chart'
 import { day, FILTERS, month } from '@/lib/format'
 import { EXPERIENCE_KINDS } from '@/lib/experienceKind'
+import { heldFor, trackRecordRows } from '@/lib/trackRecord'
 import type {
   Contact,
   Criterion,
@@ -273,6 +275,7 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
   const declined = data.ranking.candidates.filter(isDeclined)
   const passing = listed.filter((r) => r.passed_hard_filters)
   const failing = listed.filter((r) => !r.passed_hard_filters)
+  const comparedPeople = compared.flatMap(({ id }) => people.get(id) ?? [])
 
   const series: Series[] = compared.flatMap(({ id, slot }) => {
     const c = people.get(id)
@@ -319,13 +322,13 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
         {declined.length > 0 && <Declined count={declined.length}>{declined.map(card)}</Declined>}
       </section>
 
-      <aside className="lg:sticky lg:top-6 lg:self-start">
+      <aside className="lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
         <Card>
           <CardHeader>
             <CardTitle>Compare</CardTitle>
             <CardDescription>
               Levels in the rubric's skills, from 1 (aware) to 5 (expert). Estimated levels come from the evidence; own
-              levels are what candidates said.
+              levels are what candidates said. Experience and certifications are shown below as held or not.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -356,6 +359,7 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
                 Tick “Compare” on up to {MAX_COMPARED} candidates to see them side by side.
               </p>
             )}
+            <TrackRecordTable criteria={data.rubric.criteria} candidates={comparedPeople} />
           </CardContent>
         </Card>
       </aside>
@@ -516,6 +520,7 @@ function CandidateCard({
               </p>
             ))}
             <Scores ranked={ranked} scorer={scorer} alias={candidate.alias} />
+            <TrackRecordLine candidate={candidate} criteria={criteria} />
             {unknown.length > 0 && (
               <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                 <CircleHelp className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -666,6 +671,23 @@ function CandidateCard({
   )
 }
 
+/** The experience and certification criteria on one line, held or not. */
+function TrackRecordLine({ candidate, criteria }: { candidate: ShortlistCandidate; criteria: Map<string, Criterion> }) {
+  const rows = trackRecordRows([...criteria.values()], [candidate])
+  if (!rows.length) return null
+  return (
+    <p className="text-xs text-muted-foreground" aria-label={`Track record of ${candidate.alias}`}>
+      {rows
+        .map((c) => {
+          const fit = candidate.track_record?.find((f) => f.criterion_id === c.id)
+          const how = fit?.held ? heldFor(fit) : ''
+          return `${fit?.held ? '✓' : '—'} ${c.experience ?? c.skill}${how ? ` (${how})` : ''}`
+        })
+        .join('   ·   ')}
+    </p>
+  )
+}
+
 const SCORER_TOTAL: Record<Scorer, string> = { baseline: 'Baseline total', llm: 'LLM total' }
 
 /** Says what the three scores on each card are. */
@@ -785,8 +807,8 @@ function Reasons({
               ) : (
                 <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   <AlertTriangle className="size-3.5" aria-hidden />
-                  {scorer === 'baseline' && !c.skill
-                    ? "Not scored: it names no skill, and the baseline only reads skills."
+                  {scorer === 'baseline' && !c.skill && !c.experience
+                    ? 'Not scored: it names no skill or experience, which the baseline needs.'
                     : 'Not scored.'}
                 </p>
               )}
@@ -853,6 +875,9 @@ function Roles({ candidate }: { candidate: ShortlistCandidate }) {
                 {x.end ? month(x.end, x.end_precision) : 'now'}
               </span>
               {x.summary && <p className="text-muted-foreground">{x.summary}</p>}
+              {x.track_record && x.track_record.length > 0 && (
+                <p className="text-xs text-muted-foreground">Track record: {x.track_record.join(', ')}</p>
+              )}
             </li>
           )
         })}

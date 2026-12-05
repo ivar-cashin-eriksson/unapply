@@ -192,6 +192,9 @@ class Experience(BaseModel):
         Canonical names of the skills used.
     evidence_ids : list of UUID
         `Evidence` for the entry.
+    track_record : list of str
+        Canonical track record items this role shows (`unapply.track_record`),
+        such as "people management", backed by the role's own `evidence_ids`.
 
     Raises
     ------
@@ -210,6 +213,7 @@ class Experience(BaseModel):
     summary: str = ""
     skills: list[str] = Field(default_factory=list)
     evidence_ids: list[UUID] = Field(default_factory=list)
+    track_record: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _dates_in_order(self) -> Experience:

@@ -153,6 +153,7 @@ class ExperienceRow(Base):
     summary: Mapped[str] = mapped_column(Text, default="")
     skills: Mapped[list[str]] = mapped_column(default=list)
     evidence_ids: Mapped[list[str]] = mapped_column(default=list)
+    track_record: Mapped[list[str]] = mapped_column(default=list, server_default="[]")
 
 
 class AchievementRow(Base):
@@ -333,6 +334,8 @@ class CriterionRow(Base):
     min_level: Mapped[int | None] = mapped_column(Integer)
     weight: Mapped[float] = mapped_column(Float)
     source_quote: Mapped[str | None] = mapped_column(Text)
+    experience: Mapped[str | None] = mapped_column(String(200))
+    min_years: Mapped[float | None] = mapped_column(Float)
 
 
 class JobHistoryRow(Base):

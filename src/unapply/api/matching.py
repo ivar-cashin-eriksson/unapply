@@ -94,7 +94,7 @@ def match(
 
     def scorer_for(candidate: str, settings: dict[str, Any]) -> Scorer:
         if scorer == "baseline":
-            return BaselineScorer()
+            return BaselineScorer(today=_today(job_settings))
         names = [settings["github"]] if settings.get("github") else []
         if job_demo and settings.get("pool"):
             return LLMScorer(_pool_llm(settings["pool"]), names)
@@ -175,6 +175,7 @@ def shortlist(
             _names(ctx, profile.id),
             known_as=known_as[profile.id],
             quotes=revealed,
+            today=_today(ctx.repo.job_settings(name)),
         )
         candidates.append(
             ShortlistCandidate(
@@ -287,7 +288,7 @@ def _ranking(
             else None
         )
         own, estimated = (
-            own_and_estimated(profile, job.rubric)
+            own_and_estimated(profile, job.rubric, today=today)
             if profile is not None
             else (None, None)
         )
