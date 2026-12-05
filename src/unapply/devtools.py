@@ -75,10 +75,14 @@ class Usage(BaseModel):
         How many candidates' current profiles list each skill.
     criteria : dict of str to int
         How many criteria in jobs' current rubrics ask for each skill.
+    categories : dict of str to list of SkillCategory
+        The categories current profiles give each skill, sorted; skills that none
+        gives one are left out.
     """
 
     candidates: dict[str, int] = Field(default_factory=dict)
     criteria: dict[str, int] = Field(default_factory=dict)
+    categories: dict[str, list[SkillCategory]] = Field(default_factory=dict)
 
 
 def skill_detail(taxonomy: Taxonomy, name: str) -> SkillDetail | None:
@@ -251,10 +255,15 @@ def skill_usage(repo: Repository, taxonomy: Taxonomy) -> Usage:
         Counts over current profiles and current rubrics.
     """
     candidates: Counter[str] = Counter()
+    categories: dict[str, set[SkillCategory]] = {}
     for name in repo.candidate_names():
         profile = repo.profile(name)
         if profile is not None:
             candidates.update({taxonomy.canonical(s.name) for s in profile.skills})
+            for s in profile.skills:
+                if s.category is not None:
+                    canonical = taxonomy.canonical(s.name)
+                    categories.setdefault(canonical, set()).add(s.category)
     criteria: Counter[str] = Counter()
     for name in repo.job_names():
         job = repo.job(name)
@@ -262,7 +271,11 @@ def skill_usage(repo: Repository, taxonomy: Taxonomy) -> Usage:
             criteria.update(
                 taxonomy.canonical(c.skill) for c in job.rubric.criteria if c.skill
             )
-    return Usage(candidates=dict(candidates), criteria=dict(criteria))
+    return Usage(
+        candidates=dict(candidates),
+        criteria=dict(criteria),
+        categories={name: sorted(found) for name, found in categories.items()},
+    )
 
 
 def unknown_skills(usage: Usage, taxonomy: Taxonomy) -> list[dict[str, Any]]:
@@ -280,13 +293,15 @@ def unknown_skills(usage: Usage, taxonomy: Taxonomy) -> list[dict[str, Any]]:
     Returns
     -------
     list of dict
-        `skill`, `candidates` and `criteria` counts, the most used first.
+        `skill`, `candidates` and `criteria` counts and `categories` (those profiles
+        give it, comma-separated, or ""), the most used first.
     """
     rows = [
         {
             "skill": normalise_skill_name(name),
             "candidates": usage.candidates.get(name, 0),
             "criteria": usage.criteria.get(name, 0),
+            "categories": ", ".join(usage.categories.get(name, [])),
         }
         for name in usage.candidates.keys() | usage.criteria.keys()
         if taxonomy.get(name) is None

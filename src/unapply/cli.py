@@ -166,6 +166,16 @@ def main(argv: list[str] | None = None) -> int:
             "--url", help="SQLAlchemy URL, by default $UNAPPLY_DATABASE_URL or SQLite."
         )
 
+    taxonomy = commands.add_parser("taxonomy", help="Look after the skill taxonomy.")
+    taxonomy_steps = taxonomy.add_subparsers(dest="step", required=True)
+    unknown = taxonomy_steps.add_parser(
+        "unknown",
+        help="List the skills in the database that the taxonomy doesn't know.",
+    )
+    unknown.add_argument(
+        "--url", help="SQLAlchemy URL, by default $UNAPPLY_DATABASE_URL or SQLite."
+    )
+
     match = commands.add_parser(
         "match",
         help="Match the candidates connected to a job, save and rank them.",
@@ -393,6 +403,8 @@ def _run(args: argparse.Namespace) -> int:
         return _api(args)
     if args.command == "db":
         return _db(args)
+    if args.command == "taxonomy":
+        return _taxonomy(args)
     if args.command == "match":
         return _match(args)
     if args.command == "audit":
@@ -542,6 +554,36 @@ def _db(args: argparse.Namespace) -> int:
         print(f"Imported {kind} {path.name!r} from {path}")
     repo.engine.dispose()
     return 2 if failed else 0
+
+
+def _taxonomy(args: argparse.Namespace) -> int:
+    # Imported here, so commands that don't use the database don't load SQLAlchemy.
+    from unapply import devtools
+    from unapply.taxonomy import Taxonomy, TaxonomyError, taxonomy_path
+
+    # The file, not the database's copy: it is what to edit.
+    try:
+        taxonomy = Taxonomy.load(taxonomy_path())
+        repo = devtools.open_read_only(args.url)
+    except (TaxonomyError, OSError, devtools.DatabaseUnavailable) as e:
+        print(e, file=sys.stderr)
+        return 2
+    rows = devtools.unknown_skills(devtools.skill_usage(repo, taxonomy), taxonomy)
+    repo.engine.dispose()
+    if not rows:
+        print("Every skill in use is in the taxonomy.")
+        return 0
+    for row in rows:
+        category = f"  [{row['categories']}]" if row["categories"] else ""
+        print(
+            f"{row['skill']}  {row['candidates']} profiles, "
+            f"{row['criteria']} criteria{category}"
+        )
+    print(
+        f"\nAdd them to {taxonomy_path()} with a category, synonyms and parents, "
+        "then run `unapply db init`."
+    )
+    return 0
 
 
 def _match(args: argparse.Namespace) -> int:

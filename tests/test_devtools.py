@@ -4,13 +4,21 @@ import pytest
 from sqlalchemy.exc import OperationalError
 
 from unapply import devtools
+from unapply.cli import main
 from unapply.db.engine import database_url, init_db
 from unapply.db.repository import Repository
-from unapply.schemas import Criterion, CriterionKind, Job, Profile, Rubric, Skill
+from unapply.schemas import (
+    Criterion,
+    CriterionKind,
+    Job,
+    Profile,
+    Rubric,
+    Skill,
+    SkillCategory,
+)
 from unapply.taxonomy import Taxonomy
 
-TAXONOMY = Taxonomy.from_yaml(
-    """
+TAXONOMY_YAML = """
 skills:
   python: {category: technology}
   deep learning: {category: method}
@@ -22,7 +30,7 @@ skills:
   lightning: {implies: [pytorch]}
   danish: {category: language}
 """
-)
+TAXONOMY = Taxonomy.from_yaml(TAXONOMY_YAML)
 
 
 @pytest.fixture
@@ -32,7 +40,12 @@ def filled() -> Repository:
     repo.create_candidate("jane")
     repo.save_profile(
         "jane",
-        Profile(skills=[Skill(name="torch"), Skill(name="basket weaving")]),
+        Profile(
+            skills=[
+                Skill(name="torch"),
+                Skill(name="basket weaving", category=SkillCategory.METHOD),
+            ]
+        ),
         "extracted",
     )
     repo.create_job("acme")
@@ -93,9 +106,49 @@ def test_usage_and_unknown_skills(filled):
     assert usage.candidates["pytorch"] == 1
     assert usage.criteria["pytorch"] == 1
     assert devtools.unknown_skills(usage, TAXONOMY) == [
-        {"skill": "basket weaving", "candidates": 1, "criteria": 0},
-        {"skill": "juggling", "candidates": 0, "criteria": 1},
+        {
+            "skill": "basket weaving",
+            "candidates": 1,
+            "criteria": 0,
+            "categories": "method",
+        },
+        {"skill": "juggling", "candidates": 0, "criteria": 1, "categories": ""},
     ]
+
+
+def test_categories_from_several_profiles_are_listed_together(filled):
+    filled.create_candidate("john")
+    skill = Skill(name="Basket  Weaving", category=SkillCategory.DOMAIN)
+    filled.save_profile("john", Profile(skills=[skill]), "extracted")
+    usage = devtools.skill_usage(filled, TAXONOMY)
+    row = devtools.unknown_skills(usage, TAXONOMY)[0]
+    assert row["candidates"] == 2
+    assert row["categories"] == "domain, method"
+
+
+def test_the_command_lists_unknown_skills(filled, tmp_path, monkeypatch, capsys):
+    taxonomy = tmp_path / "skills.yaml"
+    taxonomy.write_text(TAXONOMY_YAML, encoding="utf-8")
+    monkeypatch.setenv("UNAPPLY_SKILLS", str(taxonomy))
+    assert main(["taxonomy", "unknown", "--url", database_url()]) == 0
+    out = capsys.readouterr().out
+    assert "basket weaving  1 profiles, 0 criteria  [method]\n" in out
+    assert "juggling  0 profiles, 1 criteria\n" in out
+    assert "pytorch" not in out
+    assert "unapply db init" in out
+
+
+def test_the_command_says_when_every_skill_is_known(capsys):
+    init_db()
+    assert main(["taxonomy", "unknown"]) == 0
+    assert "Every skill in use is in the taxonomy." in capsys.readouterr().out
+
+
+def test_the_command_needs_a_database_and_creates_none(tmp_path, capsys):
+    path = tmp_path / "missing.db"
+    assert main(["taxonomy", "unknown", "--url", f"sqlite:///{path}"]) == 2
+    assert "no database yet" in capsys.readouterr().err
+    assert not path.exists()
 
 
 def test_tables_can_be_read_but_not_written(filled):
