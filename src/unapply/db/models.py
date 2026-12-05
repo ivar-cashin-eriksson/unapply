@@ -567,6 +567,23 @@ class DiscoverabilityRow(Base):
     disabled_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
+class WithdrawalRow(Base):
+    """A candidate having withdrawn their connection to a job.
+
+    A search for the job doesn't find them again. Deleted if they connect again.
+    """
+
+    __tablename__ = "withdrawals"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("candidates.id", ondelete=CASCADE), primary_key=True
+    )
+    job_id: Mapped[UUID] = mapped_column(
+        ForeignKey("jobs.id", ondelete=CASCADE), primary_key=True, index=True
+    )
+    withdrawn_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class DeclineRow(Base):
     """An employer declining a connected candidate on a job (`unapply.jobs.hiring`).
 

@@ -52,6 +52,7 @@ from unapply.db.models import (
     SkillSynonymRow,
     SourceRow,
     TaxonomySkillRow,
+    WithdrawalRow,
 )
 from unapply.jobs.discovery import Discoverability, DiscoveryCriteria
 from unapply.jobs.hiring import ApplicationFile, ChargeIntent, Progress
@@ -957,6 +958,9 @@ class Repository:
                 s.add(row)
             row.sections = [section.value for section in consent.sections]
             row.granted_at = consent.granted_at
+            withdrawn = s.get(WithdrawalRow, (candidate_row.id, job_row.id))
+            if withdrawn is not None:
+                s.delete(withdrawn)
         return consent
 
     def withdraw_consent(self, candidate: str, job: str) -> bool:
@@ -985,7 +989,39 @@ class Repository:
             if row is None:
                 return False
             s.delete(row)
+            s.add(
+                WithdrawalRow(
+                    candidate_id=key[0], job_id=key[1], withdrawn_at=datetime.now()
+                )
+            )
             return True
+
+    def withdrawn(self, job: str) -> set[str]:
+        """List the candidates who withdrew from a job and haven't connected again.
+
+        Parameters
+        ----------
+        job : str
+            The job.
+
+        Returns
+        -------
+        set of str
+            Their names.
+
+        Raises
+        ------
+        NotFound
+            If there is no such job.
+        """
+        with self.transaction() as s:
+            return set(
+                s.scalars(
+                    select(CandidateRow.name)
+                    .join(WithdrawalRow, WithdrawalRow.candidate_id == CandidateRow.id)
+                    .where(WithdrawalRow.job_id == _job(s, job).id)
+                )
+            )
 
     def consent(self, candidate: str, job: str) -> Consent | None:
         """Read a candidate's consent to a job.

@@ -1,4 +1,4 @@
-"""Add candidates who let employers find them, and invitations.
+"""Add candidates who let employers find them, invitations and withdrawals.
 
 Revision ID: 0014
 Revises: 0013
@@ -32,6 +32,26 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("candidate_id", name=op.f("pk_discoverability")),
     )
+    op.create_table(
+        "withdrawals",
+        sa.Column("candidate_id", sa.Uuid(), nullable=False),
+        sa.Column("job_id", sa.Uuid(), nullable=False),
+        sa.Column("withdrawn_at", sa.DateTime(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["candidate_id"],
+            ["candidates.id"],
+            name=op.f("fk_withdrawals_candidate_id_candidates"),
+            ondelete="CASCADE",
+        ),
+        sa.ForeignKeyConstraint(
+            ["job_id"],
+            ["jobs.id"],
+            name=op.f("fk_withdrawals_job_id_jobs"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("candidate_id", "job_id", name=op.f("pk_withdrawals")),
+    )
+    op.create_index(op.f("ix_withdrawals_job_id"), "withdrawals", ["job_id"])
     with op.batch_alter_table("job_progress", schema=None) as batch_op:
         batch_op.add_column(
             sa.Column(
@@ -50,4 +70,6 @@ def downgrade() -> None:
         batch_op.drop_column("invitation_answer")
         batch_op.drop_column("invited_at")
         batch_op.drop_column("source")
+    op.drop_index(op.f("ix_withdrawals_job_id"), table_name="withdrawals")
+    op.drop_table("withdrawals")
     op.drop_table("discoverability")

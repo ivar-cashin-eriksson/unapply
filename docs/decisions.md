@@ -25,7 +25,8 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   anonymised, ranked against its rubric and revealed. They can turn it off at any
   time: searches stop finding them, while reveals and threads already made stay.
   When it was turned on and off is stored. Search results are the shortlist's
-  anonymised view. Revealing a found candidate is paid like any reveal (charge
+  anonymised view. A search never finds someone who withdrew from that job.
+  Revealing a found candidate is paid like any reveal (charge
   intent, the job's reveal quota, audit log). Only then can the employer write, and
   the first message is the invitation to connect. The candidate can reply without
   connecting, decline (the thread stays), or connect, which keeps the reveal at no

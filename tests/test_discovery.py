@@ -92,6 +92,15 @@ def test_an_unapproved_or_connected_candidate_is_not_found(client):
     assert found_ids(search(client)) == []
 
 
+def test_withdrawing_from_a_job_keeps_its_search_from_finding_them(client):
+    name, profile_id = john(client)
+    turn_on(client, name)
+    ok(client.put(f"/candidates/{name}/connections/{JOB}"))
+    ok(client.delete(f"/candidates/{name}/connections/{JOB}"), 204)
+    assert found_ids(search(client)) == []
+    ok(client.post(f"/jobs/{JOB}/candidates/{profile_id}/reveal"), 404)
+
+
 def test_a_search_shows_nothing_identifying(client):
     name, _ = john(client)
     turn_on(client, name)
