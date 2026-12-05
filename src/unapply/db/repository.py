@@ -36,6 +36,7 @@ from unapply.db.models import (
     CriterionRow,
     CriterionScoreRow,
     DeclineRow,
+    DiscoverabilityRow,
     EvidenceRow,
     ExperienceRow,
     IntentRow,
@@ -51,7 +52,9 @@ from unapply.db.models import (
     SkillSynonymRow,
     SourceRow,
     TaxonomySkillRow,
+    WithdrawalRow,
 )
+from unapply.jobs.discovery import Discoverability, DiscoveryCriteria
 from unapply.jobs.hiring import ApplicationFile, ChargeIntent, Progress
 from unapply.jobs.messages import Message, Sender
 from unapply.matching.audit import AuditEntry, AuditKind
@@ -955,6 +958,9 @@ class Repository:
                 s.add(row)
             row.sections = [section.value for section in consent.sections]
             row.granted_at = consent.granted_at
+            withdrawn = s.get(WithdrawalRow, (candidate_row.id, job_row.id))
+            if withdrawn is not None:
+                s.delete(withdrawn)
         return consent
 
     def withdraw_consent(self, candidate: str, job: str) -> bool:
@@ -983,7 +989,39 @@ class Repository:
             if row is None:
                 return False
             s.delete(row)
+            s.add(
+                WithdrawalRow(
+                    candidate_id=key[0], job_id=key[1], withdrawn_at=datetime.now()
+                )
+            )
             return True
+
+    def withdrawn(self, job: str) -> set[str]:
+        """List the candidates who withdrew from a job and haven't connected again.
+
+        Parameters
+        ----------
+        job : str
+            The job.
+
+        Returns
+        -------
+        set of str
+            Their names.
+
+        Raises
+        ------
+        NotFound
+            If there is no such job.
+        """
+        with self.transaction() as s:
+            return set(
+                s.scalars(
+                    select(CandidateRow.name)
+                    .join(WithdrawalRow, WithdrawalRow.candidate_id == CandidateRow.id)
+                    .where(WithdrawalRow.job_id == _job(s, job).id)
+                )
+            )
 
     def consent(self, candidate: str, job: str) -> Consent | None:
         """Read a candidate's consent to a job.
@@ -1072,6 +1110,9 @@ class Repository:
             row.answer = progress.answer
             row.answered_at = progress.answered_at
             row.letter = progress.letter
+            row.source = progress.source
+            row.invited_at = progress.invited_at
+            row.invitation_answer = progress.invitation_answer
             s.flush()
             for name, content in files:
                 s.add(
@@ -1147,6 +1188,85 @@ class Repository:
                 )
             rows = s.execute(query).all()
             return [_load_progress(s, row, c, j) for row, c, j in rows]
+
+    # Candidates who let employers find them
+
+    def discoverability(self, candidate: str) -> Discoverability | None:
+        """Read a candidate's stored choice to be found.
+
+        Parameters
+        ----------
+        candidate : str
+            The candidate.
+
+        Returns
+        -------
+        Discoverability or None
+            None if they never turned it on.
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate.
+        """
+        with self.transaction() as s:
+            row = s.get(DiscoverabilityRow, _candidate(s, candidate).id)
+            if row is None:
+                return None
+            return Discoverability(
+                **row.criteria,
+                enabled_at=row.enabled_at,
+                disabled_at=row.disabled_at,
+            )
+
+    def save_discoverability(self, candidate: str, choice: Discoverability) -> None:
+        """Store a candidate's choice to be found.
+
+        Parameters
+        ----------
+        candidate : str
+            The candidate.
+        choice : Discoverability
+            The choice; `enabled_at` must be set.
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate.
+        """
+        criteria = choice.model_dump(
+            mode="json", include=set(DiscoveryCriteria.model_fields)
+        )
+        with self.transaction() as s:
+            key = _candidate(s, candidate).id
+            row = s.get(DiscoverabilityRow, key)
+            if row is None:
+                row = DiscoverabilityRow(candidate_id=key)
+                s.add(row)
+            row.criteria = criteria
+            row.enabled_at = choice.enabled_at
+            row.disabled_at = choice.disabled_at
+
+    def discoverable_names(self) -> list[str]:
+        """List the candidates who have being found turned on.
+
+        Returns
+        -------
+        list of str
+            Names, sorted.
+        """
+        with self.transaction() as s:
+            return list(
+                s.scalars(
+                    select(CandidateRow.name)
+                    .join(
+                        DiscoverabilityRow,
+                        DiscoverabilityRow.candidate_id == CandidateRow.id,
+                    )
+                    .where(DiscoverabilityRow.disabled_at.is_(None))
+                    .order_by(CandidateRow.name)
+                )
+            )
 
     def save_decline(
         self, candidate: str, job: str, declined_at: datetime | None
@@ -1971,6 +2091,9 @@ def _load_progress(s: Session, row: ProgressRow, candidate: str, job: str) -> Pr
         answer=row.answer,  # type: ignore[arg-type]
         answered_at=row.answered_at,
         letter=row.letter,
+        source=row.source,  # type: ignore[arg-type]
+        invited_at=row.invited_at,
+        invitation_answer=row.invitation_answer,  # type: ignore[arg-type]
         files=[
             ApplicationFile(
                 id=f.id, name=f.name, size=f.size, uploaded_at=f.uploaded_at

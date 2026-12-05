@@ -60,7 +60,7 @@ import {
   vacancies,
   workModeLabel,
 } from '@/lib/format'
-import type { Board, BoardQuery, BoardSort, Connection, Fit, FitFilter, Listing, SkillCategory } from '@/lib/types'
+import type { Board, BoardQuery, BoardSort, Connection, Fit, FitFilter, Invitation, Listing, SkillCategory } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import {
@@ -156,7 +156,9 @@ export function JobBoard() {
   if (loaded.data && loaded.data !== last) setLast(loaded.data)
   const board = { ...loaded, data: loaded.data ?? (loaded.error ? undefined : last) }
   const connections = useResource(() => api.connections(name), name)
+  const invitations = useResource(() => api.invitations(name), name)
   const connectionOf = new Map((connections.data ?? []).map((c) => [c.job, c]))
+  const invited = (invitations.data ?? []).filter((i) => i.answer !== 'connected' && i.listing)
   const requests = (connections.data ?? []).filter((c) => c.stage === 'requested' && c.listing)
   const fitOf = new Map((fits.data ?? []).map((f) => [f.job, f]))
   const filtered = Boolean(q || active.length)
@@ -273,6 +275,7 @@ export function JobBoard() {
         <ErrorAlert error={error} title="Couldn't add the demo jobs" />
       </div>
       {requests.length > 0 && <Requests requests={requests} />}
+      {invited.length > 0 && <Invitations invitations={invited} />}
       {!summary.approved && (
         <p className="mb-4 text-sm text-muted-foreground">
           Approve your profile to connect it to jobs:{' '}
@@ -865,6 +868,9 @@ export function JobListing() {
   const { job = '' } = useParams()
   const listing = useResource(() => api.listing(job), job)
   const connections = useResource(() => api.connections(name), `${name}:${job}`)
+  const invitations = useResource(() => api.invitations(name), `${name}:${job}`)
+  // Once connected, the invitation has done its work: the connection says the rest.
+  const invitation = invitations.data?.find((i) => i.job === job && i.answer !== 'connected') ?? null
   const fit = useResource(() => api.fit(name, job), `${name}:${job}`)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -892,7 +898,7 @@ export function JobListing() {
     setError(null)
     try {
       await changeConnection(name, job, x.company, connect)
-      await Promise.all([connections.reload(), fit.reload()])
+      await Promise.all([connections.reload(), fit.reload(), invitations.reload()])
     } catch (e) {
       setError(e)
     } finally {
@@ -999,10 +1005,19 @@ export function JobListing() {
               </CardContent>
             </Card>
           )}
+          {invitation && !connection && (
+            <InvitationCard
+              candidate={name}
+              invitation={invitation}
+              company={x.company}
+              onChanged={() => invitations.reload()}
+            />
+          )}
           {fit.data && <FitCard fit={fit.data} />}
           <ConnectCard
             company={x.company}
             approved={summary.approved}
+            revealed={Boolean(invitation)}
             connection={connection}
             loading={!connections.data && !connections.error}
             busy={busy}
@@ -1016,9 +1031,105 @@ export function JobListing() {
   )
 }
 
+/** An employer found you: their messages, and declining their invitation. */
+function InvitationCard({
+  candidate,
+  invitation,
+  company,
+  onChanged,
+}: {
+  candidate: string
+  invitation: Invitation
+  company: string
+  onChanged: () => Promise<void>
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const job = invitation.job
+
+  async function decline() {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.declineInvitation(candidate, job)
+      await onChanged()
+    } catch (e) {
+      setError(e)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card role="region" aria-label={`Invitation from ${company}`} className="border-primary/40">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Mail className="size-4 text-primary" aria-hidden /> {company} invites you to connect
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-muted-foreground">
+          You let employers find you, and on {day(invitation.revealed_at)} {company} revealed you: they have seen your
+          name, contact details and the quotes behind your profile. You can reply without connecting. To take part in
+          the job, connect below.
+        </p>
+        {invitation.answer === 'declined' ? (
+          <p className="font-medium">You declined this invitation. You can still connect later.</p>
+        ) : (
+          <Button variant="outline" size="sm" disabled={busy} onClick={decline}>
+            Decline invitation
+          </Button>
+        )}
+        <ErrorAlert error={error} title="Couldn't decline" />
+        <MessageThread
+          label={`Thread with ${company}`}
+          me="candidate"
+          other={company}
+          threadKey={`${candidate}:${job}`}
+          load={() => api.candidateThread(candidate, job)}
+          markRead={() => api.candidateRead(candidate, job)}
+          send={(text) => api.candidateSend(candidate, job, text)}
+          onRead={() => void onChanged()}
+        />
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The employers who found you and revealed you, waiting for your answer. */
+function Invitations({ invitations }: { invitations: Invitation[] }) {
+  return (
+    <section aria-labelledby="invitations" className="mb-6 space-y-3 rounded-xl border border-primary/40 bg-accent/40 p-4">
+      <h2 id="invitations" className="flex items-center gap-2 font-semibold">
+        <Mail className="size-4 text-primary" aria-hidden />
+        Invitations
+      </h2>
+      <ul className="space-y-2">
+        {invitations.map((i) => (
+          <li key={i.job} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>
+              <span className="font-medium">{i.listing?.company}</span>{' '}
+              {i.invited_at ? 'invites you to connect to' : 'revealed you for'}{' '}
+              <span className="font-medium">{i.listing?.title}</span>
+              {i.answer === 'declined' && <span className="text-muted-foreground"> · declined</span>}
+            </span>
+            <span className="flex items-center gap-2">
+              <UnreadBadge count={i.unread_messages} />
+              <Button size="sm" asChild>
+                <Link to={i.job}>Open</Link>
+              </Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function ConnectCard({
   company,
   approved,
+  revealed,
   connection,
   loading,
   busy,
@@ -1026,6 +1137,8 @@ function ConnectCard({
 }: {
   company: string
   approved: boolean
+  /** The employer found and revealed you already, without a connection. */
+  revealed: boolean
   connection: Connection | null
   loading: boolean
   busy: boolean
@@ -1070,8 +1183,17 @@ function ConnectCard({
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-muted-foreground">
-          Connecting lets {company} match and rank your approved profile anonymously. They only
-          see your name if they reveal you, and you can withdraw until then.
+          {revealed ? (
+            <>
+              {company} has already revealed you. Connecting takes part in the job: they can match and rank your profile
+              and ask you to apply. It can't be withdrawn.
+            </>
+          ) : (
+            <>
+              Connecting lets {company} match and rank your approved profile anonymously. They only see your name if
+              they reveal you, and you can withdraw until then.
+            </>
+          )}
         </p>
         <WhyDisabled reason={!approved && 'Approve your profile first'} className="w-full">
           <Button className="w-full" disabled={!approved || busy} onClick={() => onChange(true)}>

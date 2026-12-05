@@ -66,7 +66,7 @@ describe('job ad', () => {
     const setAd = vi.spyOn(api, 'setAd').mockResolvedValue(job())
     const { user } = renderApp('/jobs/fjord-grocery/ad')
 
-    const save = { name: 'Save vacancies and closing date' }
+    const save = { name: 'Save vacancies, salary and closing date' }
     const field = await screen.findByLabelText('Vacancies')
     expect(field).toHaveValue(1)
     expect(field).toBeEnabled()

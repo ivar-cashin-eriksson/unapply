@@ -16,7 +16,22 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   level (2026-11-27).
 - **Anonymous until revealed.** Before a reveal, employers see no name, contact
   details, quotes or role summaries; connecting to a job is the candidate's consent to
-  be ranked and revealed.
+  be ranked and revealed, as is turning on being found for the jobs that fit what
+  they chose (below).
+- **Employers can find candidates who opt in** (2026-12-05, issue #82): "Let
+  employers find me" is off by default. A candidate turns it on in their profile and
+  says for which jobs (seniority, places, work modes, skills, words in the title,
+  lowest salary). That is their consent to be shown to a matching job's employer
+  anonymised, ranked against its rubric and revealed. They can turn it off at any
+  time: searches stop finding them, while reveals and threads already made stay.
+  When it was turned on and off is stored. Search results are the shortlist's
+  anonymised view. A search never finds someone who withdrew from that job.
+  Revealing a found candidate is paid like any reveal (charge
+  intent, the job's reveal quota, audit log). Only then can the employer write, and
+  the first message is the invitation to connect. The candidate can reply without
+  connecting, decline (the thread stays), or connect, which keeps the reveal at no
+  new charge. Without a connection the employer can't request an application or ask
+  a model about them. The MCP server stays connected-only.
 - **Asking about a revealed candidate (LLM)** (2026-11-27): only after a reveal, and
   the model sees only that candidate's own material, never the rubric's hidden parts
   beyond what the employer already sees, nor other candidates. The candidate app
@@ -28,7 +43,8 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   two employers can't link them; within one job they're the same in every view.
 - **Messages only after a reveal** (2026-11-28, task 25): an employer and a
   candidate they revealed can message each other, one thread per candidate and job;
-  there is no thread before the reveal, and no email or push notifications. A
+  there is no thread before the reveal (an invitation to a found candidate also
+  comes after their reveal), and no email or push notifications. A
   revealed candidate can't withdraw from the job (task 14), so the thread stays.
   Messages are the candidate's personal data and part of their export.
 - **Awards and certifications** (2026-11-29, issue #41): candidates list them in

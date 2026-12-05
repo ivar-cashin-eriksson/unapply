@@ -248,6 +248,9 @@ def group_profiles(
             p.stage in stages for stages in GROUP_STAGES.values()
         ):
             continue
+        # Found in a search but never connected: they didn't take part in the job.
+        if p.source == "search" and p.invitation_answer != "connected":
+            continue
         settings = repo.settings(p.candidate)
         if settings.get("demo") and not settings.get("pool"):
             continue

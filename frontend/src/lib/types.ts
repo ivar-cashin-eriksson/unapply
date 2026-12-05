@@ -244,6 +244,9 @@ export interface JobAd {
   vacancies: number
   /** The day the job closes, as an ISO date, shown to candidates; null for none. */
   closes_on?: string | null
+  /** The highest yearly salary the job pays; searches skip those who want more. */
+  salary_max?: number | null
+  salary_currency?: string | null
 }
 
 export interface JobSummary {
@@ -884,4 +887,64 @@ export interface CVDraft {
   markdown: string
   model: string | null
   problems: string[]
+}
+
+/** Which jobs a candidate wants to be found for; an empty list means any. */
+export interface DiscoveryCriteria {
+  seniorities: Seniority[]
+  locations: string[]
+  work_modes: WorkMode[]
+  skills: string[]
+  title_words: string[]
+  salary_min: number | null
+  salary_currency: string | null
+}
+
+export interface Discoverability extends DiscoveryCriteria {
+  on: boolean
+  enabled_at: string | null
+  disabled_at: string | null
+}
+
+export type InvitationAnswer = 'connected' | 'declined'
+
+/** A candidate a search found: anonymous until revealed. */
+export interface FoundCandidate extends AnonymousCandidate {
+  progress: EmployerProgress
+  contact: Contact | null
+  /** Their place and total, when the search ranked against the rubric. */
+  rank: number | null
+  total: number | null
+  invited_at: string | null
+  invitation_answer: InvitationAnswer | null
+}
+
+export interface SearchResults {
+  candidates: FoundCandidate[]
+  /** Revealed from a search and not connected, whatever the search. */
+  revealed: FoundCandidate[]
+  ranked: boolean
+  rubric: Rubric
+  skills: string[]
+  skill_categories: Record<string, SkillCategory>
+  reveal_quota: number
+  reveals_used: number
+}
+
+export interface SearchQuery {
+  q?: string
+  skill?: string
+  min_level?: SkillLevel
+  location?: string
+  work_mode?: WorkMode
+}
+
+/** An employer who found and revealed a candidate, and asks them to connect. */
+export interface Invitation {
+  job: string
+  listing: Listing | null
+  revealed_at: string
+  invited_at: string | null
+  answer: InvitationAnswer | null
+  unread_messages: number
 }

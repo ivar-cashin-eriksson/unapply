@@ -1,10 +1,12 @@
 import { Award, BadgeCheck, ChartPie, CircleAlert, Download, FileUp, History, MapPin, Pencil, Smile } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 
 import { AchievementList } from '@/components/AchievementList'
 import { AreaSpider } from '@/components/AreaSpider'
 import { CategoryHeading } from '@/components/CategoryColour'
 import { ContactCard } from '@/components/ContactCard'
+import { FindMeCard } from '@/components/FindMeCard'
 import { EditableLevel, PendingLevels } from '@/components/LevelEdits'
 import { PersonalNoteList } from '@/components/PersonalNoteList'
 import { Stat } from '@/components/Stat'
@@ -29,6 +31,7 @@ export function Profile() {
   const { name, summary, refresh } = useCandidate()
   const loaded = useResource(() => api.profile(name), `${name}:${summary.history.length}`)
   const edits = useLevelEdits()
+  const [findMeChanged, setFindMeChanged] = useState(false)
   // Only the skills already asked about are marked, in the question's own neutral words.
   const asked = useResource(
     () => (summary.questions_waiting ? api.questions(name) : Promise.resolve(null)),
@@ -60,8 +63,8 @@ export function Profile() {
   return (
     <>
       <UnsavedGuard
-        dirty={edits.changes.length > 0}
-        what={changedLevels(edits.changes.length)}
+        dirty={edits.changes.length > 0 || findMeChanged}
+        what={unsaved(edits.changes.length, findMeChanged)}
         side="candidate"
         account={name}
       />
@@ -164,9 +167,20 @@ export function Profile() {
           }}
         />
       </section>
+      <FindMeCard
+        candidate={name}
+        approved={Boolean(profile.approved_by_candidate_at)}
+        onDirty={setFindMeChanged}
+      />
       <p className="mt-8 text-sm text-muted-foreground">{TRANSPARENCY}</p>
     </>
   )
+}
+
+/** What leaving the page would lose. */
+function unsaved(levels: number, findMe: boolean): string {
+  const parts = [levels > 0 && changedLevels(levels), findMe && 'your changes to being found']
+  return parts.filter(Boolean).join(' and ')
 }
 
 type ReviewTab = 'skills' | 'experience' | 'achievements' | 'about' | 'preferences'

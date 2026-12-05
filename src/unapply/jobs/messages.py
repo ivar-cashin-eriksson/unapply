@@ -158,7 +158,16 @@ def send(
         raise BadMessage("write something to send")
     if len(text) > MAX_MESSAGE_CHARS:
         raise BadMessage(f"a message is at most {MAX_MESSAGE_CHARS} characters")
-    return repo.add_message(candidate, job, sender, text)
+    message = repo.add_message(candidate, job, sender, text)
+    progress = repo.progress(candidate, job)
+    if (
+        sender == "employer"
+        and progress is not None
+        and progress.source == "search"
+        and progress.invited_at is None
+    ):
+        repo.save_progress(progress.model_copy(update={"invited_at": message.sent_at}))
+    return message
 
 
 def mark_read(

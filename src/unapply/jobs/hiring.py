@@ -15,6 +15,11 @@ An employer's actions on a candidate go in one order:
 Each step is kept in one `Progress` per candidate and job. Once revealed, a candidate
 can't withdraw their connection (see `unapply.jobs.board.withdraw`).
 
+A candidate who lets employers find them (`unapply.jobs.discovery`) can also be
+revealed without having connected, at the same price in reveals. The employer can
+then only write to them, the first message being the invitation to connect;
+requesting an application and declining need the connection.
+
 At any step, the employer can also **decline** a candidate, to take them off the
 shortlist, and take that back. The candidate stays connected and nothing else
 changes: their progress, messages and application stay as they were. Each decline,
@@ -33,6 +38,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, computed_field
 
 from unapply.jobs.board import connected
+from unapply.jobs.discovery import findable
 from unapply.matching.audit import decline_entry, reveal_entry
 
 if TYPE_CHECKING:
@@ -50,6 +56,8 @@ class Stage(StrEnum):
 
 
 Answer = Literal["applied", "declined"]
+Source = Literal["connected", "search"]
+InvitationAnswer = Literal["connected", "declined"]
 
 
 class ChargeIntent(BaseModel):
@@ -113,6 +121,13 @@ class Progress(BaseModel):
         What the candidate answered, if they have.
     answered_at : datetime or None
         When.
+    source : {"connected", "search"}
+        Whether they had connected when revealed, or the employer found them in a
+        search.
+    invited_at : datetime or None
+        For "search": when the employer first wrote, which is the invitation.
+    invitation_answer : {"connected", "declined"} or None
+        For "search": whether they connected or declined the invitation.
     letter : str
         The application's text, such as a cover letter; empty if none.
     files : list of ApplicationFile
@@ -127,6 +142,9 @@ class Progress(BaseModel):
     requested_at: datetime | None = None
     answer: Answer | None = None
     answered_at: datetime | None = None
+    source: Source = "connected"
+    invited_at: datetime | None = None
+    invitation_answer: InvitationAnswer | None = None
     letter: str = ""
     files: list[ApplicationFile] = Field(default_factory=list)
 
@@ -205,8 +223,41 @@ def candidate_on_job(repo: Repository, job: str, profile_id: UUID) -> str:
     raise NotOnJob(f"no candidate on job {job!r} has profile {profile_id}")
 
 
+def thread_candidate(repo: Repository, job: str, profile_id: UUID) -> str:
+    """Find a candidate the employer may have a thread with, by profile id.
+
+    Parameters
+    ----------
+    repo : Repository
+        The database.
+    job : str
+        The job.
+    profile_id : UUID
+        The candidate's current or an earlier profile.
+
+    Returns
+    -------
+    str
+        The name of a connected candidate, or of one revealed from a search.
+
+    Raises
+    ------
+    NotOnJob
+        If neither has that profile.
+    NotFound
+        If there is no such job.
+    """
+    try:
+        return candidate_on_job(repo, job, profile_id)
+    except NotOnJob:
+        for p in repo.progresses(job=job):
+            if p.revealed_at and profile_id in repo.profile_ids(p.candidate):
+                return p.candidate
+        raise
+
+
 def reveal(repo: Repository, job: str, profile_id: UUID) -> tuple[Progress, bool]:
-    """Reveal a connected candidate to the employer.
+    """Reveal a candidate to the employer: connected, or found in a search.
 
     Records a charge intent (nothing is paid) and an audit log entry. Revealing
     again changes nothing.
@@ -228,11 +279,21 @@ def reveal(repo: Repository, job: str, profile_id: UUID) -> tuple[Progress, bool
     Raises
     ------
     NotOnJob
-        If no connected candidate has that profile.
+        If no connected or findable candidate has that profile.
     HiringError
         If the job has no rubric yet, or every reveal of its quota is used.
     """
-    candidate = candidate_on_job(repo, job, profile_id)
+    source: Source = "connected"
+    try:
+        candidate = thread_candidate(repo, job, profile_id)
+    except NotOnJob:
+        source = "search"
+        candidate = next(
+            (n for n in findable(repo, job) if profile_id in repo.profile_ids(n)),
+            None,
+        )
+        if candidate is None:
+            raise
     current = repo.progress(candidate, job)
     if current is not None and current.revealed_at is not None:
         return current, False
@@ -250,6 +311,7 @@ def reveal(repo: Repository, job: str, profile_id: UUID) -> tuple[Progress, bool
         revealed_at=now,
         revealed_profile_id=profile_id,
         charge=charge,
+        source=source,
     )
     profile = repo.profile(candidate)
     repo.save_progress(progress)
@@ -406,6 +468,44 @@ def decline_candidate(
         decline_entry(found, profile_id, repo.profile(candidate), undo=undo)
     )
     return declined_at, True
+
+
+def decline_invitation(repo: Repository, candidate: str, job: str) -> Progress:
+    """Decline an employer's invitation to connect to a job.
+
+    The thread stays, and the candidate can still connect later. Declining again
+    changes nothing.
+
+    Parameters
+    ----------
+    repo : Repository
+        The database.
+    candidate : str
+        The candidate.
+    job : str
+        The job.
+
+    Returns
+    -------
+    Progress
+        Their progress, with the answer.
+
+    Raises
+    ------
+    HiringError
+        If no employer found them for this job, or they already connected.
+    NotFound
+        If there is no such candidate or job.
+    """
+    current = repo.progress(candidate, job)
+    if current is None or current.source != "search":
+        raise HiringError("you have no invitation for this job")
+    if current.invitation_answer == "connected":
+        raise HiringError("you already connected to this job")
+    if current.invitation_answer is None:
+        current = current.model_copy(update={"invitation_answer": "declined"})
+        repo.save_progress(current)
+    return current
 
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")

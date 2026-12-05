@@ -23,6 +23,8 @@ export function JobAd() {
   const [title, setTitle] = useState(summary.ad.title ?? '')
   const [openings, setOpenings] = useState(String(summary.ad.vacancies))
   const [closesOn, setClosesOn] = useState(summary.ad.closes_on ?? '')
+  const [salary, setSalary] = useState(String(summary.ad.salary_max ?? ''))
+  const [currency, setCurrency] = useState(summary.ad.salary_currency ?? '')
   const [busy, setBusy] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -30,8 +32,24 @@ export function JobAd() {
   const count = Number(openings)
   const validCount = Number.isInteger(count) && count >= 1 && count <= 1000
   // What shows on the job board at once, without drafting the rubric again.
-  const boardChanged = validCount && (count !== summary.ad.vacancies || closesOn !== (summary.ad.closes_on ?? ''))
-  const boardFields = { vacancies: count, closes_on: closesOn || null }
+  const salaryMax = salary.trim() ? Number(salary) : null
+  const validSalary = salaryMax === null || (Number.isInteger(salaryMax) && salaryMax >= 0)
+  const boardChanged =
+    validCount &&
+    validSalary &&
+    (count !== summary.ad.vacancies ||
+      closesOn !== (summary.ad.closes_on ?? '') ||
+      salaryMax !== (summary.ad.salary_max ?? null) ||
+      currency.trim() !== (summary.ad.salary_currency ?? ''))
+  const boardFields = {
+    vacancies: count,
+    closes_on: closesOn || null,
+    // Left out while no salary was ever given.
+    ...(salaryMax !== null || summary.ad.salary_max != null ? { salary_max: salaryMax } : {}),
+    ...(currency.trim() || summary.ad.salary_currency
+      ? { salary_currency: currency.trim().toUpperCase() || null }
+      : {}),
+  }
 
   async function extract() {
     setBusy(true)
@@ -135,9 +153,33 @@ export function JobAd() {
             )}
           </Field>
         </div>
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Field
+            label="Highest yearly salary"
+            hint="Optional, not shown to candidates. Searches skip those who want more."
+          >
+            {(id) => (
+              <Input
+                id={id}
+                type="number"
+                min={0}
+                step={1}
+                value={salary}
+                aria-invalid={!validSalary}
+                className="w-40"
+                onChange={(e) => setSalary(e.target.value)}
+              />
+            )}
+          </Field>
+          <Field label="Currency" hint="Such as DKK.">
+            {(id) => (
+              <Input id={id} value={currency} maxLength={3} className="w-24" onChange={(e) => setCurrency(e.target.value)} />
+            )}
+          </Field>
+        </div>
         {summary.has_rubric && boardChanged && (
           <Button variant="outline" size="sm" disabled={saving} onClick={saveBoardFields}>
-            Save vacancies and closing date
+            Save vacancies, salary and closing date
           </Button>
         )}
         <Field label="Ad">
@@ -158,10 +200,11 @@ export function JobAd() {
           <WhyDisabled
             reason={
               (!ad.trim() && 'Paste the job ad first') ||
-              (!validCount && 'Enter a number of vacancies from 1 to 1000')
+              (!validCount && 'Enter a number of vacancies from 1 to 1000') ||
+              (!validSalary && 'Enter the salary as a whole number')
             }
           >
-            <Button size="lg" disabled={!ad.trim() || !validCount || busy} onClick={extract}>
+            <Button size="lg" disabled={!ad.trim() || !validCount || !validSalary || busy} onClick={extract}>
               <Sparkles aria-hidden />
               {summary.has_rubric ? 'Draft the rubric again' : 'Draft the rubric'}
             </Button>
