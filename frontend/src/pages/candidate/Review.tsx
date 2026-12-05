@@ -837,6 +837,7 @@ function PersonalNotes({ notes, onChange }: { notes: PersonalNoteEdit[]; onChang
           What you're like as a person, in your own words: your personality, what you do outside work, your
           family, or anything else. It helps an employer get a feeling for who you are. It's never used to
           match or rank you, and employers see it only once they reveal you. Share only what you're happy to.
+          Some notes may be suggested from your material; they're kept only if you leave them ticked.
         </p>
       </div>
       {notes.length === 0 && <p className="text-sm text-muted-foreground">Nothing here yet.</p>}
@@ -893,6 +894,7 @@ function PersonalNotes({ notes, onChange }: { notes: PersonalNoteEdit[]; onChang
                     disabled={!n.keep}
                     onChange={(e) => set(i, { text: e.target.value })}
                   />
+                  {n.evidence.length > 0 && <Quotes lines={n.evidence} label="From your material" />}
                 </CardContent>
               </Card>
             </li>
@@ -901,7 +903,7 @@ function PersonalNotes({ notes, onChange }: { notes: PersonalNoteEdit[]; onChang
       </ul>
       <Button
         variant="outline"
-        onClick={() => onChange([...notes, { id: null, keep: true, kind: 'trait', text: '' }])}
+        onClick={() => onChange([...notes, { id: null, keep: true, kind: 'trait', text: '', evidence: [] }])}
       >
         <Plus aria-hidden /> Add something about you
       </Button>

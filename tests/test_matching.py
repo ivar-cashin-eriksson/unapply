@@ -399,6 +399,11 @@ def test_personal_notes_never_reach_scoring_or_a_model(john, fjord):
     notes = [
         PersonalNote(kind=PersonalKind.TRAIT, text="Endlessly curious zebra fan"),
         PersonalNote(kind=PersonalKind.FAMILY, text="Two kids and a zebra named Ola"),
+        PersonalNote(
+            kind=PersonalKind.INTEREST,
+            text="I sketch.",
+            quotes=["Interests: sketching a zebra"],
+        ),
     ]
     noted = john.model_copy(update={"personal_notes": notes})
     for scorer in (BaselineScorer(), BaselineScorer(levels="own")):

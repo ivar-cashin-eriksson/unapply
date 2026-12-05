@@ -421,12 +421,16 @@ class PersonalNoteEdit(BaseModel):
         What it is about: a trait, an interest, family, or something else.
     text : str
         The note, in the candidate's words. A note left empty is dropped.
+    evidence : list of str
+        Quotes from the material behind a suggested note. Read-only: ignored when
+        saved.
     """
 
     id: str | None = None
     keep: bool = True
     kind: PersonalKind = PersonalKind.OTHER
     text: str = ""
+    evidence: list[str] = Field(default_factory=list)
 
 
 class ReviewForm(BaseModel):

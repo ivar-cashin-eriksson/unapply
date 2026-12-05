@@ -37,6 +37,13 @@ The material is in `<source>` elements, each with an `id` such as `S1`.
   the date if stated, and what it was for in `description` if the material says.
   A certification can also be a skill of category `certification`; list it in both.
   Merge duplicates across sources.
+- **Personal notes:** suggestions about the candidate as a person, which the candidate
+  keeps or removes. Only from what the candidate wrote about themselves as a person,
+  such as an "Interests" or "About me" section, hobbies, sport or volunteering. Kind
+  `trait` or `interest`; one short note per thing, close to the material's own words.
+  Never suggest anything about family, relationships, health, religion, politics or
+  anything else that identifies them or invites bias, and never infer a trait that
+  isn't stated. Leave the list empty if the material says nothing of the sort.
 - **Preferences:** only what the material states, such as locations the candidate is
   based in or wants to work in.
 
@@ -45,8 +52,8 @@ projects often show technologies and methods that a CV leaves out.
 
 ## Evidence rules
 
-- Every experience, skill and achievement needs at least one piece of evidence: the `id` of
-  a source and a **verbatim** quote from it. Copy the quote character for character.
+- Every experience, skill, achievement and personal note needs at least one piece of
+  evidence: the `id` of a source and a **verbatim** quote from it. Copy the quote character for character.
   Keep it short: the fragment that supports the claim, usually under 200 characters.
   Quotes are checked automatically, and quotes that are not in the source are
   discarded.

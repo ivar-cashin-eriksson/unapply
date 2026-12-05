@@ -190,6 +190,8 @@ class PersonalNoteRow(Base):
     # "trait", "interest", "family" or "other" (`PersonalKind`).
     kind: Mapped[str] = mapped_column(String(32))
     text: Mapped[str] = mapped_column(Text)
+    # Quotes backing a suggested note; deliberately not in the evidence table.
+    quotes: Mapped[list[str]] = mapped_column(default=list)
 
 
 class CandidateSkillRow(Base):

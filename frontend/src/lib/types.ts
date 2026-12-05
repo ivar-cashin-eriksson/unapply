@@ -200,6 +200,8 @@ export interface PersonalNoteEdit {
   kind: PersonalKind
   /** A note left empty is dropped when saved. */
   text: string
+  /** Quotes from the material behind a suggested note; ignored when saved. */
+  evidence: string[]
 }
 
 export interface ReviewForm {

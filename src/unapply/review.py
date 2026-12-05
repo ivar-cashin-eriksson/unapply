@@ -177,6 +177,7 @@ def export_review_sheet(profile: Profile) -> str:
         "# personal_notes: you as a person, in your own words: traits, interests,",
         f"#   family or anything else (`kind`: {PERSONAL_KINDS}). Employers see",
         "#   them only once they reveal you, and they are never used to rank you.",
+        "#   Some may be suggested from your material, shown with their quotes.",
         "# add_skills: skills that are missing. Give each a `note` saying where you",
         "#   used it; notes are kept as your own statements. A skill's category is",
         "#   unapply's: give a `category` only for a skill it doesn't know.",
@@ -265,6 +266,7 @@ def _personal_lines(profile: Profile) -> list[str]:
             f"    kind: {n.kind.value}",
             f"    text: {_s(n.text)}",
         ]
+        out += [f"    # {' '.join(q.split())}" for q in n.quotes]
     out += ["  # - kind: interest", '  #   text: "I bake sourdough at weekends."']
     return out
 

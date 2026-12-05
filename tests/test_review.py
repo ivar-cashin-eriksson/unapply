@@ -17,6 +17,7 @@ from unapply.schemas import (
     Evidence,
     Experience,
     PersonalKind,
+    PersonalNote,
     Profile,
     Skill,
     SkillCategory,
@@ -275,6 +276,21 @@ def test_personal_notes_are_added_edited_removed_and_round_trip(profile):
 
     kept = apply_review_sheet(added, _edit(sheet, drop))
     assert kept.personal_notes == added.personal_notes
+
+
+def test_a_suggested_note_keeps_its_quotes_when_edited(profile):
+    note = PersonalNote(
+        kind=PersonalKind.INTEREST, text="I run.", quotes=["Interests: trail running"]
+    )
+    suggested = profile.model_copy(update={"personal_notes": [note]})
+    sheet = export_review_sheet(suggested)
+    assert "    # Interests: trail running" in sheet
+
+    def change(d):
+        d["personal_notes"][0]["text"] = "I run trails."
+
+    [edited] = apply_review_sheet(suggested, _edit(sheet, change)).personal_notes
+    assert (edited.text, edited.quotes) == ("I run trails.", note.quotes)
 
 
 @pytest.mark.parametrize(

@@ -593,6 +593,7 @@ def review_sheet(profile: Profile, form: ReviewForm) -> str:
                 "experiences": {"__all__": {"evidence", "kind"}},
                 "skills": {"__all__": {"evidence", "parents"}},
                 "achievements": {"__all__": {"evidence"}},
+                "personal_notes": {"__all__": {"evidence"}},
             },
         ),
     }
@@ -632,6 +633,7 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
     experiences = {str(x.id): x for x in profile.experiences}
     skills = {s.name: s for s in profile.skills}
     achievements = {str(a.id): a for a in profile.achievements}
+    notes = {str(n.id): n for n in profile.personal_notes}
     taxonomy = default_taxonomy()
     # Parents are found by canonical name and shown by the name in the sheet.
     by_canonical = {
@@ -691,7 +693,18 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
             for a in sheet.get("achievements") or []
         ],
         personal_notes=[
-            PersonalNoteEdit(id=n["id"], keep=n["keep"], kind=n["kind"], text=n["text"])
+            PersonalNoteEdit(
+                id=n["id"],
+                keep=n["keep"],
+                kind=n["kind"],
+                text=n["text"],
+                # Labelled "source: quote", like other evidence lines.
+                evidence=[
+                    f"material: {' '.join(q.split())}" for q in notes[n["id"]].quotes
+                ]
+                if n.get("id") in notes
+                else [],
+            )
             for n in sheet.get("personal_notes") or []
         ],
     )
