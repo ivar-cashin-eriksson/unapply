@@ -106,6 +106,13 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   the shortlist, and take it back. A declined candidate is only taken off the
   employer's list: they stay connected and ranked, and keep their progress and
   messages. Each decline and undo goes in the audit log.
+- **Declines stay private; filling a job tells everyone else** (issue #88): a
+  decline is the employer's private sorting. Once the employer hires and closes the
+  position for good, everyone else on the job is told it has been filled, all in the
+  same neutral words, in the app only. Only revealed candidates can be marked hired,
+  at least one, whatever the number of vacancies, and it can't be undone. A filled
+  job takes no connections, reveals, requests, applications or declines; messages
+  stay open.
 - **Personality is for people, never for ranking** (2026-11-29, issue #77): a
   candidate can say what they are like as a person (personality, interests,
   family, anything else) in their own words, in the Review's "About you" tab.

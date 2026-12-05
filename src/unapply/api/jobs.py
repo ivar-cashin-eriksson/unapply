@@ -208,6 +208,12 @@ def summary(ctx: Context, name: str) -> JobSummary:
         rubric_version=job.rubric.version if job else None,
         approved=bool(job and job.rubric.approved_at),
         history=ctx.repo.job_history(name),
+        filled_at=ctx.repo.filled_at(name),
+        hired=[
+            p.revealed_profile_id
+            for p in ctx.repo.progresses(job=name)
+            if p.hired_at is not None and p.revealed_profile_id is not None
+        ],
     )
 
 

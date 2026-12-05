@@ -199,6 +199,17 @@ describe('compared on jobs', () => {
     expect(rows[3]).toHaveTextContent('kafkaNone3.5')
   })
 
+  it('says when a position has been filled', async () => {
+    const jobs = candidateJobs()
+    jobs.jobs[0] = { ...jobs.jobs[0], filled_at: '2026-12-05T10:00:00' }
+    open(dashboard(), jobs, 'compare')
+    await screen.findByRole('group', { name: 'Compared with: Revealed' })
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Your jobs' }))
+    const list = await screen.findByRole('list', { name: 'Jobs you connected to' })
+    expect(within(list).getByText('This position has been filled. Thank you for your interest.')).toBeInTheDocument()
+    expect(within(list).getByText('Filled')).toBeInTheDocument()
+  })
+
   it('switches between the groups there are enough of', async () => {
     open(dashboard(), candidateJobs(), 'compare')
     await screen.findByRole('group', { name: 'Compared with: Revealed' })

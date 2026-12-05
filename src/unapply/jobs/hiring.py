@@ -24,6 +24,13 @@ At any step, the employer can also **decline** a candidate, to take them off the
 shortlist, and take that back. The candidate stays connected and nothing else
 changes: their progress, messages and application stay as they were. Each decline,
 and each undoing of one, goes in the audit log.
+
+Last, once the employer has hired, they **fill** the job (`fill_job`), naming the
+revealed candidates they hired. That closes the position for good: it leaves the
+board and searches, and no one can connect, be revealed, be asked to apply, answer
+or be declined any more. Everyone else on the job is told that it has been filled,
+all in the same words, so a decline stays private. Threads stay open. Filling is
+recorded in the audit log and can't be undone.
 """
 
 from __future__ import annotations
@@ -39,7 +46,12 @@ from pydantic import BaseModel, Field, computed_field
 
 from unapply.jobs.board import connected
 from unapply.jobs.discovery import findable
-from unapply.matching.audit import decline_entry, reveal_entry
+from unapply.matching.audit import (
+    decline_entry,
+    fill_entry,
+    hire_entry,
+    reveal_entry,
+)
 
 if TYPE_CHECKING:
     from unapply.db.repository import Repository
@@ -128,6 +140,8 @@ class Progress(BaseModel):
         For "search": when the employer first wrote, which is the invitation.
     invitation_answer : {"connected", "declined"} or None
         For "search": whether they connected or declined the invitation.
+    hired_at : datetime or None
+        When the employer filled the job naming them as hired.
     letter : str
         The application's text, such as a cover letter; empty if none.
     files : list of ApplicationFile
@@ -145,6 +159,7 @@ class Progress(BaseModel):
     source: Source = "connected"
     invited_at: datetime | None = None
     invitation_answer: InvitationAnswer | None = None
+    hired_at: datetime | None = None
     letter: str = ""
     files: list[ApplicationFile] = Field(default_factory=list)
 
@@ -186,6 +201,8 @@ class HiringError(ValueError):
 class NotOnJob(LookupError):
     """No candidate connected to the job has this profile id."""
 
+
+FILLED = "the position is filled"
 
 # Application material: text and documents, as for the candidate's own material.
 APPLICATION_SUFFIXES = {".pdf", ".md", ".txt", ".docx", ".odt", ".rtf"}
@@ -256,6 +273,66 @@ def thread_candidate(repo: Repository, job: str, profile_id: UUID) -> str:
         raise
 
 
+def fill_job(repo: Repository, job: str, hired: Sequence[UUID]) -> datetime:
+    """Close a job for good, naming the candidates hired.
+
+    Records when each was hired and when the job was filled, with an audit log entry
+    for each hire and one for the filling. It can't be undone.
+
+    Parameters
+    ----------
+    repo : Repository
+        The database.
+    job : str
+        The job.
+    hired : sequence of UUID
+        The candidates hired, as the shortlist shows them: at least one, each
+        revealed on this job. Fewer than the job's vacancies is allowed.
+
+    Returns
+    -------
+    datetime
+        When the job was filled, local time.
+
+    Raises
+    ------
+    NotOnJob
+        If no candidate on the job has one of the profile ids.
+    HiringError
+        If the job is already filled or has no rubric yet, nobody is named, or one
+        of those named isn't revealed.
+    NotFound
+        If there is no such job.
+    """
+    _need_open(repo, job)
+    found = repo.job(job)
+    if found is None:
+        raise HiringError("the job has no rubric yet")
+    if not hired:
+        raise HiringError("name at least one candidate you hired")
+    # Everyone is checked before anything is written. Two ids of one candidate
+    # (an earlier and the current profile) hire them once.
+    chosen: dict[str, tuple[UUID, Progress]] = {}
+    for profile_id in hired:
+        candidate = thread_candidate(repo, job, profile_id)
+        progress = repo.progress(candidate, job)
+        if progress is None or progress.revealed_at is None:
+            raise HiringError("reveal a candidate before marking them as hired")
+        chosen[candidate] = (profile_id, progress)
+    now = datetime.now()
+    for candidate, (profile_id, progress) in chosen.items():
+        repo.save_progress(progress.model_copy(update={"hired_at": now}))
+        repo.append_audit(hire_entry(found, profile_id, repo.profile(candidate)))
+    repo.save_filled(job, now)
+    repo.append_audit(fill_entry(found, len(chosen)))
+    return now
+
+
+def _need_open(repo: Repository, job: str) -> None:
+    if repo.filled_at(job) is not None:
+        raise HiringError(FILLED)
+
+
 def reveal(repo: Repository, job: str, profile_id: UUID) -> tuple[Progress, bool]:
     """Reveal a candidate to the employer: connected, or found in a search.
 
@@ -281,8 +358,10 @@ def reveal(repo: Repository, job: str, profile_id: UUID) -> tuple[Progress, bool
     NotOnJob
         If no connected or findable candidate has that profile.
     HiringError
-        If the job has no rubric yet, or every reveal of its quota is used.
+        If the job is filled or has no rubric yet, or every reveal of its quota is
+        used.
     """
+    _need_open(repo, job)
     source: Source = "connected"
     try:
         candidate = thread_candidate(repo, job, profile_id)
@@ -347,8 +426,9 @@ def request_application(
     NotOnJob
         If no connected candidate has that profile.
     HiringError
-        If the candidate isn't revealed yet.
+        If the job is filled, or the candidate isn't revealed yet.
     """
+    _need_open(repo, job)
     candidate = candidate_on_job(repo, job, profile_id)
     current = repo.progress(candidate, job)
     if current is None or current.revealed_at is None:
@@ -393,8 +473,8 @@ def answer(
     Raises
     ------
     HiringError
-        If the employer hasn't asked them to apply, they already answered, or an
-        application has neither a letter nor a file.
+        If the job is filled, the employer hasn't asked them to apply, they already
+        answered, or an application has neither a letter nor a file.
     NotFound
         If there is no such candidate or job.
     """
@@ -403,6 +483,7 @@ def answer(
         raise HiringError("the employer hasn't asked you to apply for this job")
     if current.answer is not None:
         raise HiringError(f"you already {current.answer} for this job")
+    _need_open(repo, job)
     letter = letter.strip()
     if choice == "applied" and not letter and not files:
         raise HiringError("write a letter or add a file to apply")
@@ -453,8 +534,9 @@ def decline_candidate(
     NotOnJob
         If no connected candidate has that profile.
     HiringError
-        If the job has no rubric yet.
+        If the job is filled or has no rubric yet.
     """
+    _need_open(repo, job)
     candidate = candidate_on_job(repo, job, profile_id)
     found = repo.job(job)
     if found is None:

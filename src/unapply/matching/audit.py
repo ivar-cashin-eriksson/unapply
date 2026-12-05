@@ -43,6 +43,8 @@ class AuditKind(StrEnum):
     REVEAL = "reveal"
     DECLINE = "decline"
     UNDO_DECLINE = "undo_decline"
+    HIRE = "hire"
+    FILL = "fill"
 
 
 class AuditEntry(BaseModel):
@@ -54,7 +56,8 @@ class AuditEntry(BaseModel):
         Given by the database when the entry is stored, in the order entries were
         recorded; None before.
     kind : AuditKind
-        A match, a ranking, a reveal, or a decline or its undoing.
+        A match, a ranking, a reveal, a decline or its undoing, a hire, or a job being
+        filled.
     job_id : UUID
         The `Job.id`.
     rubric_version : int
@@ -285,6 +288,63 @@ def decline_entry(
         profile_id=profile_id,
         profile_hash=content_hash(profile) if same and profile else None,
         payload={},
+    )
+
+
+def hire_entry(job: Job, profile_id: UUID, profile: Profile | None) -> AuditEntry:
+    """Make the audit entry for an employer hiring a candidate.
+
+    Parameters
+    ----------
+    job : Job
+        The job, with its current rubric.
+    profile_id : UUID
+        The profile hired, as the shortlist showed it.
+    profile : Profile or None
+        The candidate's current profile, hashed if it is the one hired.
+
+    Returns
+    -------
+    AuditEntry
+        The entry, not stored yet. It names no candidate.
+    """
+    same = profile is not None and profile.id == profile_id
+    return AuditEntry(
+        kind=AuditKind.HIRE,
+        job_id=job.id,
+        rubric_version=job.rubric.version,
+        rubric_hash=content_hash(job.rubric),
+        scorer="employer",
+        model="none",
+        profile_id=profile_id,
+        profile_hash=content_hash(profile) if same and profile else None,
+        payload={},
+    )
+
+
+def fill_entry(job: Job, hired: int) -> AuditEntry:
+    """Make the audit entry for an employer closing a filled job.
+
+    Parameters
+    ----------
+    job : Job
+        The job, with its current rubric.
+    hired : int
+        How many candidates were hired.
+
+    Returns
+    -------
+    AuditEntry
+        The entry, not stored yet.
+    """
+    return AuditEntry(
+        kind=AuditKind.FILL,
+        job_id=job.id,
+        rubric_version=job.rubric.version,
+        rubric_hash=content_hash(job.rubric),
+        scorer="employer",
+        model="none",
+        payload={"hired": hired},
     )
 
 

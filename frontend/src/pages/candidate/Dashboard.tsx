@@ -29,6 +29,7 @@ import type {
   GroupComparison,
   JobOutcome,
 } from '@/lib/types'
+import { FILLED_LINE, HIRED_LINE } from '@/lib/filled'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { TRANSPARENCY, useCandidate } from '@/pages/candidate/context'
@@ -355,10 +356,11 @@ function JobRow({ outcome: j, onCompare }: { outcome: JobOutcome; onCompare: () 
           </Link>
         </p>
         <p className="text-sm text-muted-foreground">{j.listing?.company ?? 'No longer on the board'}</p>
+        {j.filled_at && <p className="text-sm">{j.hired ? HIRED_LINE : FILLED_LINE}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {j.fit?.band && <FitBadge band={j.fit.band} />}
-        <StageBadge stage={j.stage} />
+        <StageBadge stage={j.stage} filled={Boolean(j.filled_at)} hired={j.hired} />
         {j.groups.length > 0 && (
           <Button variant="outline" size="sm" onClick={onCompare} aria-label={`Compare with others: ${title}`}>
             Compare with others

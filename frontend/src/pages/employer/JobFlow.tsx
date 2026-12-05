@@ -213,6 +213,7 @@ export function JobFlow() {
             Demo
           </Badge>
         )}
+        {s.filled_at && <Badge variant="secondary">Filled</Badge>}
       </div>
       <Steps steps={steps} label="Job steps" />
       <Outlet context={{ name, summary: s, refresh: summary.reload } satisfies JobContext} />
