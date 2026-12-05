@@ -281,7 +281,11 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   await expect(boxes.nth(3)).toBeDisabled()
   const chart = page.getByRole('img', { name: /^Levels in \d+ skills/ })
   await expect(chart).toBeVisible()
-  await expect(page.getByRole('table')).toContainText('estimated / own')
+  await expect(page.getByRole('table').filter({ hasText: 'estimated / own' })).toBeVisible()
+  // Experience criteria have no level: held or not, with years, beside the chart.
+  const record = page.getByRole('table', { name: 'Track record' })
+  await expect(record.getByRole('rowheader', { name: /retail/ })).toBeVisible()
+  await record.scrollIntoViewIfNeeded()
   await page.getByRole('heading', { name: 'Shortlist', exact: true }).scrollIntoViewIfNeeded()
   await shot(page, '13-shortlist-compare', { fullPage: false })
   await page.getByRole('radio', { name: 'Estimated' }).click()

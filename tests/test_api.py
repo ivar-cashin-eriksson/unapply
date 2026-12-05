@@ -1009,14 +1009,11 @@ def test_match_the_demos_with_both_scorers_for_free(client, fake):
     assert baseline["scorer"] == "baseline"
     (ranked,) = baseline["candidates"]
     assert (ranked["rank"], ranked["model"]) == (1, "baseline-v1")
-    assert ranked["total"] == pytest.approx(0.81, abs=0.005)
+    assert ranked["total"] == pytest.approx(0.76, abs=0.005)
     assert ranked["passed_hard_filters"] is True
     assert [f["outcome"] for f in ranked["hard_filters"]] == ["pass"] * 4
-    assert len(ranked["criterion_scores"]) == 9
-    assert ranked["problems"] == [
-        "Experience in retail or e-commerce: names no skill, so the baseline "
-        "doesn't score it"
-    ]
+    assert len(ranked["criterion_scores"]) == 10
+    assert ranked["problems"] == []
     # Anonymised: the profile's id, never the candidate's name.
     assert candidate not in json.dumps(baseline)
     profile = ok(client.get(f"/candidates/{candidate}/profile"))

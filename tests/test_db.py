@@ -33,7 +33,15 @@ from unapply.jobs.extract import extract_job
 from unapply.jobs.sheet import apply_rubric_sheet, export_rubric_sheet
 from unapply.llm import ReplayLLM
 from unapply.review import apply_review_sheet
-from unapply.schemas import CriterionScore, Match, Profile
+from unapply.schemas import (
+    Criterion,
+    CriterionScore,
+    Experience,
+    Job,
+    Match,
+    Profile,
+    Rubric,
+)
 from unapply.workspace import Workspace
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -397,3 +405,32 @@ def test_naive_local_times_round_trip(repo, john):
     repo.save_profile("john-doe", profile, "x")
     loaded = repo.profile("john-doe")
     assert loaded.approved_by_candidate_at == datetime(2026, 1, 2, 3, 4, 5, 678901)
+
+
+def test_track_record_and_experience_criteria_round_trip(repo):
+    profile = Profile(
+        experiences=[
+            Experience(title="Lead", organisation="a", track_record=["banking"])
+        ]
+    )
+    repo.create_candidate("jane")
+    repo.save_profile("jane", profile, "extracted")
+    assert repo.profile("jane") == profile
+    job = Job(
+        company="c",
+        title="t",
+        ad_text="ad",
+        rubric=Rubric(
+            criteria=[
+                Criterion(
+                    kind="must_have",
+                    description="Has banked",
+                    experience="banking",
+                    min_years=2.5,
+                )
+            ]
+        ),
+    )
+    repo.create_job("bank")
+    repo.save_job("bank", job, "extracted")
+    assert repo.job("bank").rubric == job.rubric

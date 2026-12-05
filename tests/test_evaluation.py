@@ -447,8 +447,8 @@ def test_cli_with_a_reference_one_scorer_and_k(tmp_path, capsys):
     assert f"Reference: {path}" in out
     assert "llm (" not in out
     assert "top-2 overlap 1.00  Kendall's tau 0.33" in out
-    # The baseline can't read "retail experience"; --verbose says so.
-    assert "names no skill, so the baseline doesn't score it" in out
+    # Nothing to report: the retail experience criterion is scored from the roles.
+    assert "problem:" not in out and "names no skill" not in out
 
 
 def _write_reference(path: Path, *names: str) -> Path:

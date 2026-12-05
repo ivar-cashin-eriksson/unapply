@@ -137,7 +137,8 @@ npm run dev                   # http://localhost:5173
   assessment or a rubric.
 - **Employers:** paste a job ad and set its vacancies (shown on the job board),
   draft a rubric from it, and edit and approve the
-  hard filters and weighted criteria. Any change makes a new version. Then the
+  hard filters and weighted criteria, each asking for a skill or for experience
+  (something done, with optional minimum years). Any change makes a new version. Then the
   **shortlist**: match the candidates with either scorer and see them ranked and
   anonymised (an alias such as "Cobalt Otter" and an abstract, mirrored-pattern
   avatar, both from the profile id and the job's id together, unique within the job
@@ -149,7 +150,9 @@ npm run dev                   # http://localhost:5173
   taxonomy), with estimated levels, own levels or both, and a table of every value it
   shows (each level as its number in a circle). A skill the candidate doesn't have
   gets an estimate inferred from the skills it builds on (pyspark from python and
-  spark), marked as inferred and not counted in the ranking.
+  spark), marked as inferred and not counted in the ranking. Below the chart, a
+  **track record** table says which of them meet each experience and certification
+  criterion, with years and number of roles.
   **One button** on each card steps through **Reveal** (the candidate's name,
   contact details, awards and certifications, what they wrote about themselves as
   a person, and the quotes behind each score; no payment is taken, a charge
@@ -395,7 +398,9 @@ uv run unapply match fjord-grocery-demo --scorer llm --allow-api   # one paid ca
      minimum level, times a factor for how many document quotes back it. Evidence
      for a related skill counts through the taxonomy ("dbt" for "sql"), for less.
      A certification the candidate lists counts for its skill as level 3
-     (working). Criteria that name no skill aren't scored. The shortlist also shows the
+     (working). An experience criterion ("people management", "banking") is scored
+     instead on whether the candidate's roles show it, and on their years against the
+     criterion's minimum. Criteria that name neither aren't scored. The shortlist also shows the
      baseline on the candidate's own levels only ("Own rating") and on the
      estimated levels only ("Estimated from evidence") beside the total, which
      still sets the rank.

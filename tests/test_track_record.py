@@ -25,6 +25,7 @@ from unapply.schemas import (
     Job,
     Profile,
     Rubric,
+    Skill,
     Source,
     SourceKind,
 )
@@ -208,7 +209,10 @@ def test_both_sheets_carry_the_new_fields():
     back = apply_rubric_sheet(job, export_rubric_sheet(job))
     assert back.rubric == job.rubric
 
-    profile = _profile(_role(None, None, "banking"))
+    # A sheet needs a skill: an empty list of them doesn't load back.
+    profile = _profile(_role(None, None, "banking")).model_copy(
+        update={"skills": [Skill(name="sql", category="technology")]}
+    )
     sheet = export_review_sheet(profile)
     assert apply_review_sheet(profile, sheet).experiences[0].track_record == ["banking"]
     edited = sheet.replace('track_record: ["banking"]', 'track_record: ["Pharma"]')
