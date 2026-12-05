@@ -35,6 +35,8 @@ are personal data under GDPR. These principles are product features, not afterth
 2. **Every score is explainable** through cited evidence. "No evidence found" is a valid answer.
 3. **A human decides.** The system produces a ranking; a recruiter reveals and contacts people.
 4. **Consent is per job.** A candidate opts in to each job and controls which profile sections it can see.
+   A candidate can also turn on being found (off by default) for the kinds of jobs they choose, which
+   lets those jobs' employers see them anonymised, rank and reveal them.
 5. **Anonymised until revealed.** This limits bias from names, photos and similar proxies.
 6. **Everything is logged** (rubric version, model, scores) so rankings can be audited.
 
@@ -112,7 +114,10 @@ npm run dev                   # http://localhost:5173
   order stay in the address), read a
   listing in full (the ad, its vacancies and closing date, never the rubric), and **connect my
   profile** to a job with one click, from its card on the board or the listing. Connecting is the candidate's consent for that
-  job, recorded with its time: only connected candidates are matched and ranked.
+  job, recorded with its time: only connected candidates are on a job's shortlist.
+  On their profile they can also turn on **Let employers find me**; employers who find
+  and reveal them appear as **invitations** on the board, which they can answer,
+  decline or accept by connecting.
   It can be withdrawn, which takes the candidate out of the job's next ranking,
   until the employer reveals them. Each listing shows how many connected, were
   revealed, were asked to apply and applied. When an employer asks them to apply,
@@ -138,7 +143,10 @@ npm run dev                   # http://localhost:5173
 - **Employers:** paste a job ad and set its vacancies (shown on the job board),
   draft a rubric from it, and edit and approve the
   hard filters and weighted criteria, each asking for a skill or for experience
-  (something done, with optional minimum years). Any change makes a new version. Then the
+  (something done, with optional minimum years). Any change makes a new version. Then
+  **Find** searches the candidates who let employers find them (by words, skill and
+  own level, place and work mode, optionally ranked against the rubric), anonymised;
+  revealing one uses a reveal, and the first message invites them to connect. And the
   **shortlist**: match the candidates with either scorer and see them ranked and
   anonymised (an alias such as "Cobalt Otter" and an abstract, mirrored-pattern
   avatar, both from the profile id and the job's id together, unique within the job
@@ -308,6 +316,11 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   it) next to the candidate's, the skills they rated higher or that at most a fifth
   of the group list, and those at least half list that they lack or rated lower.
   Own levels only; no model is called and nothing is stored.
+- **Finding candidates** (`/jobs/<name>/search`, `.../search/rank`;
+  `/candidates/<name>/discoverability`, `.../invitations`, `.../invitations/<job>/decline`):
+  search the candidates who turned on being found for jobs like this one, anonymised,
+  and optionally rank them with the baseline; reveal one with the reveal route below,
+  after which the message routes work. A job's ad can state its highest salary.
 - **Hiring** (`/jobs/<name>/candidates/<profile id>/reveal`,
   `.../request-application`, `.../files/<id>`; `/candidates/<name>/applications/<job>`,
   `.../decline`, `.../cv-draft`, `/candidates/<name>/contact`): reveal a connected candidate (quota,

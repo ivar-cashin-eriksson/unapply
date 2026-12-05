@@ -892,6 +892,58 @@ test('messages after a reveal: the employer and John Doe write to each other', a
   expect(mine.messages.map((m: { sender: string }) => m.sender)).toEqual(['employer', 'candidate'])
 })
 
+test('finding candidates: John lets employers find him, is revealed and invited, and connects', async ({ page }) => {
+  await page.goto('/candidates')
+  await page.getByRole('button', { name: 'Try the John Doe demo' }).click()
+  await expect(page).toHaveURL(/\/material$/)
+  const candidate = page.url().match(/\/candidates\/([^/]+)\//)![1]
+  await page.getByRole('button', { name: 'Build my profile' }).click()
+  await page.getByRole('button', { name: "Fill in John's review" }).click()
+  await page.getByRole('button', { name: 'Save and approve' }).click()
+  await expect(page).toHaveURL(/\/questions$/)
+  expect((await page.request.post('/api/demos/board')).ok()).toBe(true)
+  const job = 'board-fjord-grocery'
+  const company = (await (await page.request.get(`/api/board/${job}`)).json()).company as string
+
+  // Off by default; John turns it on in his profile.
+  await page.goto(`/candidates/${candidate}/profile`)
+  const findMe = page.getByRole('region', { name: 'Let employers find me' })
+  await expect(findMe.getByText('Off', { exact: true })).toBeVisible()
+  await findMe.getByRole('button', { name: 'Turn on' }).click()
+  await expect(findMe.getByText('On', { exact: true })).toBeVisible()
+  expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
+  await findMe.scrollIntoViewIfNeeded()
+  await shot(page, '35-profile-find-me', { fullPage: false })
+
+  // The employer finds him, anonymously, and reveals him.
+  await page.goto(`/jobs/${job}/find`)
+  await expect(page.getByRole('heading', { name: '1 found' })).toBeVisible()
+  await expect(page.locator('main')).not.toContainText('John Doe')
+  await page.getByRole('checkbox', { name: 'Rank against the rubric' }).click()
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByText('Rank 1')).toBeVisible()
+  await shot(page, '36-find')
+  await page.getByRole('button', { name: /^Reveal: / }).click()
+  const card = page.getByRole('article', { name: 'John Doe' })
+  await card.getByLabel('Message to John Doe').fill('We think you would fit. Would you connect?')
+  await card.getByRole('button', { name: 'Send invitation' }).click()
+  await expect(card.getByText('Invited', { exact: true })).toBeVisible()
+  await shot(page, '37-find-invited')
+
+  // John replies without connecting, then connects: he stays revealed.
+  await page.goto(`/candidates/${candidate}/jobs`)
+  await page.getByRole('region', { name: 'Invitations' }).getByRole('link', { name: 'Open' }).click()
+  const invitation = page.getByRole('region', { name: `Invitation from ${company}` })
+  await invitation.getByLabel(`Message to ${company}`).fill('Thanks. What is the team like?')
+  await invitation.getByRole('button', { name: 'Send' }).click()
+  await expect(invitation.getByRole('list', { name: 'Messages' }).getByRole('listitem')).toHaveCount(2)
+  expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
+  await shot(page, '38-invitation')
+  await page.getByRole('button', { name: 'Connect my profile' }).click()
+  await expect(page.getByRole('region', { name: 'Your connection' })).toContainText('Revealed on')
+  await expect(invitation).toHaveCount(0)
+})
+
 test('a real candidate is refused paid calls, and told about the demo', async ({ page }) => {
   await page.goto('/candidates')
   await page.getByLabel('Name').fill('jane-example')

@@ -1017,6 +1017,7 @@ export function JobListing() {
           <ConnectCard
             company={x.company}
             approved={summary.approved}
+            revealed={Boolean(invitation)}
             connection={connection}
             loading={!connections.data && !connections.error}
             busy={busy}
@@ -1128,6 +1129,7 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
 function ConnectCard({
   company,
   approved,
+  revealed,
   connection,
   loading,
   busy,
@@ -1135,6 +1137,8 @@ function ConnectCard({
 }: {
   company: string
   approved: boolean
+  /** The employer found and revealed you already, without a connection. */
+  revealed: boolean
   connection: Connection | null
   loading: boolean
   busy: boolean
@@ -1179,8 +1183,17 @@ function ConnectCard({
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <p className="text-muted-foreground">
-          Connecting lets {company} match and rank your approved profile anonymously. They only
-          see your name if they reveal you, and you can withdraw until then.
+          {revealed ? (
+            <>
+              {company} has already revealed you. Connecting takes part in the job: they can match and rank your profile
+              and ask you to apply. It can't be withdrawn.
+            </>
+          ) : (
+            <>
+              Connecting lets {company} match and rank your approved profile anonymously. They only see your name if
+              they reveal you, and you can withdraw until then.
+            </>
+          )}
         </p>
         <WhyDisabled reason={!approved && 'Approve your profile first'} className="w-full">
           <Button className="w-full" disabled={!approved || busy} onClick={() => onChange(true)}>
