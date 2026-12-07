@@ -89,6 +89,35 @@ describe('SkillSearch', () => {
     expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['python'])
   })
 
+  it('suggests the closest skill for a near miss, still offering the text as typed', async () => {
+    const onPick = vi.fn()
+    const user = userEvent.setup()
+    render(<SkillSearch label="Add a skill" skills={SKILLS} onPick={onPick} allowNew />)
+    const field = screen.getByRole('combobox', { name: 'Add a skill' })
+
+    await user.type(field, 'Py-torch')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Did you meanpytorch',
+      'Add “Py-torch” as typed',
+    ])
+    await user.keyboard('{Enter}')
+    expect(onPick).toHaveBeenLastCalledWith('pytorch')
+
+    await user.type(field, 'pytroch')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(onPick).toHaveBeenLastCalledWith('pytroch')
+
+    await user.type(field, 'cobol')
+    expect(screen.queryByText('Did you mean')).toBeNull()
+  })
+
+  it('suggests nothing where the text cannot be added as it is', async () => {
+    const { user, field } = setup()
+    await user.type(field, 'pytroch')
+    expect(screen.queryByRole('option')).toBeNull()
+    expect(screen.getByText('No skill matches “pytroch”.')).toBeInTheDocument()
+  })
+
   it('says why something typed cannot be added', async () => {
     const onPick = vi.fn()
     const user = userEvent.setup()

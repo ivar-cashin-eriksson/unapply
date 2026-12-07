@@ -105,7 +105,8 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
 - **Added skills are picked from known names** (2026-12-04, issue #71): in the
   Review, a candidate picks an added skill from the taxonomy's names (found by their
   synonyms too, and saved under the known name), or keeps what they typed when none
-  fits.
+  fits. A near miss ("Py-torch", "pytroch") is suggested as "Did you mean", and
+  nothing is replaced unless they pick it (issue #112).
 - **Employers can decline a candidate** (2026-11-29, issue #81): at any step, from
   the shortlist, and take it back. A declined candidate is only taken off the
   employer's list: they stay connected and ranked, and keep their progress and
