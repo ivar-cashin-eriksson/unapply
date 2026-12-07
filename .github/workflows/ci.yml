@@ -32,7 +32,7 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Tests
-        run: uv run pytest -q -p no:logging
+        run: uv run pytest -q -p no:logging -n auto
 
   frontend:
     name: Frontend checks
