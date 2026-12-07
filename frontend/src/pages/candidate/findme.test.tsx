@@ -50,6 +50,8 @@ describe('being found by employers', () => {
       invited_at: '2026-12-05T11:00:00',
       answer: null,
       unread_messages: 0,
+      filled_at: null,
+      hired: false,
     }
     vi.spyOn(api, 'board').mockResolvedValue(board())
     vi.spyOn(api, 'listing').mockResolvedValue(job)

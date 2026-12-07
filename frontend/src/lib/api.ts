@@ -23,6 +23,7 @@ import type {
   DiscoveryCriteria,
   Employer,
   EmployerProgress,
+  FillState,
   Extraction,
   Fit,
   Invitation,
@@ -221,6 +222,10 @@ export const api = {
   /** Where the employer downloads a file of a candidate's application. */
   applicationFileUrl: (name: string, profileId: string, fileId: number) =>
     `${BASE}${j(name)}/candidates/${encodeURIComponent(profileId)}/files/${fileId}`,
+
+  // Hiring: close a job for good, naming who was hired
+  fillState: (name: string) => json<FillState>('GET', `${j(name)}/fill`),
+  fillJob: (name: string, hired: string[]) => json<FillState>('POST', `${j(name)}/fill`, { hired }),
 
   // Finding candidates who let employers find them, and their side of it
   search: (name: string, query: SearchQuery, ranked: boolean) =>

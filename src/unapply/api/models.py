@@ -645,6 +645,10 @@ class JobSummary(BaseModel):
         Whether the recruiter approved the current rubric version.
     history : list of str
         Steps taken so far, oldest first, such as ["extracted", "rubric"].
+    filled_at : datetime or None
+        When the employer hired and closed the job for good; None while open.
+    hired : list of UUID
+        The profiles hired, as the employer revealed them.
     """
 
     name: str
@@ -655,6 +659,8 @@ class JobSummary(BaseModel):
     rubric_version: int | None
     approved: bool
     history: list[str]
+    filled_at: datetime | None = None
+    hired: list[UUID] = Field(default_factory=list)
 
 
 class RubricExtraction(BaseModel):
@@ -960,6 +966,51 @@ class ShortlistCandidate(AnonymousCandidate):
     contact: Contact | None = None
 
 
+class FillForm(BaseModel):
+    """Who was hired, to close a job for good.
+
+    Parameters
+    ----------
+    hired : list of UUID
+        The profile ids of the candidates hired, at least one, each revealed.
+    """
+
+    hired: list[UUID] = Field(min_length=1, max_length=1000)
+
+
+class Hireable(BaseModel):
+    """A revealed candidate the employer can mark as hired.
+
+    Parameters
+    ----------
+    profile_id : UUID
+        The profile revealed.
+    name : str
+        Their name, which the employer saw at the reveal.
+    hired : bool
+        Whether they were hired.
+    """
+
+    profile_id: UUID
+    name: str
+    hired: bool = False
+
+
+class FillState(BaseModel):
+    """Whether a job is filled, and who could be or was hired.
+
+    Parameters
+    ----------
+    filled_at : datetime or None
+        When the job was filled; None while open.
+    candidates : list of Hireable
+        Everyone revealed on the job, from the shortlist or a search, by name.
+    """
+
+    filled_at: datetime | None = None
+    candidates: list[Hireable] = Field(default_factory=list)
+
+
 class ContactForm(BaseModel):
     """The name and contact details an employer sees once they reveal a candidate.
 
@@ -1023,6 +1074,10 @@ class Connection(BaseModel):
         When each step happened, and their application; None until revealed.
     unread_messages : int
         Messages from the employer the candidate hasn't read; 0 before a reveal.
+    filled_at : datetime or None
+        When the position was filled; None while open.
+    hired : bool
+        Whether the candidate was one of those hired.
     """
 
     job: str
@@ -1031,6 +1086,8 @@ class Connection(BaseModel):
     stage: Stage = Stage.CONNECTED
     progress: Progress | None = None
     unread_messages: int = 0
+    filled_at: datetime | None = None
+    hired: bool = False
 
 
 class MessageForm(BaseModel):
@@ -1190,6 +1247,10 @@ class Invitation(BaseModel):
         What the candidate answered, if they have.
     unread_messages : int
         Messages from the employer the candidate hasn't read.
+    filled_at : datetime or None
+        When the position was filled; None while open.
+    hired : bool
+        Whether the candidate was one of those hired.
     """
 
     job: str
@@ -1198,3 +1259,5 @@ class Invitation(BaseModel):
     invited_at: datetime | None = None
     answer: InvitationAnswer | None = None
     unread_messages: int = 0
+    filled_at: datetime | None = None
+    hired: bool = False

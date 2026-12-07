@@ -15,6 +15,7 @@ from unapply.api.app import create_app
 from unapply.db.engine import database_url, init_db
 from unapply.db.repository import Repository
 from unapply.evaluation.pool import DEFAULT_POOL, DEMO_PREFIX
+from unapply.jobs.discovery import findable
 from unapply.jobs.hiring import ChargeIntent, Progress, Stage, contact_from_cv
 from unapply.matching.audit import AuditKind
 from unapply.schemas import PersonalNote
@@ -416,7 +417,8 @@ def test_nothing_identifying_or_quoted_reaches_the_employer_before_a_reveal(
         leaked = [s for s in secrets if s in text]
         assert not leaked, (path, leaked)
 
-    # Revealed: the shortlist names him and quotes him; other routes still don't.
+    # Revealed: the shortlist names him and quotes him, and the list of whom the
+    # employer can mark as hired names him; other routes still don't.
     ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
     after = read_everything()
     shortlist = after["/jobs/{name}/shortlist"]
@@ -424,7 +426,8 @@ def test_nothing_identifying_or_quoted_reaches_the_employer_before_a_reveal(
     assert any(e.quote in json.loads(shortlist).__repr__() for e in profile.evidence)
     for path, text in after.items():
         if "shortlist" not in path:
-            assert not [s for s in secrets if s in text], path
+            allowed = {"John Doe"} if path.endswith("/fill") else set()
+            assert not [s for s in secrets if s in text and s not in allowed], path
 
 
 def test_awards_and_certifications_reach_the_employer_only_once_revealed(client):
@@ -690,3 +693,93 @@ def test_messages_need_a_progress_row(repo, client):
     assert repo.mark_read(name, jobs[0], "employer") == 1
     assert repo.unread_messages("employer", job=jobs[0], candidate=name) == {}
     assert repo.messages(name, jobs[0])[0].id == sent.id
+
+
+# Filling a job
+
+
+def test_filling_a_job_closes_it_and_tells_the_others(client, repo):
+    job, other_job = board(client)[:2]
+    name, john = john_on(client, job)
+    ranking = ok(client.post(f"/jobs/{job}/match"))["candidates"]
+    hire, declined = [c["profile_id"] for c in ranking if c["profile_id"] != john][:2]
+    url = f"/jobs/{job}/candidates"
+    ok(client.post(f"{url}/{hire}/reveal"), 201)
+    ok(client.post(f"{url}/{john}/reveal"), 201)
+    ok(client.post(f"{url}/{john}/request-application"), 201)
+    ok(client.post(f"{url}/{declined}/decline"), 201)
+
+    def fill(*ids):
+        return client.post(f"/jobs/{job}/fill", json={"hired": list(ids)})
+
+    # Refused, with nothing written: nobody, a stranger, or someone not revealed.
+    assert fill().status_code == 422
+    assert fill(str(uuid4())).status_code == 404
+    assert fill(hire, declined).status_code == 409
+    state = ok(client.get(f"/jobs/{job}/fill"))
+    assert state["filled_at"] is None and len(state["candidates"]) == 2
+    assert not any(c["hired"] for c in state["candidates"])
+    assert connection(client, name, job)["filled_at"] is None
+
+    state = ok(fill(hire, hire))
+    assert state["filled_at"]
+    assert [c["profile_id"] for c in state["candidates"] if c["hired"]] == [hire]
+    summary = ok(client.get(f"/jobs/{job}"))
+    assert summary["filled_at"] == state["filled_at"] and summary["hired"] == [hire]
+    assert fill(hire).status_code == 409
+
+    job_id = repo.job(job).id
+    hires = repo.audit_log(job_id, AuditKind.HIRE)
+    assert [str(e.profile_id) for e in hires] == [hire]
+    assert [e.payload for e in repo.audit_log(job_id, AuditKind.FILL)] == [{"hired": 1}]
+
+    # Off the board and searches, and nothing new happens on it.
+    assert job not in [x["name"] for x in ok(client.get("/board"))["listings"]]
+    assert ok(client.get(f"/board/{job}"))["filled_at"] == state["filled_at"]
+    assert ok(client.get(f"/board/{other_job}"))["filled_at"] is None
+    for response in (
+        client.put(f"/candidates/{name}/connections/{job}"),
+        client.post(f"{url}/{declined}/reveal"),
+        client.post(f"{url}/{hire}/reveal"),
+        client.post(f"{url}/{hire}/request-application"),
+        client.post(f"{url}/{hire}/decline"),
+        client.delete(f"{url}/{declined}/decline"),
+        client.post(f"/candidates/{name}/applications/{job}/decline"),
+        client.post(f"/candidates/{name}/applications/{job}", data={"letter": "Hi"}),
+        client.post(f"/candidates/{name}/applications/{job}/cv-draft"),
+    ):
+        assert response.status_code == 409, response.text
+    assert findable(repo, job) == {}
+    # Messages still go both ways.
+    ok(client.post(f"{url}/{hire}/messages", json={"text": "Welcome"}), 201)
+    ok(client.post(f"/candidates/{name}/messages/{job}", json={"text": "Hi"}), 201)
+
+    # The one hired sees it; everyone else sees the same, declined or not.
+    def shown(profile_id: str) -> tuple:
+        who = repo.candidate_of(UUID(profile_id))
+        found = client.get(f"/candidates/{who}/jobs").json()["jobs"]
+        outcome = next(j for j in found if j["job"] == job)
+        return outcome["filled_at"], outcome["hired"], outcome["stage"]
+
+    assert shown(hire)[:2] == (state["filled_at"], True)
+    assert shown(declined) == (state["filled_at"], False, "connected")
+    third = next(
+        c["profile_id"]
+        for c in ranking
+        if c["profile_id"] not in (john, hire, declined)
+    )
+    assert shown(third) == shown(declined)
+    mine = connection(client, name, job)
+    assert (mine["filled_at"], mine["hired"]) == (state["filled_at"], False)
+
+
+def test_hiring_someone_found_in_a_search_tells_them(client, repo):
+    job = board(client)[0]
+    name, profile_id = john_on(client)
+    ok(client.put(f"/candidates/{name}/discoverability", json={}))
+    ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+    state = ok(client.post(f"/jobs/{job}/fill", json={"hired": [profile_id]}))
+    assert state["candidates"][0]["name"] == "John Doe"
+    (invitation,) = ok(client.get(f"/candidates/{name}/invitations"))
+    assert invitation["filled_at"] == state["filled_at"] and invitation["hired"]
+    assert repo.progress(name, job).hired_at is not None

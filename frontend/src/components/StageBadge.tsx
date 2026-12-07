@@ -1,4 +1,4 @@
-import { Check, Eye, Link2, Mail, X } from 'lucide-react'
+import { Briefcase, Check, Eye, Link2, Mail, PartyPopper, X } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import type { Stage } from '@/lib/types'
@@ -12,8 +12,19 @@ const STAGES: Record<Stage, { label: string; icon: typeof Link2 }> = {
   declined: { label: 'Declined', icon: X },
 }
 
-/** How far the candidate got on a job, as a badge. */
-export function StageBadge({ stage }: { stage: Stage }) {
+/**
+ * How far the candidate got on a job, as a badge. Once the position is filled it says
+ * only whether they were hired, so everyone else looks the same.
+ */
+export function StageBadge({ stage, filled, hired }: { stage: Stage; filled?: boolean; hired?: boolean }) {
+  if (filled) {
+    const Icon = hired ? PartyPopper : Briefcase
+    return (
+      <Badge variant={hired ? 'default' : 'secondary'}>
+        <Icon aria-hidden /> {hired ? 'Hired' : 'Filled'}
+      </Badge>
+    )
+  }
   const { label, icon: Icon } = STAGES[stage]
   return (
     <Badge variant={stage === 'declined' ? 'outline' : 'default'}>

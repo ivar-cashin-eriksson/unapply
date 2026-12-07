@@ -7,7 +7,8 @@ employer can also decline a candidate, taking them off the shortlist, and undo t
 the candidate stays connected. Connecting to a
 job is the candidate's consent to be revealed, so there is no accept step; no
 payment is taken, but where it would be, a charge intent is recorded, and each
-reveal goes in the audit log.
+reveal goes in the audit log. Last, the employer fills the job, naming who they
+hired, which closes it for good and tells everyone else.
 
 Employer routes are under `/jobs/<job>`, the candidate's under `/candidates/<name>`.
 A candidate's contact details, given by the candidate, reach an employer only once
@@ -24,7 +25,14 @@ from uuid import UUID
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
 
 from unapply.api.deps import AllowAPI, Context, Ctx, download
-from unapply.api.models import Connection, ContactForm, EmployerProgress
+from unapply.api.models import (
+    Connection,
+    ContactForm,
+    EmployerProgress,
+    FillForm,
+    FillState,
+    Hireable,
+)
 from unapply.app import demo
 from unapply.evaluation.pool import DEFAULT_POOL
 from unapply.jobs.board import connected, find_listing
@@ -41,6 +49,7 @@ from unapply.jobs.hiring import (
     candidate_on_job,
     contact_from_cv,
     decline_candidate,
+    fill_job,
     request_application,
     reveal,
 )
@@ -121,6 +130,42 @@ def employer_undo_decline(
     Goes in the audit log. Undoing when not declined changes nothing.
     """
     return _decline(ctx, job, profile_id, response, undo=True)
+
+
+@router.get("/jobs/{job}/fill")
+def fill_state(job: str, ctx: Ctx) -> FillState:
+    """Say whether the job is filled, and list who can be or was marked as hired."""
+    filled_at = ctx.repo.filled_at(job)  # 404 if there is no such job.
+    found = [
+        Hireable(
+            profile_id=p.revealed_profile_id,
+            name=contact(ctx, p.candidate).name,
+            hired=p.hired_at is not None,
+        )
+        for p in ctx.repo.progresses(job=job)
+        if p.revealed_at is not None and p.revealed_profile_id is not None
+    ]
+    return FillState(
+        filled_at=filled_at, candidates=sorted(found, key=lambda c: c.name.casefold())
+    )
+
+
+@router.post("/jobs/{job}/fill")
+def fill(job: str, body: FillForm, ctx: Ctx) -> FillState:
+    """Close the job for good, naming the candidates hired. It can't be undone.
+
+    The job leaves the board and searches, and no one can connect, be revealed, be
+    asked to apply, apply or be declined any more. Everyone else on it is shown that
+    the position has been filled. Messages can still be sent. Refused (409) if it is
+    already filled or someone named isn't revealed.
+    """
+    try:
+        fill_job(ctx.repo, job, body.hired)
+    except NotOnJob as e:
+        raise _not_on_job() from e
+    except HiringError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
+    return fill_state(job, ctx)
 
 
 @router.get("/jobs/{job}/candidates/{profile_id}/files/{file_id}")
@@ -209,7 +254,11 @@ def cv_draft(
     hasn't asked, or you already answered. Nothing is stored.
     """
     progress = ctx.repo.progress(name, job)
-    if progress is None or progress.stage != Stage.REQUESTED:
+    if (
+        progress is None
+        or progress.stage != Stage.REQUESTED
+        or ctx.repo.filled_at(job) is not None
+    ):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "A CV is drafted while an employer waits for your application.",
@@ -371,6 +420,8 @@ def connection(ctx: Context, name: str, job: str) -> Connection:
         unread_messages=ctx.repo.unread_messages(
             "employer", job=job, candidate=name
         ).get((name, job), 0),
+        filled_at=ctx.repo.filled_at(job),
+        hired=progress is not None and progress.hired_at is not None,
     )
 
 

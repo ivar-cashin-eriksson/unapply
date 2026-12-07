@@ -296,6 +296,8 @@ class JobRow(Base):
     created_at: Mapped[datetime | None] = mapped_column(DateTime)
     # The `Rubric.version` the job uses now. None before the job is first saved.
     rubric_version: Mapped[int | None] = mapped_column(Integer)
+    # When the employer hired and closed the job for good (`unapply.jobs.hiring`).
+    filled_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class RubricVersionRow(Base):
@@ -550,6 +552,7 @@ class ProgressRow(Base):
     invited_at: Mapped[datetime | None] = mapped_column(DateTime)
     # "connected" or "declined".
     invitation_answer: Mapped[str | None] = mapped_column(String(16))
+    hired_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class DiscoverabilityRow(Base):

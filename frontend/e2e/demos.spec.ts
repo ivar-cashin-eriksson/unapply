@@ -1014,3 +1014,21 @@ test('accounts: each side signs in on its own, and an employer sees only its job
   await expect(page.getByRole('heading', { name: 'Sign in as a candidate' })).toBeVisible()
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toHaveCount(0)
 })
+
+// Last: a filled job stays closed for the rest of the run.
+test('filling a job closes it', async ({ page }) => {
+  await page.goto('/jobs')
+  await page.getByRole('button', { name: 'Try the shortlist demo' }).click()
+  await page.getByRole('button', { name: 'Match candidates' }).click()
+  await page.getByRole('button', { name: /^Reveal: / }).first().click()
+  await expect(page.getByRole('button', { name: /^Request application: / })).toHaveCount(1)
+
+  await page.getByRole('button', { name: 'Mark as filled' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Who did you hire?' })
+  await dialog.getByRole('checkbox').first().check()
+  await shot(page, '19-fill-job', { fullPage: false })
+  await dialog.getByRole('button', { name: 'Close the position' }).click()
+  await expect(page.getByText(/The position is closed/)).toBeVisible()
+  await expect(page.getByText('Hired', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(Reveal|Decline|Request application): / })).toHaveCount(0)
+})

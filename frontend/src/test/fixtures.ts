@@ -157,6 +157,8 @@ export function job(patch: Partial<JobSummary> = {}): JobSummary {
     rubric_version: 1,
     approved: false,
     history: ['extracted'],
+    filled_at: null,
+    hired: [],
     ...patch,
   }
 }
@@ -364,6 +366,7 @@ export function listing(patch: Partial<Listing> = {}): Listing {
     skill_categories: { python: 'technology', sql: 'technology', 'time series forecasting': 'method' },
     posted_at: '2026-11-27T09:00:00',
     closes_on: null,
+    filled_at: null,
     demo: true,
     counts: { connected: 13, revealed: 2, requested: 1, applied: 0 },
     ...patch,
@@ -410,6 +413,8 @@ export function connection(patch: Partial<Connection> = {}): Connection {
     stage: 'connected',
     progress: null,
     unread_messages: 0,
+    filled_at: null,
+    hired: false,
     ...patch,
   }
 }
@@ -517,6 +522,8 @@ export function candidateJobs(patch: Partial<CandidateJobs> = {}): CandidateJobs
         listing: DAIRY,
         connected_at: '2026-11-27T10:00:00',
         stage: 'connected',
+        filled_at: null,
+        hired: false,
         fit: fit({ job: 'board-smoerblomst-dairy', band: 'good', connected: true }),
         groups: [
           {
@@ -553,6 +560,8 @@ export function candidateJobs(patch: Partial<CandidateJobs> = {}): CandidateJobs
         listing: listing(),
         connected_at: '2026-11-27T09:30:00',
         stage: 'requested',
+        filled_at: null,
+        hired: false,
         fit: fit({ connected: true }),
         groups: [],
       },
@@ -561,6 +570,8 @@ export function candidateJobs(patch: Partial<CandidateJobs> = {}): CandidateJobs
         listing: null,
         connected_at: '2026-11-27T09:00:00',
         stage: 'connected',
+        filled_at: null,
+        hired: false,
         fit: null,
         groups: [],
       },

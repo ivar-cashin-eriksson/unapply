@@ -850,3 +850,35 @@ describe('the ad text', () => {
     expect(day('2026-11-05T10:00:00')).toBe('5 Nov 2026')
   })
 })
+
+describe('a filled position', () => {
+  const filled = { filled_at: '2026-12-05T10:00:00' }
+  const line = 'This position has been filled. Thank you for your interest.'
+
+  it('is listed apart on the Jobs page, with the same line whatever the stage', async () => {
+    approved()
+    vi.spyOn(api, 'board').mockResolvedValue(board({ listings: [DAIRY], total: 1 }))
+    vi.spyOn(api, 'invitations').mockResolvedValue([])
+    vi.spyOn(api, 'connections').mockResolvedValue([connection({ ...filled, stage: 'requested' })])
+    renderApp('/candidates/john-doe/jobs')
+    const section = await screen.findByRole('region', { name: 'Filled positions' })
+    expect(within(section).getByText(line)).toBeInTheDocument()
+    expect(within(section).getByText('Filled')).toBeInTheDocument()
+    expect(within(section).queryByText('Asked to apply')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Asked to apply' })).toBeNull()
+  })
+
+  it.each([
+    [false, line],
+    [true, 'This position has been filled, and you were hired.'],
+  ])('says so on the listing (hired: %s)', async (hired, said) => {
+    approved()
+    vi.spyOn(api, 'listing').mockResolvedValue(listing(filled))
+    vi.spyOn(api, 'invitations').mockResolvedValue([])
+    vi.spyOn(api, 'connections').mockResolvedValue([connection({ ...filled, hired })])
+    renderApp('/candidates/john-doe/jobs/board-fjord-grocery')
+    const alert = await screen.findByRole('region', { name: 'Position filled' })
+    expect(await within(alert).findByText(said)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Connect my profile' })).toBeNull()
+  })
+})

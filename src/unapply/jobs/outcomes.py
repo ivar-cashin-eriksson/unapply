@@ -140,12 +140,16 @@ class JobOutcome(BaseModel):
     job : str
         The job's name.
     listing : Listing or None
-        Its listing, or None if it is no longer on the board.
+        Its listing (also once filled), or None if its rubric isn't approved.
     connected_at : datetime
         When the candidate connected, local time; for a pool candidate of a demo
         job, when the job was posted.
     stage : Stage
         How far they got.
+    filled_at : datetime or None
+        When the position was filled; None while open.
+    hired : bool
+        Whether the candidate was one of those hired.
     fit : Fit or None
         Their fit, while the job is on the board.
     groups : list of GroupComparison
@@ -157,6 +161,8 @@ class JobOutcome(BaseModel):
     listing: Listing | None
     connected_at: datetime
     stage: Stage
+    filled_at: datetime | None = None
+    hired: bool = False
     fit: Fit | None = None
     groups: list[GroupComparison] = Field(default_factory=list)
 
@@ -387,6 +393,8 @@ def candidate_jobs(
                 listing=listing,
                 connected_at=connected_at,
                 stage=stage,
+                filled_at=repo.filled_at(job),
+                hired=progress is not None and progress.hired_at is not None,
                 fit=fit(repo, candidate, job),
                 groups=groups,
             )

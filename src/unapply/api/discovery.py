@@ -161,6 +161,8 @@ def _invitation(ctx: Context, progress: Progress) -> Invitation:
         invited_at=progress.invited_at,
         answer=progress.invitation_answer,
         unread_messages=unread.get(key, 0),
+        filled_at=ctx.repo.filled_at(progress.job),
+        hired=progress.hired_at is not None,
     )
 
 

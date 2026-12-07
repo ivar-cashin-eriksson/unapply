@@ -577,6 +577,45 @@ class Repository:
         with self.transaction() as s:
             _job(s, name).settings = dict(settings)
 
+    def filled_at(self, name: str) -> datetime | None:
+        """Read when a job was filled.
+
+        Parameters
+        ----------
+        name : str
+            The job.
+
+        Returns
+        -------
+        datetime or None
+            When the employer hired and closed it, local time; None while open.
+
+        Raises
+        ------
+        NotFound
+            If there is no such job.
+        """
+        with self.transaction() as s:
+            return _job(s, name).filled_at
+
+    def save_filled(self, name: str, filled_at: datetime) -> None:
+        """Record that a job is filled.
+
+        Parameters
+        ----------
+        name : str
+            The job.
+        filled_at : datetime
+            When, local time.
+
+        Raises
+        ------
+        NotFound
+            If there is no such job.
+        """
+        with self.transaction() as s:
+            _job(s, name).filled_at = filled_at
+
     def job(self, name: str) -> Job | None:
         """Read a job with its current rubric.
 
@@ -1113,6 +1152,7 @@ class Repository:
             row.source = progress.source
             row.invited_at = progress.invited_at
             row.invitation_answer = progress.invitation_answer
+            row.hired_at = progress.hired_at
             s.flush()
             for name, content in files:
                 s.add(
@@ -2099,6 +2139,7 @@ def _load_progress(s: Session, row: ProgressRow, candidate: str, job: str) -> Pr
         source=row.source,  # type: ignore[arg-type]
         invited_at=row.invited_at,
         invitation_answer=row.invitation_answer,  # type: ignore[arg-type]
+        hired_at=row.hired_at,
         files=[
             ApplicationFile(
                 id=f.id, name=f.name, size=f.size, uploaded_at=f.uploaded_at

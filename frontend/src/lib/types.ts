@@ -264,6 +264,17 @@ export interface JobSummary {
   rubric_version: number | null
   approved: boolean
   history: string[]
+  /** When the job was filled and closed for good; null while open. */
+  filled_at: string | null
+  /** The profiles hired. */
+  hired: string[]
+}
+
+/** Whether a job is filled, and who could be or was hired. */
+export interface FillState {
+  filled_at: string | null
+  /** Everyone revealed on the job. */
+  candidates: { profile_id: string; name: string; hired: boolean }[]
 }
 
 /** An employer account: a company and its jobs. */
@@ -567,6 +578,8 @@ export interface Listing {
   posted_at: string
   /** The day the job closes, as an ISO date; null if the employer set none. */
   closes_on: string | null
+  /** When the employer hired and closed the job for good; null while open. */
+  filled_at: string | null
   demo: boolean
   counts: ListingCounts | null
 }
@@ -618,6 +631,10 @@ export type BoardSort = 'newest' | 'closing' | 'fit' | 'applicants' | 'vacancies
 
 /** A job the candidate connected their profile to: their consent for it. */
 export interface Connection {
+  /** When the position was filled; null while open. */
+  filled_at: string | null
+  /** Whether you were one of those hired. */
+  hired: boolean
   job: string
   connected_at: string
   listing: Listing | null
@@ -720,6 +737,10 @@ export interface GroupComparison {
 
 /** A job the candidate is connected to, how far they got and their fit. */
 export interface JobOutcome {
+  /** When the position was filled; null while open. */
+  filled_at: string | null
+  /** Whether you were one of those hired. */
+  hired: boolean
   job: string
   /** Null if the job is no longer on the board. */
   listing: Listing | null
@@ -946,6 +967,10 @@ export interface SearchQuery {
 
 /** An employer who found and revealed a candidate, and asks them to connect. */
 export interface Invitation {
+  /** When the position was filled; null while open. */
+  filled_at: string | null
+  /** Whether you were one of those hired. */
+  hired: boolean
   job: string
   listing: Listing | null
   revealed_at: string
