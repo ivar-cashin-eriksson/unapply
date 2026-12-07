@@ -897,7 +897,8 @@ class Shortlist(BaseModel):
     vacancies : int
         How many people the job hires.
     skill_categories : dict of str to SkillCategory
-        The taxonomy's category of each of `skills` that has one.
+        The taxonomy's category of each skill the rubric's criteria name that has
+        one, certifications included, which `skills` leaves out.
     """
 
     ranking: Ranking
@@ -1213,7 +1214,8 @@ class SearchResults(BaseModel):
     skills : list of str
         The rubric's skills, in chart order.
     skill_categories : dict of str to SkillCategory
-        The category of each that has one.
+        The category of each skill the rubric's criteria name that has one,
+        certifications included.
     reveal_quota : int
         How many reveals the job has.
     reveals_used : int

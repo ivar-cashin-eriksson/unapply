@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 
 import { AchievementList } from '@/components/AchievementList'
 import { CandidateAvatar } from '@/components/CandidateAvatar'
-import { CategoryDot } from '@/components/CategoryColour'
+import { SkillName } from '@/components/CategoryColour'
 import { Field } from '@/components/fields'
 import { LevelChip } from '@/components/LevelChips'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
@@ -294,7 +294,7 @@ function FoundCard({
                 {candidate.skills.map((s) => (
                   <tr key={s.skill}>
                     <th scope="row" className="py-0.5 pr-4 text-left font-normal">
-                      <CategoryDot category={data.skill_categories[s.skill] ?? null} /> {s.skill}
+                      <SkillName skill={s.skill} category={data.skill_categories[s.skill] ?? null} />
                     </th>
                     <td className="pr-4">
                       <LevelChip level={s.own_level} none="None" />
@@ -307,7 +307,11 @@ function FoundCard({
               </tbody>
             </table>
           )}
-          <TrackRecordTable criteria={data.rubric.criteria} candidates={[candidate]} />
+          <TrackRecordTable
+            criteria={data.rubric.criteria}
+            candidates={[candidate]}
+            categories={data.skill_categories}
+          />
           {candidate.experiences.length > 0 && (
             <p className="text-sm text-muted-foreground">
               Roles: {candidate.experiences.map((e) => e.title).join(' · ')}

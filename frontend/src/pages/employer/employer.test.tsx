@@ -132,6 +132,21 @@ describe('rubric editor', () => {
     expect(dot()).toHaveAttribute('data-category', 'other')
   })
 
+  it("edges a skill criterion in its category's colour and names it, leaving experience plain", async () => {
+    vi.spyOn(api, 'skills').mockResolvedValue([{ name: 'python', category: 'technology', synonyms: [] }])
+    vi.spyOn(api, 'trackRecord').mockResolvedValue([])
+    const { user } = openRubric()
+    const description = await screen.findByDisplayValue('Strong Python')
+    const card = description.closest('[data-slot="card"]') as HTMLElement
+    expect(await within(card).findByText('Technology')).toBeInTheDocument()
+    expect(card).toHaveClass('border-l-4', 'border-l-blue-500')
+
+    const asks = screen.getByRole('radiogroup', { name: 'What Strong Python asks for' })
+    await user.click(within(asks).getByRole('radio', { name: 'Experience' }))
+    expect(card).not.toHaveClass('border-l-4')
+    expect(within(card).queryByText('Technology')).toBeNull()
+  })
+
   it('edits, removes and adds criteria, approves, and saves the whole form', async () => {
     const save = vi.spyOn(api, 'saveRubric').mockResolvedValue(rubric({ version: 2, approved_at: '2026-11-02T10:00:00Z' }))
     const { user } = openRubric()

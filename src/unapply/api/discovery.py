@@ -19,7 +19,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from unapply.api.deps import Context, Ctx
 from unapply.api.hiring import contact, employer_progress
 from unapply.api.models import FoundCandidate, Invitation, SearchResults
-from unapply.jobs.board import find_listing, skill_categories
+from unapply.jobs.board import find_listing
 from unapply.jobs.discovery import (
     Discoverability,
     DiscoveryCriteria,
@@ -38,6 +38,7 @@ from unapply.matching.shortlist import (
     anonymous_candidate,
     chart_skills,
     identities,
+    rubric_categories,
 )
 from unapply.schemas import Job, Profile, SkillLevel, WorkMode
 
@@ -250,14 +251,13 @@ def _results(
                 invitation_answer=p.invitation_answer,
             )
         )
-    skills = chart_skills(job.rubric)
     return SearchResults(
         candidates=unrevealed,
         revealed=cards,
         ranked=ranked,
         rubric=job.rubric,
-        skills=skills,
-        skill_categories=skill_categories(skills),
+        skills=chart_skills(job.rubric),
+        skill_categories=rubric_categories(job.rubric),
         reveal_quota=job.reveal_quota,
         reveals_used=sum(p.revealed_at is not None for p in progresses),
     )

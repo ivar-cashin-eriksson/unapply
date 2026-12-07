@@ -28,6 +28,7 @@ import { toast } from 'sonner'
 import { AchievementList } from '@/components/AchievementList'
 import { AskPanel } from '@/components/AskPanel'
 import { CandidateAvatar } from '@/components/CandidateAvatar'
+import { SkillBadge, SkillName } from '@/components/CategoryColour'
 import { Counts } from '@/components/Counts'
 import { FillJob } from '@/components/FillJob'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
@@ -272,6 +273,7 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
         ranked={r}
         candidate={c}
         criteria={criteria}
+        categories={data.skill_categories}
         scorer={scorer}
         compared={slot !== undefined}
         canCompare={slot !== undefined || compared.length < MAX_COMPARED}
@@ -372,7 +374,11 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
                 Tick “Compare” on up to {MAX_COMPARED} candidates to see them side by side.
               </p>
             )}
-            <TrackRecordTable criteria={data.rubric.criteria} candidates={comparedPeople} />
+            <TrackRecordTable
+              criteria={data.rubric.criteria}
+              candidates={comparedPeople}
+              categories={data.skill_categories}
+            />
           </CardContent>
         </Card>
       </aside>
@@ -414,6 +420,7 @@ interface CardProps {
   ranked: RankedCandidate
   candidate: ShortlistCandidate
   criteria: Map<string, Criterion>
+  categories: ShortlistData['skill_categories']
   scorer: Scorer
   compared: boolean
   canCompare: boolean
@@ -447,6 +454,7 @@ function CandidateCard({
   ranked,
   candidate,
   criteria,
+  categories,
   scorer,
   compared,
   canCompare,
@@ -536,7 +544,7 @@ function CandidateCard({
               </p>
             ))}
             <Scores ranked={ranked} scorer={scorer} alias={candidate.alias} />
-            <TrackRecordLine candidate={candidate} criteria={criteria} />
+            <TrackRecordLine candidate={candidate} criteria={criteria} categories={categories} />
             {unknown.length > 0 && (
               <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                 <CircleHelp className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -662,7 +670,14 @@ function CandidateCard({
 
         {open && (
           <div id={detailsId} className="space-y-6 border-t px-5 py-5">
-            <Reasons ranked={ranked} candidate={candidate} criteria={criteria} scorer={scorer} revealed={revealed} />
+            <Reasons
+              ranked={ranked}
+              candidate={candidate}
+              criteria={criteria}
+              categories={categories}
+              scorer={scorer}
+              revealed={revealed}
+            />
             {ranked.hard_filters && ranked.hard_filters.length > 0 && <Filters checks={ranked.hard_filters} />}
             <Roles candidate={candidate} />
             {candidate.achievements.length > 0 && (
@@ -688,18 +703,33 @@ function CandidateCard({
 }
 
 /** The experience and certification criteria on one line, held or not. */
-function TrackRecordLine({ candidate, criteria }: { candidate: ShortlistCandidate; criteria: Map<string, Criterion> }) {
+function TrackRecordLine({
+  candidate,
+  criteria,
+  categories,
+}: {
+  candidate: ShortlistCandidate
+  criteria: Map<string, Criterion>
+  categories: ShortlistData['skill_categories']
+}) {
   const rows = trackRecordRows([...criteria.values()], [candidate])
   if (!rows.length) return null
   return (
-    <p className="text-xs text-muted-foreground" aria-label={`Track record of ${candidate.alias}`}>
-      {rows
-        .map((c) => {
-          const fit = candidate.track_record?.find((f) => f.criterion_id === c.id)
-          const how = fit?.held ? heldFor(fit) : ''
-          return `${fit?.held ? '✓' : '—'} ${c.experience ?? c.skill}${how ? ` (${how})` : ''}`
-        })
-        .join('   ·   ')}
+    <p
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+      aria-label={`Track record of ${candidate.alias}`}
+    >
+      {rows.map((c) => {
+        const fit = candidate.track_record?.find((f) => f.criterion_id === c.id)
+        const how = fit?.held ? heldFor(fit) : ''
+        return (
+          <span key={c.id} className="inline-flex items-center gap-1">
+            {fit?.held ? '✓' : '—'}{' '}
+            {c.experience ?? (c.skill && <SkillName skill={c.skill} category={categories[c.skill] ?? null} />)}
+            {how && ` (${how})`}
+          </span>
+        )
+      })}
     </p>
   )
 }
@@ -772,12 +802,14 @@ function Reasons({
   ranked,
   candidate,
   criteria,
+  categories,
   scorer,
   revealed,
 }: {
   ranked: RankedCandidate
   candidate: ShortlistCandidate
   criteria: Map<string, Criterion>
+  categories: ShortlistData['skill_categories']
   scorer: Scorer
   revealed: boolean
 }) {
@@ -793,6 +825,7 @@ function Reasons({
             <li key={c.id} className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{c.description}</span>
+                {c.skill && <SkillBadge skill={c.skill} category={categories[c.skill] ?? null} />}
                 <Badge variant={c.kind === 'must_have' ? 'default' : 'secondary'}>
                   {c.kind === 'must_have' ? 'Must-have' : 'Nice-to-have'}
                 </Badge>

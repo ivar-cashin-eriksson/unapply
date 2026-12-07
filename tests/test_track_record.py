@@ -14,6 +14,7 @@ from unapply.matching.shortlist import (
     Identity,
     anonymous_candidate,
     chart_skills,
+    rubric_categories,
 )
 from unapply.review import apply_review_sheet, export_review_sheet
 from unapply.schemas import (
@@ -26,6 +27,7 @@ from unapply.schemas import (
     Profile,
     Rubric,
     Skill,
+    SkillCategory,
     Source,
     SourceKind,
 )
@@ -254,6 +256,10 @@ def test_the_shortlist_says_held_without_names_and_leaves_certificates_off_chart
         (True, None, 0),
     ]
     assert chart_skills(rubric) == ["sql"]
+    assert rubric_categories(rubric) == {
+        "prince2": SkillCategory.CERTIFICATION,
+        "sql": SkillCategory.TECHNOLOGY,
+    }
     assert [s.skill for s in shown.skills] == ["sql"]
     assert shown.evidence == [] and shown.achievements == []
     assert "Institute" not in shown.model_dump_json()

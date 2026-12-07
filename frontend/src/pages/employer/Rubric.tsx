@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api } from '@/lib/api'
+import { categoryBorder } from '@/lib/categoryColour'
 import { categoryLabel, KINDS } from '@/lib/format'
 import { skillResolver } from '@/lib/skillNames'
 import type { CriterionEdit, CriterionKind, Rubric as RubricData, RubricForm, TaxonomySkill } from '@/lib/types'
@@ -61,7 +62,7 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
   const [stored, setStored] = useState(form)
   const dirty = !saving && JSON.stringify(form) !== JSON.stringify(stored)
   const [error, setError] = useState<unknown>(null)
-  // For the skills' dots only: until it loads, or if it can't, they show as "Other".
+  // For the skills' colours only: until it loads, or if it can't, they show as "Other".
   const known = useResource(() => api.skills(), 'skills').data ?? []
   const quotes = new Map(rubric.criteria.map((c) => [c.id, c.source_quote]))
   const update = (patch: Partial<RubricForm>) => setForm({ ...form, ...patch })
@@ -251,7 +252,8 @@ function CriterionCard({
   // An experience criterion not yet named has the empty string.
   const done = c.experience !== null && c.experience !== undefined
   return (
-    <Card className={cn('py-0', !c.keep && 'opacity-55')}>
+    // Only a skill has a category: a criterion without one keeps a plain edge.
+    <Card className={cn('py-0', !done && skill && categoryBorder(category), !c.keep && 'opacity-55')}>
       <CardContent className="space-y-4 p-5">
         <div className="flex items-start gap-3">
           <div className="flex-1 space-y-1.5">
@@ -314,19 +316,19 @@ function CriterionCard({
             <>
             <Field label="Skill" hint="Optional.">
               {(id) => (
-                <div className="flex items-center gap-2">
-                  {skill && (
-                    <span className="flex" title={categoryLabel(category)}>
-                      <CategoryDot category={category} />
-                      <span className="sr-only">{categoryLabel(category)}</span>
-                    </span>
-                  )}
+                <div className="space-y-1.5">
                   <Input
                     id={id}
                     value={c.skill ?? ''}
                     placeholder="No skill"
                     onChange={(e) => onChange({ skill: e.target.value || null })}
                   />
+                  {skill && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <CategoryDot category={category} />
+                      {categoryLabel(category)}
+                    </p>
+                  )}
                 </div>
               )}
             </Field>
