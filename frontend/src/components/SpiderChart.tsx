@@ -2,8 +2,9 @@ import { useState } from 'react'
 
 import { SkillName } from '@/components/CategoryColour'
 import { LevelBadge, LevelChip } from '@/components/LevelChips'
+import { SpiderFrame, WrappedLabel } from '@/components/SpiderFrame'
 import { categoryColour } from '@/lib/categoryColour'
-import { SERIES_COLOURS, type LevelView } from '@/lib/chart'
+import { LEVEL_FRAME, SERIES_COLOURS, SPIDER_SIZE, spiderGeometry, type LevelView } from '@/lib/chart'
 import { categoryLabel, LEVELS } from '@/lib/format'
 import type { SkillCategory, SkillLevels } from '@/lib/types'
 
@@ -29,18 +30,9 @@ interface Props {
   categories?: Partial<Record<string, SkillCategory>>
 }
 
-const SIZE = 400
-const CENTRE = SIZE / 2
-const RADIUS = 130
-// Room on the sides for skill names, wrapped to lines of about LINE characters.
+// Room on the sides for skill names.
 const PAD = 72
-const LINE = 13
-// Sizes in chart units; the chart is drawn at about 0.7 of them in the side panel.
-const LABEL = 16
-const RING_LABEL = 13
-const DOT_GAP = 5
-const WIDTH = SIZE + 2 * PAD
-const GRID = '#e5e7eb'
+const WIDTH = SPIDER_SIZE + 2 * PAD
 
 interface Hover {
   series: Series
@@ -63,13 +55,7 @@ export function SpiderChart({ skills, series, view, categories = {} }: Props) {
   if (n < 3) {
     return <p className="text-sm text-muted-foreground">The rubric needs at least three skills to draw a chart.</p>
   }
-  const angle = (i: number) => (2 * Math.PI * i) / n - Math.PI / 2
-  const point = (i: number, level: number) => {
-    const r = (RADIUS * level) / 5
-    return { x: CENTRE + r * Math.cos(angle(i)), y: CENTRE + r * Math.sin(angle(i)) }
-  }
-  const polygon = (levels: (number | null)[]) =>
-    levels.map((l, i) => point(i, l ?? 0)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const { point, polygon } = spiderGeometry(n, LEVEL_FRAME.top)
   const kinds: ('estimated' | 'own')[] = view === 'both' ? ['estimated', 'own'] : [view]
   const value = (s: SkillLevels, kind: 'estimated' | 'own') => (kind === 'own' ? s.own_level : s.estimated_level)
 
@@ -78,77 +64,27 @@ export function SpiderChart({ skills, series, view, categories = {} }: Props) {
       <Legend series={series} view={view} />
       <div className="relative mx-auto w-full max-w-[580px]">
         <svg
-          viewBox={`${-PAD} 0 ${WIDTH} ${SIZE}`}
+          viewBox={`${-PAD} 0 ${WIDTH} ${SPIDER_SIZE}`}
           className="h-auto w-full overflow-visible"
           role="img"
           aria-label={`Levels in ${n} skills, 0 to 5, for ${series.map((s) => s.label).join(', ') || 'no one'}. The table below has every value.`}
           onMouseLeave={() => setHover(null)}
         >
-          {/* Rings for levels 1 to 5, and a spoke per skill: hairline, recessive. */}
-          {LEVELS.map((l) => (
-            <polygon key={l.value} points={polygon(skills.map(() => l.value))} fill="none" stroke={GRID} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-          ))}
-          {skills.map((skill, i) => {
-            const end = point(i, 5)
-            return (
-              <line
-                key={skill}
-                x1={CENTRE}
-                y1={CENTRE}
-                x2={end.x}
-                y2={end.y}
-                stroke={GRID}
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
-            )
-          })}
-          {/* Ring numbers between the first and last spokes, away from the points. */}
-          {[1, 3, 5].map((l) => {
-            const p = point(-0.5, l)
-            return (
-              <text
-                key={l}
-                x={p.x}
-                y={p.y}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                className="fill-muted-foreground"
-                fontSize={RING_LABEL}
-              >
-                {l}
-              </text>
-            )
-          })}
-          {skills.map((skill, i) => {
-            const p = point(i, 5.7)
-            const cos = Math.cos(angle(i))
-            const anchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end'
-            const lines = wrap(skill)
-            const category = categories[skill] ?? null
-            return (
-              <text
-                key={skill}
-                x={p.x}
-                y={p.y - ((lines.length - 1) * LABEL * 1.15) / 2}
-                textAnchor={anchor}
-                dominantBaseline="middle"
-                className="fill-foreground"
-                fontSize={LABEL}
-              >
-                <title>{categoryLabel(category)}</title>
-                {/* The dot starts the first line, so the two are anchored as one. */}
-                <tspan x={p.x} data-category={category ?? 'other'} className={categoryColour(category).fill} aria-hidden>
-                  ●
-                </tspan>
-                {lines.map((line, k) => (
-                  <tspan key={k} x={k === 0 ? undefined : p.x} dx={k === 0 ? DOT_GAP : 0} dy={k === 0 ? 0 : LABEL * 1.15}>
-                    {line}
-                  </tspan>
-                ))}
-              </text>
-            )
-          })}
+          <SpiderFrame
+            {...LEVEL_FRAME}
+            n={n}
+            renderLabel={(i, place) => {
+              const category = categories[skills[i]] ?? null
+              return (
+                <WrappedLabel
+                  {...place}
+                  text={skills[i]}
+                  title={categoryLabel(category)}
+                  prefix={{ mark: '●', className: categoryColour(category).fill, category: category ?? 'other' }}
+                />
+              )
+            }}
+          />
 
           {series.map((s) => {
             const colour = SERIES_COLOURS[s.slot]
@@ -248,7 +184,7 @@ function Tooltip({ hover }: { hover: Hover }) {
     <div
       role="tooltip"
       className="pointer-events-none absolute z-10 w-max max-w-56 -translate-x-1/2 -translate-y-full rounded-md border bg-popover px-3 py-2 text-xs shadow-md"
-      style={{ left: `${((hover.x + PAD) / WIDTH) * 100}%`, top: `calc(${(hover.y / SIZE) * 100}% - 10px)` }}
+      style={{ left: `${((hover.x + PAD) / WIDTH) * 100}%`, top: `calc(${(hover.y / SPIDER_SIZE) * 100}% - 10px)` }}
     >
       <p className="flex items-center gap-1.5 font-medium">
         <span className="size-2 rounded-full" style={{ background: hover.colour }} aria-hidden />
@@ -267,17 +203,6 @@ function Tooltip({ hover }: { hover: Hover }) {
       )}
     </div>
   )
-}
-
-/** Split a skill name into lines of about LINE characters, at spaces. */
-function wrap(label: string): string[] {
-  const lines: string[] = []
-  for (const word of label.split(' ')) {
-    const last = lines.length - 1
-    if (last >= 0 && lines[last].length + 1 + word.length <= LINE) lines[last] += ` ${word}`
-    else lines.push(word)
-  }
-  return lines
 }
 
 /**

@@ -1,16 +1,11 @@
 import { CategoryDot } from '@/components/CategoryColour'
-import { SERIES_COLOURS } from '@/lib/chart'
+import { SpiderFrame } from '@/components/SpiderFrame'
+import { SERIES_COLOURS, SPIDER_LABEL, SPIDER_SIZE, spiderGeometry } from '@/lib/chart'
 import { categoryLabel } from '@/lib/format'
 import { countScale, type AreaCount } from '@/lib/profileStats'
 
-const SIZE = 400
-const CENTRE = SIZE / 2
-const RADIUS = 130
 // Room on the sides for area names.
 const PAD = 80
-const LABEL = 16
-const RING_LABEL = 13
-const GRID = '#e5e7eb'
 const COLOUR = SERIES_COLOURS[0]
 
 /**
@@ -23,85 +18,30 @@ export function AreaSpider({ areas }: { areas: AreaCount[] }) {
   const n = areas.length
   const { top, step } = countScale(Math.max(0, ...areas.map((a) => a.skills)))
   const rings = Array.from({ length: top / step }, (_, k) => (k + 1) * step)
-  const angle = (i: number) => (2 * Math.PI * i) / n - Math.PI / 2
-  const point = (i: number, value: number) => {
-    const r = (RADIUS * value) / top
-    return { x: CENTRE + r * Math.cos(angle(i)), y: CENTRE + r * Math.sin(angle(i)) }
-  }
-  const polygon = (values: number[]) =>
-    values.map((v, i) => point(i, v)).map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
-  // Labels sit just outside the outer ring, whatever the scale.
-  const outside = (i: number) => point(i, top * 1.14)
+  const { point, polygon } = spiderGeometry(n, top)
 
   return (
     <figure className="space-y-3">
       <div className="mx-auto w-full max-w-[420px]">
         <svg
-          viewBox={`${-PAD} 0 ${SIZE + 2 * PAD} ${SIZE}`}
+          viewBox={`${-PAD} 0 ${SPIDER_SIZE + 2 * PAD} ${SPIDER_SIZE}`}
           className="h-auto w-full overflow-visible"
           role="img"
           aria-label={`Skills by area: ${areas.map((a) => `${categoryLabel(a.category)} ${a.skills}`).join(', ')}. The table below has every value.`}
         >
-          {rings.map((v) => (
-            <polygon
-              key={v}
-              points={polygon(areas.map(() => v))}
-              fill="none"
-              stroke={GRID}
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
-          ))}
-          {areas.map((a, i) => {
-            const end = point(i, top)
-            return (
-              <line
-                key={a.category ?? 'other'}
-                x1={CENTRE}
-                y1={CENTRE}
-                x2={end.x}
-                y2={end.y}
-                stroke={GRID}
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-              />
-            )
-          })}
-          {/* Ring numbers between the first and last spokes, away from the points. */}
-          {rings.map((v) => {
-            const p = point(-0.5, v)
-            return (
-              <text
-                key={v}
-                x={p.x}
-                y={p.y}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                className="fill-muted-foreground"
-                fontSize={RING_LABEL}
-              >
-                {v}
+          <SpiderFrame
+            n={n}
+            top={top}
+            rings={rings}
+            ringNumbers={rings}
+            // Labels sit just outside the outer ring, whatever the scale.
+            labelAt={top * 1.14}
+            renderLabel={(i, { x, y, anchor }) => (
+              <text x={x} y={y} textAnchor={anchor} dominantBaseline="middle" className="fill-foreground" fontSize={SPIDER_LABEL}>
+                {categoryLabel(areas[i].category)} <tspan className="fill-muted-foreground">{areas[i].skills}</tspan>
               </text>
-            )
-          })}
-          {areas.map((a, i) => {
-            const p = outside(i)
-            const cos = Math.cos(angle(i))
-            const anchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end'
-            return (
-              <text
-                key={a.category ?? 'other'}
-                x={p.x}
-                y={p.y}
-                textAnchor={anchor}
-                dominantBaseline="middle"
-                className="fill-foreground"
-                fontSize={LABEL}
-              >
-                {categoryLabel(a.category)} <tspan className="fill-muted-foreground">{a.skills}</tspan>
-              </text>
-            )
-          })}
+            )}
+          />
           <polygon
             data-testid="shape-areas"
             points={polygon(areas.map((a) => a.skills))}
