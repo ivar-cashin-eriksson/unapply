@@ -54,8 +54,10 @@ When the script asks for a plan:
 1. Read the issue (`gh issue view <n> --comments`) and the code it touches. If it's
    blocked and Ivar has answered, remove `blocked` (and `question`).
 2. Post the plan as a comment starting with `<!-- autorun:plan -->`: the approach, the
-   files to change, the tests to add or run, and anything to check with Ivar. Keep it
-   short: a capable engineer who hasn't seen the code should be able to follow it.
+   tests to add or run, anything to check with Ivar, and **where to work**: each file
+   to read or change, with the functions or components and their line numbers. The
+   implementer starts from these pointers instead of exploring again. Keep it short: a
+   capable engineer who hasn't seen the code should be able to follow it.
 3. If it needs a decision only Ivar can make, ask it in the plan, add `blocked` and
    `question`, and stop.
 
@@ -126,6 +128,18 @@ For every `agent` issue:
 ## Ground rules
 
 These apply to every task. If a rule and an issue disagree, the rule wins.
+
+### Reading code
+
+Everything you read stays in the session and is sent again on every turn, so read only
+what you need:
+
+- Start from the plan's pointers. Find anything else with `grep -n` (or Grep) first,
+  then read only the lines you need (Read with `offset` and `limit`, or
+  `sed -n '120,180p'`). Read a whole file only when it's short or you need all of it.
+- Never `cat` several files at once, and don't read a file again that you've already
+  read, unless it has changed since.
+- Keep command output short: `-q` flags, `| tail -30` for test runs, `--jq` for `gh`.
 
 ### No paid API calls
 
