@@ -371,6 +371,18 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   await page.getByRole('radio', { name: 'AI' }).click()
   await expect(page.getByRole('img', { name: /^AI total: .* median \d\.\d\d/ })).toBeVisible()
   await expect(stats).toContainText('Matched12')
+
+  // Messages in the header: the threads of all the company's jobs (issue #92).
+  const job = new URL(page.url()).pathname.split('/')[2]
+  await page.getByRole('link', { name: 'Messages' }).click()
+  await expect(page).toHaveURL(/\/jobs\/messages$/)
+  const thread = page.getByRole('article').filter({ has: page.locator(`a[href="/jobs/${job}/shortlist"]`) })
+  await thread.getByRole('button', { name: /^Open the thread with/ }).click()
+  await thread.getByRole('textbox').fill('Could we talk on Tuesday?')
+  await thread.getByRole('button', { name: 'Send' }).click()
+  await expect(thread.getByRole('list', { name: 'Messages' })).toContainText('Could we talk on Tuesday?')
+  await expect(thread).toContainText('Last message')
+  await shot(page, '33-employer-messages', { fullPage: false })
 })
 
 test('the Review shows the quote behind an extracted certification', async ({ page }) => {

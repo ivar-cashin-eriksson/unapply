@@ -25,9 +25,20 @@ DEMO_EMPLOYER = "Fjord Grocery ApS"
 """The company in the Fjord Grocery demo's ad, whose account its demos open."""
 
 
+RESERVED_NAMES = {"messages"}
+"""Job names the web app uses for its own pages under `/jobs/`."""
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_job(body: NewJob, ctx: Ctx) -> JobSummary:
-    """Create a job with its ad, before the rubric is extracted."""
+    """Create a job with its ad, before the rubric is extracted.
+
+    "messages" is refused (409): it is the address of the employer's messages page.
+    """
+    if body.name in RESERVED_NAMES:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"The name {body.name!r} is reserved."
+        )
     try:
         ctx.repo.create_job(
             body.name,

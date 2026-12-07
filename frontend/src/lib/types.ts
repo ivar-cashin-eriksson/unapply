@@ -665,6 +665,20 @@ export interface Thread {
   unread: number
 }
 
+/** One of an employer's threads, with the job and the revealed candidate. */
+export interface EmployerThread extends Thread {
+  job: string
+  title: string | null
+  profile_id: string
+  /** The candidate's name, as the shortlist shows it once revealed. */
+  name: string
+  revealed_at: string
+  /** Found in a search and not connected: on the Find step, not the shortlist. */
+  found: boolean
+  /** Whether the first message will be the invitation to connect. */
+  invitation_pending: boolean
+}
+
 /** One of a candidate's threads, with the job it is about: also their export. */
 export interface CandidateThread extends Thread {
   job: string
