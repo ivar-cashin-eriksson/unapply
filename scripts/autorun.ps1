@@ -260,6 +260,19 @@ function Write-Summary($Task, $Run, $Log) {
     } | Export-Csv $file -Append -Encoding utf8
 }
 
+function Update-Checkout {
+    # Start each session on an up-to-date dev, so it reads the latest docs/autonomous.md;
+    # the session checks out its issue's branch itself. A folder with uncommitted changes
+    # (a session that was cut off) is left as it is for the next session to pick up.
+    if (git status --porcelain) {
+        Write-Host "    Uncommitted changes: staying on $(git branch --show-current)."
+        return
+    }
+    git switch -q dev 2>&1 | Out-Null
+    if ($LASTEXITCODE -eq 0) { git pull -q --ff-only 2>&1 | Out-Null }
+    if ($LASTEXITCODE -ne 0) { Write-Host "    Couldn't update dev; going on from $(git branch --show-current)." }
+}
+
 function Wait-Until([datetime]$Time, [string]$Why) {
     $until = $Time.AddMinutes(2)
     Write-Host "[$(Get-Date -Format HH:mm)] $Why Waiting until $($until.ToString('ddd HH:mm'))."
@@ -308,6 +321,7 @@ while ($true) {
     $log = Join-Path $LogDir ("{0}_issue-{1}_{2}.jsonl" -f $stamp, $task.Number, $task.Step)
     Write-Host "[$(Get-Date -Format HH:mm)] #$($task.Number) $($task.Step) ($($task.Model)): $($task.Title)"
 
+    Update-Checkout
     $run = Invoke-Session (Get-Prompt $task) $task.Model $log
     Write-Summary $task $run $log
     $cost = if ($run.Result) { '${0:n2}' -f $run.Result.total_cost_usd } else { "-" }
