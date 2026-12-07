@@ -1,4 +1,4 @@
-import { BarChart3, ListOrdered } from 'lucide-react'
+import { BarChart3, ListOrdered, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -17,7 +17,7 @@ const ON = 'data-[state=on]:border-primary data-[state=on]:bg-primary data-[stat
 
 const SCORERS: { value: Scorer; label: string; title: string }[] = [
   { value: 'baseline', label: 'Baseline', title: 'Totals from plain code: free and fully repeatable' },
-  { value: 'llm', label: 'LLM', title: "Totals from the LLM scorer's stored matches" },
+  { value: 'llm', label: 'AI', title: "Totals from the AI scorer's stored matches" },
 ]
 
 /** Step 4: the job's candidates in aggregate. Counts only, never one candidate. */
@@ -61,6 +61,7 @@ function OverviewPage() {
           >
             {SCORERS.map((s) => (
               <ToggleGroupItem key={s.value} value={s.value} title={s.title} className={`rounded-full px-3 ${ON}`}>
+                {s.value === 'llm' && <Sparkles aria-hidden />}
                 {s.label}
               </ToggleGroupItem>
             ))}
@@ -90,7 +91,7 @@ function OverviewView({ data }: { data: OverviewData }) {
         <Stat
           label="Matched"
           value={matched}
-          note={data.scorer === 'llm' ? 'by the LLM scorer' : 'by the baseline scorer'}
+          note={data.scorer === 'llm' ? 'by the AI scorer' : 'by the baseline scorer'}
         />
         <Stat
           label="Meet every requirement"
@@ -113,7 +114,7 @@ function OverviewView({ data }: { data: OverviewData }) {
           }
         >
           Match the connected candidates on the shortlist
-          {data.scorer === 'llm' ? ' with the LLM scorer' : ''}, then come back for their scores and skills.
+          {data.scorer === 'llm' ? ' with the AI scorer' : ''}, then come back for their scores and skills.
         </EmptyState>
       ) : (
         <>
@@ -129,7 +130,7 @@ function OverviewView({ data }: { data: OverviewData }) {
                 series={[
                   {
                     key: 'totals',
-                    label: data.scorer === 'llm' ? 'LLM total' : 'Baseline total',
+                    label: data.scorer === 'llm' ? 'AI total' : 'Baseline total',
                     description: 'Sets the rank.',
                     distribution: data.totals,
                   },

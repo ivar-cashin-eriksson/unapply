@@ -64,7 +64,7 @@ const ON = 'data-[state=on]:border-primary data-[state=on]:bg-primary data-[stat
 
 const SCORERS: { value: Scorer; label: string; title: string }[] = [
   { value: 'baseline', label: 'Baseline', title: 'Plain code from levels and evidence: free and fully repeatable' },
-  { value: 'llm', label: 'LLM', title: 'A model reads each anonymised profile against each criterion' },
+  { value: 'llm', label: 'AI', title: 'A model reads each anonymised profile against each criterion' },
 ]
 
 const VIEWS: { value: LevelView; label: string }[] = [
@@ -121,6 +121,7 @@ function ShortlistPage() {
           >
             {SCORERS.map((s) => (
               <ToggleGroupItem key={s.value} value={s.value} title={s.title} className={`rounded-full px-3 ${ON}`}>
+                {s.value === 'llm' && <Sparkles aria-hidden />}
                 {s.label}
               </ToggleGroupItem>
             ))}
@@ -252,9 +253,9 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
       <EmptyState icon={Users} title="No one is ranked yet" action={matchButton}>
         Match every candidate with an approved profile against this rubric.{' '}
         {scorer === 'llm' && summary.demo
-          ? 'In the demo, the LLM scorer replays recorded answers, so it costs nothing.'
+          ? 'In the demo, the AI scorer replays recorded answers, so it costs nothing.'
           : scorer === 'llm'
-            ? 'The LLM scorer makes paid model calls, which this server may refuse.'
+            ? 'The AI scorer makes paid model calls, which this server may refuse.'
             : 'The baseline is plain code and costs nothing.'}{' '}
         Matching locks this rubric version.
       </EmptyState>
@@ -703,7 +704,7 @@ function TrackRecordLine({ candidate, criteria }: { candidate: ShortlistCandidat
   )
 }
 
-const SCORER_TOTAL: Record<Scorer, string> = { baseline: 'Baseline total', llm: 'LLM total' }
+const SCORER_TOTAL: Record<Scorer, string> = { baseline: 'Baseline total', llm: 'AI total' }
 
 /** Says what the three scores on each card are. */
 function ScoreKey({ scorer }: { scorer: Scorer }) {

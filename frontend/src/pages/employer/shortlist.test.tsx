@@ -248,7 +248,7 @@ describe('shortlist', () => {
     await screen.findByRole('heading', { name: '3 ranked' })
     await user.click(screen.getByRole('checkbox', { name: 'Compare Candidate B0B0' }))
     await user.click(screen.getByRole('radio', { name: 'Estimated' }))
-    await user.click(screen.getByRole('radio', { name: 'LLM' }))
+    await user.click(screen.getByRole('radio', { name: 'AI' }))
     expect(load).toHaveBeenLastCalledWith('fjord-grocery', 'llm')
     expect(await screen.findByRole('checkbox', { name: 'Compare Candidate B0B0' })).toBeChecked()
     expect(screen.getByRole('radio', { name: 'Estimated' })).toHaveAttribute('aria-checked', 'true')
@@ -379,16 +379,19 @@ describe('shortlist', () => {
     expect(await screen.findByText('Ranked 3 candidates.')).toBeInTheDocument()
 
     load.mockResolvedValue(empty)
-    await user.click(screen.getByRole('radio', { name: 'LLM' }))
+    await user.click(screen.getByRole('radio', { name: 'AI' }))
     expect(load).toHaveBeenLastCalledWith('fjord-grocery', 'llm')
-    expect(await screen.findByText(/the LLM scorer replays recorded answers/)).toBeInTheDocument()
+    expect(await screen.findByText(/the AI scorer replays recorded answers/)).toBeInTheDocument()
+    // Employers see "AI" with a sparkle, never the technical "LLM".
+    expect(screen.getByRole('radio', { name: 'AI' }).querySelector('svg')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/LLM/)
   })
 
   it('says how to go on when matching is refused', async () => {
     const empty = shortlist({ ranking: { ...shortlist().ranking, candidates: [] }, candidates: [] })
     const { user } = open(empty, job({ demo: false, approved: true }))
     vi.spyOn(api, 'match').mockRejectedValue(new ApiError(403, 'Paid calls are off.'))
-    await user.click(await screen.findByRole('radio', { name: 'LLM' }))
+    await user.click(await screen.findByRole('radio', { name: 'AI' }))
     expect(await screen.findByText(/makes paid model calls/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Match candidates' }))
     expect(await screen.findByText(/Try the demo/)).toBeInTheDocument()
