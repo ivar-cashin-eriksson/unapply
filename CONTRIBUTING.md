@@ -191,7 +191,8 @@ chore: Update pydantic
 Before opening a PR:
 
 1. `uv run ruff check --fix .` and `uv run ruff format .` pass.
-2. `uv run pytest` passes.
+2. `uv run pytest -n auto` passes (`-n auto` runs the tests in parallel; add
+   `--testmon` to run only the tests your change affects).
 3. If `frontend/` changed: `npm run lint`, `npm run build`, `npm test` and
    `npm run e2e` pass in `frontend/`.
 4. The description says what changed, how you tested it, and whether any schema changed.

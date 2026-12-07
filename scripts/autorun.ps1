@@ -270,6 +270,11 @@ if ($DryRun) {
     return
 }
 
+# Keep Windows from sleeping until the run ends (the screen may still turn off). Closing
+# the lid can still put the laptop to sleep, depending on its power settings.
+Add-Type -Namespace Autorun -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
+[void][Autorun.Power]::SetThreadExecutionState([uint32]"0x80000001")   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+
 $sessionsPerIssue = @{}
 $skipped = [System.Collections.Generic.HashSet[int]]::new()
 $failures = 0

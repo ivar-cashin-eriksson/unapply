@@ -70,7 +70,7 @@ Don't create branches, change code or add `in-progress`.
    keep work that is sound, and go on from the issue's last comment.
 3. Branch from `dev` as `feat/<n>-<short-name>` (or `fix/`, `chore/`, `docs/`,
    `test/`), or check out the existing branch. Commit as you go.
-4. Run every check (below). Then push and open a pull request into `dev`, if there
+4. Run the checks (below). Then push and open a pull request into `dev`, if there
    isn't one: title `<type>: <Summary> (#<n>)`, description starting with
    `<!-- autorun -->`, with `Closes #<n>`, what changed, how it was tested, and
    whether any schema changed.
@@ -141,20 +141,31 @@ These apply to every task. If a rule and an issue disagree, the rule wins.
 ### Git
 
 - One branch and one pull request per issue, into `dev`. Merge only through the pull
-  request, only once every check passes, and only as the table above says.
+  request, only once CI passes on it, and only as the table above says.
 - Never commit to, merge into or push `main`. Never force-push. Never rewrite history.
 - Commit messages: `<type>: <Summary>`, mentioning the issue (`(#17)`), ending with
   the co-author line. Commits use the repo's local git email (the GitHub noreply
   address); don't change git config.
 
-### Checks before every merge (and before asking for review)
+### Checks
+
+Locally, run only the tests your change affects; CI runs everything on the pull request.
 
 1. `uv run ruff check .` and `uv run ruff format --check .`
-2. `uv run pytest -q -p no:logging`
-3. In `frontend/`: `npm run lint`, `npm run build`, `npm test` and `npm run e2e`.
+2. `uv run pytest -q -p no:logging --testmon -n auto`: testmon runs only the tests
+   whose code your change touched (the first run in a folder runs them all). It sees
+   Python code only: if you changed a file the tests read (prompts, recordings,
+   fixtures, taxonomy data), also run the test files that use it.
+3. If `frontend/` changed, in `frontend/`: `npm run lint`, `npm run build` and
+   `npx vitest run --changed origin/dev`.
+4. If the frontend, `frontend/e2e/` or the API (`src/unapply/api/`) changed:
+   `npm run e2e` in `frontend/`. The Playwright browser is installed: never reinstall it
+   or set `PLAYWRIGHT_BROWSERS_PATH`.
 
-Never weaken, skip or delete a test to make it pass. If a check can't pass, the task is
-blocked. Run single test files while you work, and the full checks once at the end.
+Before merging, push and wait for CI on the pull request (`gh pr checks <pr> --watch`):
+merge only when every check passes. If CI fails, fix it on the branch as part of the
+task. Never weaken, skip or delete a test to make it pass. If a check can't pass, the
+task is blocked.
 
 ### Data and system
 
