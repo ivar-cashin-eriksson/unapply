@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type KeyboardEvent, type ReactNode, useState } from 'react'
 import { Select as SelectPrimitive } from 'radix-ui'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
 
@@ -8,8 +8,8 @@ import type { SkillLevel } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 // Every skill level in the app is shown the same way: a pill with five dots and the
-// level's number and name, such as "●●●●○ 4 Advanced". `LevelChip` shows one,
-// `LevelPicker` shows one that can be changed.
+// level's number and name, such as "●●●●○ 4 Advanced". `LevelChip` shows one;
+// `LevelPicker` and `LevelDots` show one that can be changed.
 
 /**
  * A level as a pill: dots and "4 Advanced", its meaning as a tooltip. Without a
@@ -132,6 +132,76 @@ export function LevelPicker({ value, onChange, label, none = 'No level', disable
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+/**
+ * A level that can be changed in one click, for long lists: the pill of `LevelChip`
+ * with dots that are radio buttons. Clicking dot n sets level n, and clicking the
+ * level already set clears it. The arrow keys move between the dots, Enter or Space
+ * chooses. The label names the dot under the pointer or in focus.
+ */
+export function LevelDots({
+  value,
+  onChange,
+  label,
+  none = 'No level',
+  disabled,
+}: Omit<PickerProps, 'changed'>) {
+  const [preview, setPreview] = useState<SkillLevel | null>(null)
+  const shown = LEVELS.find((l) => l.value === (preview ?? value))
+
+  function move(e: KeyboardEvent<HTMLDivElement>) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+    if (!step) return
+    e.preventDefault()
+    const dots = [...e.currentTarget.querySelectorAll('button')]
+    const at = dots.indexOf(e.target as HTMLButtonElement)
+    dots[(at + step + dots.length) % dots.length].focus()
+  }
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      aria-disabled={disabled || undefined}
+      onKeyDown={move}
+      className={cn(
+        'inline-flex items-center gap-2 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+        value ? 'border-primary/20 bg-accent text-accent-foreground' : 'border-border text-muted-foreground',
+        disabled && 'opacity-50',
+      )}
+    >
+      <span className="flex gap-1">
+        {LEVELS.map((l) => (
+          <button
+            key={l.value}
+            type="button"
+            role="radio"
+            aria-checked={l.value === value}
+            aria-label={`${l.value} ${l.name}`}
+            title={l.meaning}
+            tabIndex={l.value === (value ?? LEVELS[0].value) ? 0 : -1}
+            disabled={disabled}
+            onClick={() => {
+              setPreview(null)
+              onChange(l.value === value ? null : l.value)
+            }}
+            onMouseEnter={() => setPreview(l.value)}
+            onMouseLeave={() => setPreview(null)}
+            onFocus={() => setPreview(l.value)}
+            onBlur={() => setPreview(null)}
+            // The pseudo-element makes the dot easier to hit than it looks.
+            className={cn(
+              'relative size-3.5 cursor-pointer rounded-full outline-none after:absolute after:-inset-x-0.5 after:-inset-y-1.5 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed',
+              value !== null && l.value <= value ? 'bg-primary' : 'bg-primary/20',
+            )}
+          />
+        ))}
+      </span>
+      {/* Wide enough for every name, so the rows line up and nothing jumps on hover. */}
+      <span className="w-20">{shown ? `${shown.value} ${shown.name}` : none}</span>
+    </div>
   )
 }
 
