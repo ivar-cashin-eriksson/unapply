@@ -501,8 +501,15 @@ def _experiences(
             fields |= {
                 "skills": sorted({canonical_skill(s) for s in x.skills}),
                 "track_record": canonical_items(record),
-                "evidence_ids": x.evidence_ids + attach(row.documents, x.evidence_ids),
             }
+            # model_copy doesn't validate, so check the edited dates here, as for a new entry.
+            try:
+                Experience(**(x.model_dump() | fields))
+            except ValidationError:
+                raise ReviewError(f"{title} ends before it starts") from None
+            fields["evidence_ids"] = x.evidence_ids + attach(
+                row.documents, x.evidence_ids
+            )
             result.append(x.model_copy(update=fields))
         else:
             fields["organisation"] = row.organisation.strip()
