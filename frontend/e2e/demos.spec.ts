@@ -339,7 +339,7 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   await page.getByRole('heading', { name: 'Shortlist', exact: true }).scrollIntoViewIfNeeded()
 
   // The LLM scorer replays recorded answers in the demo, so it is free too.
-  await page.getByRole('radio', { name: 'LLM' }).click()
+  await page.getByRole('radio', { name: 'AI' }).click()
   await expect(page.getByText(/replays recorded answers/)).toBeVisible()
   await page.getByRole('button', { name: 'Match candidates' }).click()
   await expect(ranked).toBeVisible()
@@ -368,8 +368,8 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   for (const alias of aliases) expect(main).not.toContain(alias)
   await shot(page, '25-overview')
   // The LLM scorer's totals, from the matches just replayed.
-  await page.getByRole('radio', { name: 'LLM' }).click()
-  await expect(page.getByRole('img', { name: /^LLM total: .* median \d\.\d\d/ })).toBeVisible()
+  await page.getByRole('radio', { name: 'AI' }).click()
+  await expect(page.getByRole('img', { name: /^AI total: .* median \d\.\d\d/ })).toBeVisible()
   await expect(stats).toContainText('Matched12')
 })
 

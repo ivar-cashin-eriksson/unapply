@@ -84,14 +84,16 @@ describe('overview', () => {
     expect(within(row).getAllByRole('cell').map((c) => c.textContent)).toEqual(['2', '0', '0'])
   })
 
-  it('reloads with the LLM scorer', async () => {
+  it('reloads with the AI scorer', async () => {
     const { load } = open()
     await screen.findByLabelText('Candidates')
     load.mockResolvedValue(overview({ scorer: 'llm', matched: 0, passed_hard_filters: 0 }))
-    fireEvent.click(screen.getByRole('radio', { name: 'LLM' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'AI' }))
     expect(await screen.findByText('No one is matched yet')).toBeInTheDocument()
     expect(load).toHaveBeenLastCalledWith('fjord-grocery', 'llm')
     expect(screen.getByRole('link', { name: 'Go to the shortlist' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'AI' }).querySelector('svg')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/LLM/)
   })
 
   it('shows nothing about one candidate', async () => {

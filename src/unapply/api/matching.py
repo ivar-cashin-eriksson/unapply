@@ -88,7 +88,7 @@ def match(
     if scorer == "llm" and job_settings.get("llm") is False:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "This demo job has no recorded LLM scorer answers; match it with the "
+            "This demo job has no recorded AI scorer answers; match it with the "
             "baseline scorer, which is free.",
         )
 
@@ -103,7 +103,7 @@ def match(
         # A demo job doesn't make a real candidate free: only both together replay.
         if not (allow_api or api_calls_allowed()):
             raise APICallsDisabled(
-                "scoring with the LLM would make paid API calls, which are off. Add "
+                "scoring with the AI scorer would make paid API calls, which are off. Add "
                 f"?allow_api=true to the request to allow them, or set {API_SWITCH}=1."
             )
         return LLMScorer(ctx.llm_factory("match", True), names)
@@ -340,7 +340,7 @@ class _NoRecording:
         self.candidate = candidate
 
     def parse(self, **_kwargs: Any) -> Any:  # noqa: ANN401
-        raise LLMError(f"no recorded LLM scorer answer for {self.candidate}")
+        raise LLMError(f"no recorded AI scorer answer for {self.candidate}")
 
 
 def _names(ctx: Context, profile_id: UUID) -> list[str]:
