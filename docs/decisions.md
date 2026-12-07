@@ -85,7 +85,11 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   taxonomy, the candidate's own pages from their profile; a skill with none is
   "Other". The same dot goes with skill names in the employer's Overview meters,
   Shortlist spider chart (its labels and table) and Rubric editor (all from the
-  taxonomy) and in the candidate's dialog confirming level changes (issue #72).
+  taxonomy) and in the candidate's dialog confirming level changes (issue #72). The
+  employer's rubric criteria that name a skill have its category's left edge, like
+  the candidate's skill cards, with the category written under the skill; the
+  shortlist's reasons and track record carry the badges and dots too. Experience
+  criteria, and criteria naming no skill, stay uncoloured (issue #91).
 - **Skills form a hierarchy, as a graph** (2026-11-29, issue #60): the taxonomy's
   `implies` and `broader` relations make a graph without cycles, not a tree. A
   subskill is shown under every parent the candidate has (pytorch under python and

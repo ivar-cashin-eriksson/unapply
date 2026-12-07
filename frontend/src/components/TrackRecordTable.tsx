@@ -1,15 +1,25 @@
 import { Check, Minus } from 'lucide-react'
 
 import { CandidateAvatar } from '@/components/CandidateAvatar'
+import { SkillName } from '@/components/CategoryColour'
 import { Badge } from '@/components/ui/badge'
 import { heldFor, trackRecordRows } from '@/lib/trackRecord'
-import type { Criterion, ShortlistCandidate } from '@/lib/types'
+import type { Criterion, Shortlist, ShortlistCandidate } from '@/lib/types'
 
 /**
  * The experience and certification criteria as held or not, beside the spider
  * chart: they have no levels. Names no organisation or certificate holder.
  */
-export function TrackRecordTable({ criteria, candidates }: { criteria: Criterion[]; candidates: ShortlistCandidate[] }) {
+export function TrackRecordTable({
+  criteria,
+  candidates,
+  categories,
+}: {
+  criteria: Criterion[]
+  candidates: ShortlistCandidate[]
+  /** The category of each certification the criteria name; one missing is "Other". */
+  categories: Shortlist['skill_categories']
+}) {
   const rows = trackRecordRows(criteria, candidates)
   if (!rows.length || !candidates.length) return null
   return (
@@ -34,7 +44,10 @@ export function TrackRecordTable({ criteria, candidates }: { criteria: Criterion
           {rows.map((row) => (
             <tr key={row.id} className="border-b last:border-0">
               <th scope="row" className="space-y-1 py-2 pr-2 text-left font-normal">
-                <span className="block">{row.experience ?? row.skill}</span>
+                <span className="block">
+                  {row.experience ??
+                    (row.skill && <SkillName skill={row.skill} category={categories[row.skill] ?? null} />)}
+                </span>
                 <span className="flex flex-wrap items-center gap-1.5">
                   <Badge variant={row.kind === 'must_have' ? 'default' : 'secondary'}>
                     {row.kind === 'must_have' ? 'Must-have' : 'Nice-to-have'}

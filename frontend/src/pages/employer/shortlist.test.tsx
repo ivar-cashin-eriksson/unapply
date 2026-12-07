@@ -173,6 +173,33 @@ describe('shortlist', () => {
     expect(screen.getByRole('region', { name: 'Experience' })).toHaveTextContent('Data Scientist · Example Retail · Mar 2019 – now')
   })
 
+  it('badges each reason with its skill’s category, certifications dotted in the track record', async () => {
+    const data = shortlist()
+    data.rubric.criteria.push({
+      id: 'c-cert',
+      kind: 'nice_to_have',
+      description: 'PRINCE2 certified',
+      skill: 'prince2',
+      min_level: null,
+      weight: 1,
+      source_quote: null,
+    })
+    data.skill_categories.prince2 = 'certification'
+    data.candidates[0].track_record = [{ criterion_id: 'c-cert', held: true, years: null, roles: 0 }]
+    const { user } = open(data)
+    await screen.findByRole('heading', { name: 'Candidate A1A1' })
+    const line = screen.getByLabelText('Track record of Candidate A1A1')
+    expect(line).toHaveTextContent('✓ prince2')
+    expect(line.querySelector('[data-category]')).toHaveAttribute('data-category', 'certification')
+
+    await user.click(within(card('Candidate A1A1')).getByRole('button', { name: /Why/ }))
+    const reasons = screen.getByRole('region', { name: 'Reasons for Candidate A1A1' })
+    const reason = (description: string) => within(reasons).getByText(description).closest('li') as HTMLElement
+    expect(within(reason('Strong Python')).getByTitle('Technology')).toHaveTextContent('python')
+    expect(reason('Strong Python').querySelector('[data-category]')).toHaveAttribute('data-category', 'technology')
+    expect(reason('Retail experience').querySelector('[data-category]')).toBeNull()
+  })
+
   it('shows awards and certifications with the details of a revealed candidate', async () => {
     const data = shortlist()
     data.candidates[0] = {

@@ -32,6 +32,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from unapply.jobs.board import skill_categories
 from unapply.matching.anonymise import redact
 from unapply.matching.baseline import held_experience, level
 from unapply.matching.filters import ExperienceKind, experience_kind
@@ -438,6 +439,32 @@ def rubric_skills(rubric: Rubric, taxonomy: Taxonomy | None = None) -> list[str]
         if c.skill and (name := taxonomy.canonical(c.skill)) not in skills:
             skills.append(name)
     return skills
+
+
+def rubric_categories(
+    rubric: Rubric, taxonomy: Taxonomy | None = None
+) -> dict[str, SkillCategory]:
+    """Look up the category of every skill a rubric's criteria ask for.
+
+    Certifications are included, although `chart_skills` leaves them out: they are
+    still shown by name, in their category's colour.
+
+    Parameters
+    ----------
+    rubric : Rubric
+        The rubric.
+    taxonomy : Taxonomy or None, optional
+        Where to look, by default `default_taxonomy()`.
+
+    Returns
+    -------
+    dict of str to SkillCategory
+        Keyed both by canonical name and by the name as a criterion writes it,
+        which may be a synonym; skills without a known category are left out.
+    """
+    taxonomy = taxonomy or default_taxonomy()
+    written = [c.skill for c in rubric.criteria if c.skill]
+    return skill_categories(rubric_skills(rubric, taxonomy) + written, taxonomy)
 
 
 def chart_skills(rubric: Rubric, taxonomy: Taxonomy | None = None) -> list[str]:
