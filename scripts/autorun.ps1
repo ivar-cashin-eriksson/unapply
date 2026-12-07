@@ -42,6 +42,9 @@ param(
     [int]$RetryMinutes = 10,
     # Plugins to turn off in the sessions; their hooks and instructions cost tokens.
     [string[]]$DisablePlugins = @("superpowers@synced"),
+    # The only tools sessions get. Every tool's definition is resent on every turn, so
+    # unused ones cost tokens; with these six a session starts at ~10k tokens, not ~27k.
+    [string]$Tools = "Bash,Read,Edit,Write,Grep,Glob",
     [string]$LogDir = (Join-Path $env:USERPROFILE "unapply-autorun"),
     [switch]$DryRun
 )
@@ -202,7 +205,9 @@ function Invoke-Session([string]$Prompt, [string]$Model, [string]$Log) {
         "-p", $Prompt, "--model", $Model, "--effort", $Effort, "--max-turns", "$MaxTurns",
         "--output-format", "stream-json", "--verbose",
         "--permission-mode", "auto", "--permission-prompts", "none",
-        "--settings", $SettingsFile
+        "--settings", $SettingsFile,
+        # Lean sessions: only $Tools, no skills, no MCP servers (connectors).
+        "--tools", $Tools, "--disable-slash-commands", "--strict-mcp-config"
     )
     foreach ($a in $arguments) { $psi.ArgumentList.Add($a) }
     $psi.WorkingDirectory = $Repo
@@ -269,6 +274,11 @@ if ($DryRun) {
     $queue | Format-Table Number, Step, Model, Level, Title -AutoSize
     return
 }
+
+# Keep Windows from sleeping until the run ends (the screen may still turn off). Closing
+# the lid can still put the laptop to sleep, depending on its power settings.
+Add-Type -Namespace Autorun -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
+[void][Autorun.Power]::SetThreadExecutionState([uint32]"0x80000001")   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
 
 $sessionsPerIssue = @{}
 $skipped = [System.Collections.Generic.HashSet[int]]::new()

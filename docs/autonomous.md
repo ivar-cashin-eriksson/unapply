@@ -54,8 +54,10 @@ When the script asks for a plan:
 1. Read the issue (`gh issue view <n> --comments`) and the code it touches. If it's
    blocked and Ivar has answered, remove `blocked` (and `question`).
 2. Post the plan as a comment starting with `<!-- autorun:plan -->`: the approach, the
-   files to change, the tests to add or run, and anything to check with Ivar. Keep it
-   short: a capable engineer who hasn't seen the code should be able to follow it.
+   tests to add or run, anything to check with Ivar, and **where to work**: each file
+   to read or change, with the functions or components and their line numbers. The
+   implementer starts from these pointers instead of exploring again. Keep it short: a
+   capable engineer who hasn't seen the code should be able to follow it.
 3. If it needs a decision only Ivar can make, ask it in the plan, add `blocked` and
    `question`, and stop.
 
@@ -70,7 +72,7 @@ Don't create branches, change code or add `in-progress`.
    keep work that is sound, and go on from the issue's last comment.
 3. Branch from `dev` as `feat/<n>-<short-name>` (or `fix/`, `chore/`, `docs/`,
    `test/`), or check out the existing branch. Commit as you go.
-4. Run every check (below). Then push and open a pull request into `dev`, if there
+4. Run the checks (below). Then push and open a pull request into `dev`, if there
    isn't one: title `<type>: <Summary> (#<n>)`, description starting with
    `<!-- autorun -->`, with `Closes #<n>`, what changed, how it was tested, and
    whether any schema changed.
@@ -127,6 +129,18 @@ For every `agent` issue:
 
 These apply to every task. If a rule and an issue disagree, the rule wins.
 
+### Reading code
+
+Everything you read stays in the session and is sent again on every turn, so read only
+what you need:
+
+- Start from the plan's pointers. Find anything else with `grep -n` (or Grep) first,
+  then read only the lines you need (Read with `offset` and `limit`, or
+  `sed -n '120,180p'`). Read a whole file only when it's short or you need all of it.
+- Never `cat` several files at once, and don't read a file again that you've already
+  read, unless it has changed since.
+- Keep command output short: `-q` flags, `| tail -30` for test runs, `--jq` for `gh`.
+
 ### No paid API calls
 
 - Never pass `--allow-api`, set `UNAPPLY_ALLOW_API_CALLS=1`, turn on the app's API
@@ -141,20 +155,31 @@ These apply to every task. If a rule and an issue disagree, the rule wins.
 ### Git
 
 - One branch and one pull request per issue, into `dev`. Merge only through the pull
-  request, only once every check passes, and only as the table above says.
+  request, only once CI passes on it, and only as the table above says.
 - Never commit to, merge into or push `main`. Never force-push. Never rewrite history.
 - Commit messages: `<type>: <Summary>`, mentioning the issue (`(#17)`), ending with
   the co-author line. Commits use the repo's local git email (the GitHub noreply
   address); don't change git config.
 
-### Checks before every merge (and before asking for review)
+### Checks
+
+Locally, run only the tests your change affects; CI runs everything on the pull request.
 
 1. `uv run ruff check .` and `uv run ruff format --check .`
-2. `uv run pytest -q -p no:logging`
-3. In `frontend/`: `npm run lint`, `npm run build`, `npm test` and `npm run e2e`.
+2. `uv run pytest -q -p no:logging --testmon -n auto`: testmon runs only the tests
+   whose code your change touched (the first run in a folder runs them all). It sees
+   Python code only: if you changed a file the tests read (prompts, recordings,
+   fixtures, taxonomy data), also run the test files that use it.
+3. If `frontend/` changed, in `frontend/`: `npm run lint`, `npm run build` and
+   `npx vitest run --changed origin/dev`.
+4. If the frontend, `frontend/e2e/` or the API (`src/unapply/api/`) changed:
+   `npm run e2e` in `frontend/`. The Playwright browser is installed: never reinstall it
+   or set `PLAYWRIGHT_BROWSERS_PATH`.
 
-Never weaken, skip or delete a test to make it pass. If a check can't pass, the task is
-blocked. Run single test files while you work, and the full checks once at the end.
+Before merging, push and wait for CI on the pull request (`gh pr checks <pr> --watch`):
+merge only when every check passes. If CI fails, fix it on the branch as part of the
+task. Never weaken, skip or delete a test to make it pass. If a check can't pass, the
+task is blocked.
 
 ### Data and system
 

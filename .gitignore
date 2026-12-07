@@ -22,3 +22,5 @@ data/
 # Personal exploration (see scratch/README.md)
 scratch/**
 !scratch/README.md
+# pytest-testmon's record of which tests use which code
+.testmondata*
