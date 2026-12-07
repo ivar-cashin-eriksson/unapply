@@ -5,7 +5,7 @@ import { CategoryDot } from '@/components/CategoryColour'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { categoryLabel } from '@/lib/format'
-import { matchSkills } from '@/lib/skillSearch'
+import { closeSkills, matchSkills } from '@/lib/skillSearch'
 import type { SkillCategory } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +13,8 @@ import { cn } from '@/lib/utils'
  * A search field for one skill: type, and pick one of the matching skills that show
  * below it, with the mouse or the arrow keys and Enter. A combobox by the ARIA
  * pattern, so screen readers hear the matches as they change. With `allowNew`, what
- * was typed can also be picked as it is.
+ * was typed can also be picked as it is, and when nothing matches it, the closest
+ * skills are suggested first.
  */
 export function SkillSearch({
   label,
@@ -47,8 +48,11 @@ export function SkillSearch({
   const matches = matchSkills(skills, text, aliases)
   const why = typed ? (unavailable?.(typed) ?? null) : null
   const asTyped = allowNew && !why && typed !== '' && !matches.some((s) => s.toLowerCase() === typed.toLowerCase())
+  // Only where the text could otherwise be added as it is: a likely typo.
+  const guessed = asTyped && matches.length === 0
+  const found = guessed ? closeSkills(skills, typed, aliases) : matches
   const options = [
-    ...matches.map((skill) => ({ skill, isNew: false })),
+    ...found.map((skill) => ({ skill, isNew: false })),
     ...(asTyped ? [{ skill: typed, isNew: true }] : []),
   ]
   const shown = open && typed !== ''
@@ -145,6 +149,7 @@ export function SkillSearch({
                   `Add “${skill}” as typed`
                 ) : (
                   <>
+                    {guessed && <span className="text-muted-foreground">Did you mean</span>}
                     {categories && <CategoryDot category={categories[skill] ?? null} />}
                     {skill}
                     {categories && (
