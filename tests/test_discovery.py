@@ -180,6 +180,29 @@ def test_reveal_invite_reply_and_connect(client, repo):
     assert card["progress"]["stage"] == "revealed" and card["contact"]
 
 
+def test_a_found_candidates_thread_is_listed_with_the_invitation(client):
+    name, profile_id = john(client)
+    turn_on(client, name)
+    ok(client.post(f"/jobs/{JOB}/candidates/{profile_id}/reveal"), 201)
+    company = ok(client.get(f"/jobs/{JOB}"))["employer"]
+    url = f"/employers/{company}/messages"
+    (thread,) = ok(client.get(url))
+    assert thread["profile_id"] == profile_id
+    assert thread["found"] and thread["invitation_pending"]
+    ok(
+        client.post(
+            f"/jobs/{JOB}/candidates/{profile_id}/messages", json={"text": "Join us?"}
+        ),
+        201,
+    )
+    (thread,) = ok(client.get(url))
+    assert thread["found"] and not thread["invitation_pending"]
+    # Connected, they are on the shortlist like anyone else.
+    ok(client.put(f"/candidates/{name}/connections/{JOB}"))
+    (thread,) = ok(client.get(url))
+    assert not thread["found"]
+
+
 def test_declining_an_invitation_keeps_the_thread(client):
     name, profile_id = john(client)
     turn_on(client, name)

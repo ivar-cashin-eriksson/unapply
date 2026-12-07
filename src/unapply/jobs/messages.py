@@ -17,8 +17,11 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel
 
+from unapply.jobs.employers import employer_jobs
+
 if TYPE_CHECKING:
     from unapply.db.repository import Repository
+    from unapply.jobs.hiring import Progress
 
 Sender = Literal["candidate", "employer"]
 MAX_MESSAGE_CHARS = 5_000
@@ -117,6 +120,41 @@ def thread(repo: Repository, candidate: str, job: str) -> list[Message]:
     """
     _need_reveal(repo, candidate, job)
     return repo.messages(candidate, job)
+
+
+def employer_threads(
+    repo: Repository, employer: str
+) -> list[tuple[Progress, list[Message]]]:
+    """List every thread on an employer's jobs: one per revealed candidate and job.
+
+    Parameters
+    ----------
+    repo : Repository
+        The database.
+    employer : str
+        The company, compared without case or surrounding spaces.
+
+    Returns
+    -------
+    list of tuple of Progress and list of Message
+        Each candidate's progress on the job and their thread, oldest message first,
+        empty if neither side has written yet. Threads with messages the employer
+        hasn't read come first, then the newest by last message, or by the reveal
+        for an empty one. Empty if the company has no jobs.
+    """
+    found = [
+        (progress, repo.messages(progress.candidate, job))
+        for job in employer_jobs(repo, employer)
+        for progress in repo.progresses(job=job)
+        if progress.revealed_at is not None
+    ]
+
+    def order(item: tuple[Progress, list[Message]]) -> tuple[bool, datetime]:
+        progress, messages = item
+        latest = messages[-1].sent_at if messages else progress.revealed_at
+        return unread(messages, "employer") > 0, latest
+
+    return sorted(found, key=order, reverse=True)
 
 
 def send(

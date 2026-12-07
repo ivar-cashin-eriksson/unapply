@@ -1,4 +1,4 @@
-import { Briefcase, Building2, LogOut, UserRound } from 'lucide-react'
+import { Briefcase, Building2, LogOut, MessagesSquare, UserRound } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
@@ -91,6 +91,14 @@ function AccountMenu({ side }: { side: Side }) {
   if (!account) return null
   return (
     <div className="flex min-w-0 items-center gap-2">
+      {side === 'employer' && (
+        <Button asChild variant="ghost" size="sm">
+          <NavLink to="/jobs/messages">
+            <MessagesSquare aria-hidden />
+            <span className="sr-only sm:not-sr-only">Messages</span>
+          </NavLink>
+        </Button>
+      )}
       <Link
         to={home}
         aria-label={`Signed in as ${account}`}

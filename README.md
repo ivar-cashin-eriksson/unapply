@@ -174,6 +174,8 @@ npm run dev                   # http://localhost:5173
   (not saved; demo candidates have suggested questions that replay for free). Until a
   reveal, no quotes and no role
   summaries are shown. The job's counts sit above the list, beside its vacancies.
+  **Messages** in the header lists the threads on all your jobs, unread first, and
+  opens each one there.
   Once you have hired, **Mark as filled** names the revealed candidates you hired and
   closes the position for good: it leaves the board and searches, takes no further
   steps (messages stay open), and everyone else on it is told it has been filled, in
@@ -351,6 +353,8 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   up to 5,000 characters, and are marked read when the app shows them; the
   shortlist and the candidate's connections count those unread. A candidate's
   `GET /candidates/<name>/messages` lists every thread in full: their export.
+  `GET /employers/<company>/messages` lists the threads on all of a company's jobs,
+  unread first, then newest. No job can be named `messages`.
 - **Ask** (`/jobs/<name>/candidates/<profile id>/ask`): `POST` a question (and the
   conversation so far) about a revealed candidate; a model answers from their own
   material only, citing their quotes, checked to be theirs. One paid call per

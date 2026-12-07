@@ -1139,6 +1139,37 @@ class CandidateThread(Thread):
     revealed_at: datetime
 
 
+class EmployerThread(Thread):
+    """One of an employer's threads, with the job and the revealed candidate.
+
+    Parameters
+    ----------
+    job : str
+        The job's name.
+    title : str or None
+        The job's title, if known.
+    profile_id : UUID
+        The profile revealed, which the job's message routes take.
+    name : str
+        The candidate's name, as the shortlist shows it once revealed.
+    revealed_at : datetime
+        When the employer revealed the candidate, which started the thread.
+    found : bool
+        Whether the employer found them in a search and they haven't connected, so
+        they are on the job's Find step rather than its shortlist.
+    invitation_pending : bool
+        Whether the employer's first message will be the invitation to connect.
+    """
+
+    job: str
+    title: str | None = None
+    profile_id: UUID
+    name: str
+    revealed_at: datetime
+    found: bool = False
+    invitation_pending: bool = False
+
+
 class QuestionForm(BaseModel):
     """A question about a revealed candidate, with the conversation so far.
 

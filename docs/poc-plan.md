@@ -261,6 +261,8 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   thread exists before a reveal, enforced in the API, and each side reaches only
   its own threads. Messages are the candidate's data and in their export
   (`GET /candidates/<name>/messages`).
+- Done (issue #92): **the employer's messages** in one place: every thread on the
+  company's jobs, unread first, then newest (`/jobs/messages`).
 - Done (issue #88): **filled jobs**: the employer marks a job as filled, naming who
   they hired. It leaves the board and searches, takes no further steps, and everyone
   else on it sees that the position has been filled.

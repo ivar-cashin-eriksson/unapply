@@ -577,6 +577,62 @@ def test_a_revealed_candidate_and_the_employer_write_to_each_other(client, repo)
     assert [m.text for m in repo.messages(name, job)] == texts
 
 
+def move_to(repo, job: str, company: str) -> None:
+    """Put a job in a company's account."""
+    repo.save_job_settings(job, {**repo.job_settings(job), "employer": company})
+
+
+def test_an_employer_lists_the_threads_of_all_their_jobs(client, repo):
+    first, second, third = board(client)[:3]
+    for job in (first, second):
+        move_to(repo, job, "Nordlys A/S")
+    move_to(repo, third, "Another ApS")
+    name, profile_id = john_on(client, first, second, third)
+    # A slash in the name, as in "A/S", and compared without case.
+    url = "/employers/nordlys%20a%2Fs/messages"
+    assert ok(client.get(url)) == []
+    for job in (first, second, third):
+        ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+
+    # One empty thread per job of this company, the latest reveal first.
+    threads = ok(client.get(url))
+    assert [t["job"] for t in threads] == [second, first]
+    assert threads[0] == {
+        "job": second,
+        "title": ok(client.get(f"/jobs/{second}"))["ad"]["title"],
+        "profile_id": profile_id,
+        "name": "John Doe",
+        "revealed_at": threads[0]["revealed_at"],
+        "found": False,
+        "invitation_pending": False,
+        "messages": [],
+        "unread": 0,
+    }
+
+    # Unread first, even when another thread has a newer message.
+    ok(client.post(f"/candidates/{name}/messages/{first}", json={"text": "Hi"}), 201)
+    ok(
+        client.post(
+            f"/jobs/{second}/candidates/{profile_id}/messages", json={"text": "Hello"}
+        ),
+        201,
+    )
+    threads = ok(client.get(url))
+    assert [(t["job"], t["unread"]) for t in threads] == [(first, 1), (second, 0)]
+    # Once read, the newest message comes first.
+    ok(client.post(f"/jobs/{first}/candidates/{profile_id}/messages/read"))
+    assert [t["job"] for t in ok(client.get(url))] == [second, first]
+
+
+def test_a_company_without_jobs_has_no_threads(client):
+    assert ok(client.get("/employers/Nobody%20ApS/messages")) == []
+
+
+def test_no_job_takes_the_messages_pages_name(client):
+    response = client.post("/jobs", json={"name": "messages"})
+    assert response.status_code == 409 and "reserved" in response.json()["detail"]
+
+
 def test_messages_that_are_empty_or_too_long_are_refused(client):
     job = board(client)[0]
     name, profile_id = john_on(client, job)

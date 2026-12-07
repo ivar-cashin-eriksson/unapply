@@ -14,6 +14,7 @@ import { Questions } from '@/pages/candidate/Questions'
 import { Review } from '@/pages/candidate/Review'
 import { Home } from '@/pages/Home'
 import { JobAd } from '@/pages/employer/JobAd'
+import { Messages } from '@/pages/employer/Messages'
 import { Find } from '@/pages/employer/Find'
 import { EmployerHome, JobFlow } from '@/pages/employer/JobFlow'
 import { Overview } from '@/pages/employer/Overview'
@@ -48,6 +49,7 @@ export function AppRoutes() {
         </Route>
         <Route path="jobs" element={<Layout side="employer" />}>
           <Route index element={<EmployerHome />} />
+          <Route path="messages" element={<Messages />} />
           <Route path=":name" element={<JobFlow />}>
             <Route index element={<Navigate to="ad" replace />} />
             <Route path="ad" element={<JobAd />} />

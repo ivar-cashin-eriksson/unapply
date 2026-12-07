@@ -15,6 +15,7 @@ import type {
   CandidateProfile,
   CandidateSummary,
   CandidateThread,
+  EmployerThread,
   Connection,
   Contact,
   CVDraft,
@@ -278,6 +279,8 @@ export const api = {
   contact: (name: string) => json<Contact>('GET', `${c(name)}/contact`),
   saveContact: (name: string, contact: Contact) => json<Contact>('PUT', `${c(name)}/contact`, contact),
   // Messages once an employer reveals a candidate: one thread per candidate and job
+  employerThreads: (company: string) =>
+    json<EmployerThread[]>('GET', `/employers/${encodeURIComponent(company)}/messages`),
   employerThread: (name: string, profileId: string) => json<Thread>('GET', employerThread(name, profileId)),
   employerSend: (name: string, profileId: string, text: string) =>
     json<Message>('POST', employerThread(name, profileId), { text }),

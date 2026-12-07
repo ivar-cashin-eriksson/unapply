@@ -7,7 +7,8 @@ message is refused with 422. The employer's routes are under
 `/jobs/<job>/candidates/<profile_id>`, so an employer only reaches the candidates
 connected to their own job; the candidate's are under `/candidates/<name>/messages`.
 Reading a thread doesn't mark it read: the app does that with `POST .../read` once
-it shows the messages. No email or notification is sent.
+it shows the messages. `/employers/<company>/messages` lists the threads on all of a
+company's jobs. No email or notification is sent.
 """
 
 from __future__ import annotations
@@ -19,7 +20,8 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, status
 
 from unapply.api.deps import Context, Ctx
-from unapply.api.models import CandidateThread, MessageForm, Thread
+from unapply.api.hiring import contact
+from unapply.api.models import CandidateThread, EmployerThread, MessageForm, Thread
 from unapply.jobs.board import find_listing
 from unapply.jobs.hiring import NotOnJob, thread_candidate
 from unapply.jobs.messages import (
@@ -27,6 +29,7 @@ from unapply.jobs.messages import (
     Message,
     MessageError,
     Sender,
+    employer_threads,
     mark_read,
     send,
     thread,
@@ -58,6 +61,37 @@ def employer_read(job: str, profile_id: UUID, ctx: Ctx) -> Thread:
     """Mark the candidate's messages as read by the employer."""
     candidate = _on_job(ctx, job, profile_id)
     return _thread(lambda: mark_read(ctx.repo, candidate, job, "employer"), "employer")
+
+
+# `:path`, as company names such as "Nordlys A/S" have a slash.
+@router.get("/employers/{company:path}/messages")
+def list_employer_threads(company: str, ctx: Ctx) -> list[EmployerThread]:
+    """List every thread on a company's jobs, unread first, then newest.
+
+    One per revealed candidate and job, even before anyone wrote. A company without
+    jobs has none.
+    """
+    found = []
+    for progress, messages in employer_threads(ctx.repo, company):
+        if progress.revealed_profile_id is None:
+            continue
+        settings = ctx.repo.job_settings(progress.job)
+        job = ctx.repo.job(progress.job)
+        search = progress.source == "search"
+        found.append(
+            EmployerThread(
+                job=progress.job,
+                title=settings.get("title") or (job.title if job else None),
+                profile_id=progress.revealed_profile_id,
+                name=contact(ctx, progress.candidate).name,
+                revealed_at=progress.revealed_at,
+                found=search and progress.invitation_answer != "connected",
+                invitation_pending=search and progress.invited_at is None,
+                messages=messages,
+                unread=unread(messages, "employer"),
+            )
+        )
+    return found
 
 
 @router.get("/candidates/{name}/messages", tags=["candidates"])
