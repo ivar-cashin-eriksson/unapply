@@ -211,6 +211,20 @@ def test_candidate_errors(client):
     assert "material" in response.json()["detail"]
 
 
+def test_review_refuses_an_experience_that_ends_first(client):
+    """An edited experience with end before start is a 422 that says what is wrong."""
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    ok(upload_john(client), 201)
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    review = ok(client.get("/candidates/jane/review"))
+    review["experiences"][0]["start"] = "2022"
+    review["experiences"][0]["end"] = "2020"
+
+    response = client.put("/candidates/jane/review", json=review)
+    assert response.status_code == 422
+    assert "ends before it starts" in response.text
+
+
 def test_upload_list_and_remove_material(client):
     ok(client.post("/candidates", json={"name": "jane"}), 201)
     files = ok(upload_john(client), 201)

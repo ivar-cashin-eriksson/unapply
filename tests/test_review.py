@@ -473,6 +473,14 @@ def test_invalid_existing_experience_rows_are_refused(profile):
     def no_organisation(d):
         del d["experiences"][0]["organisation"]
 
-    for change, message in [(twice, "more than once"), (no_organisation, "its organ")]:
+    def ends_first(d):
+        d["experiences"][0]["start"] = 2022
+        d["experiences"][0]["end"] = 2020
+
+    for change, message in [
+        (twice, "more than once"),
+        (no_organisation, "its organ"),
+        (ends_first, "ends before it starts"),
+    ]:
         with pytest.raises(ReviewError, match=message):
             apply_review_sheet(profile, _edit(export_review_sheet(profile), change))
