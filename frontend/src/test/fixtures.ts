@@ -370,6 +370,7 @@ export function listing(patch: Partial<Listing> = {}): Listing {
     skill_categories: { python: 'technology', sql: 'technology', 'time series forecasting': 'method' },
     posted_at: '2026-11-27T09:00:00',
     closes_on: null,
+    closed: false,
     filled_at: null,
     demo: true,
     counts: { connected: 13, revealed: 2, requested: 1, applied: 0 },
@@ -393,6 +394,7 @@ export function board(patch: Partial<Board> = {}): Board {
   return {
     listings: [listing(), DAIRY],
     total: 2,
+    closed: 0,
     locations: ['Copenhagen'],
     work_modes: ['hybrid'],
     seniorities: ['junior', 'senior'],

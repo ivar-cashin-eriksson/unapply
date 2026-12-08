@@ -246,9 +246,13 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   closing soonest, best fit, fewest connected and most vacancies first
   (`GET /board?sort=&reverse=`, `arrange` in `jobs/fit.py`). Ties are newest first,
   and jobs with nothing to sort by go last. Employers set an optional **closing
-  date** with the ad (kept in the job's settings); cards and listings show it, and
-  connecting stays open after it. The demo board's jobs close some days after
-  they are stored (`closes_in` in `board.yaml`).
+  date** with the ad (kept in the job's settings); cards and listings show it. The
+  demo board's jobs close some days after they are stored (`closes_in` in
+  `board.yaml`).
+- Done (issue #70): once the closing date has passed, the job leaves the board
+  (`GET /board?closed=true` or **Show closed jobs** lists it) and takes no new
+  connections. Those connected stay, an employer's invitation can still be accepted,
+  and moving or clearing the date reopens the job.
 - Done (issue #69): the sort and its direction are in the board's address, like the
   filters, so going back from a listing, reloading or sharing the link keeps them.
 - Done (task 24): an **Advanced** section on the board with filters for work permit

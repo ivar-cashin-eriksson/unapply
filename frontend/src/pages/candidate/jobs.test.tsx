@@ -399,6 +399,50 @@ describe('the job board', () => {
     expect(within(sort).getAllByRole('option')).toHaveLength(4)
   })
 
+  it('shows closed jobs only on request, and they take no connections', async () => {
+    approved()
+    const gone = listing({ closes_on: '2026-12-01', closed: true })
+    const search = vi.spyOn(api, 'board').mockImplementation(async (query) =>
+      query?.closed
+        ? board({ listings: [gone, DAIRY], closed: 1 })
+        : board({ listings: [DAIRY], total: 1, closed: 1 }),
+    )
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    vi.spyOn(api, 'invitations').mockResolvedValue([])
+    vi.spyOn(api, 'fits').mockResolvedValue([])
+    const { user } = renderApp('/candidates/john-doe/jobs')
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Show closed jobs (1)' }))
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ closed: true }))
+    expect(await screen.findByText('Closed on 1 Dec 2026; no longer taking connections.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: `Connect my profile: ${gone.title}` })).toBeNull()
+    expect(screen.getByRole('button', { name: `Connect my profile: ${DAIRY.title}` })).toBeInTheDocument()
+  })
+
+  it('offers the closed jobs when every job has closed', async () => {
+    approved()
+    vi.spyOn(api, 'board').mockResolvedValue(board({ listings: [], total: 0, closed: 2 }))
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    vi.spyOn(api, 'fits').mockResolvedValue([])
+    renderApp('/candidates/john-doe/jobs')
+
+    expect(await screen.findByText('No open jobs')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Show closed jobs (2)' })).not.toBeChecked()
+  })
+
+  it('says a closed listing takes no connections', async () => {
+    approved()
+    vi.spyOn(api, 'listing').mockResolvedValue(listing({ closes_on: '2026-12-01', closed: true }))
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    vi.spyOn(api, 'invitations').mockResolvedValue([])
+    vi.spyOn(api, 'fit').mockResolvedValue(fit())
+    renderApp(`/candidates/john-doe/jobs/${listing().name}`)
+
+    const closed = await screen.findByRole('region', { name: 'Job closed' })
+    expect(closed).toHaveTextContent('no longer taking connections')
+    expect(screen.queryByRole('button', { name: 'Connect my profile' })).toBeNull()
+  })
+
   it('sorts by each order, both ways', async () => {
     approved()
     const search = vi.spyOn(api, 'board').mockResolvedValue(

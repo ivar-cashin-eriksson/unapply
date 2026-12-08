@@ -98,6 +98,9 @@ def board(
     reverse: Annotated[
         bool, Query(description="Sort the other way; ties stay newest first.")
     ] = False,
+    closed: Annotated[
+        bool, Query(description="Also list jobs whose closing date has passed.")
+    ] = False,
 ) -> Board:
     """Browse and search the job board: jobs whose rubric is approved, newest first.
 
@@ -106,7 +109,8 @@ def board(
     sorted by date posted, closing date, connected candidates or vacancies. With a
     candidate, it can also keep the jobs by their fit band, or the jobs whose
     requirements they don't meet, and sort best fit first; the fit is worked out on
-    their own levels and nothing is stored.
+    their own levels and nothing is stored. Jobs whose closing date has passed are
+    left out unless `closed` is set.
     """
     found = search(
         listings(ctx.repo),
@@ -117,6 +121,7 @@ def board(
         work_permit=work_permit,
         min_vacancies=min_vacancies,
         skills=skill,
+        closed=closed,
     )
     by_job: dict[str, Fit] = {}
     if fit is not None or sort is BoardSort.FIT:
@@ -212,7 +217,8 @@ def connect_profile(name: str, job: str, ctx: Ctx) -> Connection:
 
     This is the candidate's consent for that job, recorded with its time: the job
     may match and rank the profile anonymously, and the employer may reveal it.
-    Connecting again changes nothing. Refused (409) if the profile isn't approved.
+    Connecting again changes nothing. Refused (409) if the profile isn't approved,
+    and after the job's closing date unless the employer invited the candidate.
     """
     try:
         consent = connect(ctx.repo, name, job)

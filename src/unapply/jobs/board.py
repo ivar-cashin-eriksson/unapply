@@ -20,6 +20,11 @@ demo job, so the demos always have people to rank.
 A filled job (`unapply.jobs.hiring.fill_job`) is no longer on the board and takes no
 new connections. Its listing can still be read by name, so those already on the job
 can see what it was.
+
+A job whose closing date has passed is closed (`Listing.closed`): it is only listed
+when asked for, and takes no new connections, though those already on it stay and
+an employer's invitation can still be accepted. The employer reopens it by moving or
+clearing the date.
 """
 
 from __future__ import annotations
@@ -30,7 +35,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, HttpUrl, StringConstraints
+from pydantic import BaseModel, HttpUrl, StringConstraints, computed_field
 
 from unapply.consent import Consent
 from unapply.matching.filters import permit_covers, same_place
@@ -234,7 +239,7 @@ class Listing(BaseModel):
         When the job was posted, local time.
     closes_on : date or None
         The day the job closes, as the employer set it; None if they set none.
-        Shown to candidates and sorted by; connecting stays open after it.
+        Shown to candidates and sorted by; after it the job is `closed`.
     filled_at : datetime or None
         When the employer hired and closed the job for good; None while open.
     demo : bool
@@ -263,6 +268,12 @@ class Listing(BaseModel):
     demo: bool = False
     counts: ListingCounts | None = None
 
+    @computed_field
+    @property
+    def closed(self) -> bool:
+        """Whether the closing date has passed; the closing day itself is open."""
+        return self.closes_on is not None and self.closes_on < date.today()
+
 
 class Board(BaseModel):
     """The listings found, and what the board can be filtered by.
@@ -272,7 +283,10 @@ class Board(BaseModel):
     listings : list of Listing
         The listings that match, newest first.
     total : int
-        How many listings the board has, before filtering.
+        How many listings the board has, before filtering; closed jobs only count
+        when they are shown.
+    closed : int
+        How many jobs on the board are closed, whether or not they are shown.
     locations : list of str
         Every location on the board, sorted, for the location filter.
     work_modes : list of WorkMode
@@ -292,6 +306,7 @@ class Board(BaseModel):
 
     listings: list[Listing]
     total: int
+    closed: int = 0
     locations: list[str]
     work_modes: list[WorkMode]
     seniorities: list[Seniority]
@@ -467,6 +482,7 @@ def search(
     min_vacancies: int | None = None,
     skills: list[str] | None = None,
     taxonomy: Taxonomy | None = None,
+    closed: bool = False,
 ) -> Board:
     """Filter the board's listings.
 
@@ -496,6 +512,9 @@ def search(
         listing's `skills_via`.
     taxonomy : Taxonomy or None, optional
         To read the skill names, by default `default_taxonomy()`.
+    closed : bool, optional
+        Also list jobs whose closing date has passed. Left out otherwise, from the
+        listings and the filter options.
 
     Returns
     -------
@@ -538,11 +557,15 @@ def search(
         through = {w: [s for s in x.skills if s in subskills[w]] for w in named}
         return x.model_copy(update={"skills_via": through}) if through else x
 
+    closed_jobs = sum(x.closed for x in found)
+    if not closed:
+        found = [x for x in found if not x.closed]
     named = {s for x in found for s in x.skills}
     options = named | {p for s in named for p in tax.implied(s)}
     return Board(
         listings=[via(x) for x in found if matches(x)],
         total=len(found),
+        closed=closed_jobs,
         locations=sorted({p for x in found for p in x.locations}),
         work_modes=[m for m in WorkMode if any(m in x.work_modes for x in found)],
         seniorities=[s for s in Seniority if any(x.seniority == s for x in found)],
@@ -720,7 +743,8 @@ def connect(repo: Repository, candidate: str, job: str) -> Consent:
         If there is no such candidate or job.
     ConnectError
         If the candidate's profile isn't approved, or the job isn't on the board or
-        is filled.
+        is filled, or it has closed and the candidate is neither connected to it nor
+        invited.
     """
     profile = repo.profile(candidate)
     if profile is None or profile.approved_by_candidate_at is None:
@@ -731,10 +755,15 @@ def connect(repo: Repository, candidate: str, job: str) -> Consent:
         raise ConnectError(f"job {job!r} isn't on the board yet")
     if found.filled_at is not None:
         raise ConnectError("the position is filled")
-    consent = repo.consent(candidate, job) or repo.grant_consent(candidate, job)
-    # Found in a search and already revealed: connecting accepts the invitation.
+    consent = repo.consent(candidate, job)
     progress = repo.progress(candidate, job)
-    if progress is not None and progress.source == "search":
+    invited = progress is not None and progress.source == "search"
+    if consent is None:
+        if found.closed and not invited:
+            raise ConnectError(f"applications closed on {found.closes_on}")
+        consent = repo.grant_consent(candidate, job)
+    # Found in a search and already revealed: connecting accepts the invitation.
+    if invited:
         repo.save_progress(
             progress.model_copy(update={"invitation_answer": "connected"})
         )

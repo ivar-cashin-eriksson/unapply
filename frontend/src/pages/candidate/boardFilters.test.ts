@@ -3,7 +3,7 @@ import {
   boardSort,
   filterLabel,
   filterQuery,
-  sortParams,
+  viewParams,
   withFilter,
   withoutFilter,
   withSort,
@@ -73,8 +73,9 @@ describe("the board's sort in the address", () => {
 
   it('is all that stays when the filters are cleared, and is not a filter', () => {
     const params = new URLSearchParams('skill=sql&sort=fit&seniority=junior&reverse=1')
-    expect(sortParams(params).toString()).toBe('sort=fit&reverse=1')
-    expect(sortParams(new URLSearchParams('skill=sql')).toString()).toBe('')
+    expect(viewParams(params).toString()).toBe('sort=fit&reverse=1')
+    expect(viewParams(new URLSearchParams('skill=sql')).toString()).toBe('')
+    expect(viewParams(new URLSearchParams('skill=sql&closed=1')).toString()).toBe('closed=1')
     expect(activeFilters(params).map((f) => f.key)).toEqual(['seniority', 'skill'])
   })
 })

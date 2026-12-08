@@ -612,6 +612,8 @@ export interface Listing {
   posted_at: string
   /** The day the job closes, as an ISO date; null if the employer set none. */
   closes_on: string | null
+  /** The closing date has passed: off the board, and no new connections. */
+  closed: boolean
   /** When the employer hired and closed the job for good; null while open. */
   filled_at: string | null
   demo: boolean
@@ -622,6 +624,8 @@ export interface Board {
   listings: Listing[]
   /** Listings on the board before filtering. */
   total: number
+  /** Jobs on the board whose closing date has passed, shown or not. */
+  closed: number
   locations: string[]
   work_modes: WorkMode[]
   seniorities: Seniority[]
@@ -651,6 +655,8 @@ export interface BoardQuery {
   sort?: BoardSort
   /** Sort the other way; ties stay newest first. */
   reverse?: boolean
+  /** Also list jobs whose closing date has passed. */
+  closed?: boolean
 }
 
 /** The board's fit filter: one band, or the jobs with a requirement the candidate doesn't meet. */

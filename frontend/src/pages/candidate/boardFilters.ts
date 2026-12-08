@@ -99,8 +99,21 @@ export function withSort(params: URLSearchParams, sort: BoardSort, reverse: bool
   return next
 }
 
-/** Only the board's order from the params, which clearing the filters keeps. */
-export function sortParams(params: URLSearchParams): URLSearchParams {
+/** Whether the board also lists closed jobs; off unless the address says so. */
+export function showsClosed(params: URLSearchParams): boolean {
+  return params.get('closed') === '1'
+}
+
+/** The params with closed jobs shown or hidden. */
+export function withClosed(params: URLSearchParams, show: boolean): URLSearchParams {
+  const next = new URLSearchParams(params)
+  if (show) next.set('closed', '1')
+  else next.delete('closed')
+  return next
+}
+
+/** The board's order and whether it shows closed jobs, which clearing the filters keeps. */
+export function viewParams(params: URLSearchParams): URLSearchParams {
   const { sort, reverse } = boardSort(params)
-  return withSort(new URLSearchParams(), sort, reverse)
+  return withClosed(withSort(new URLSearchParams(), sort, reverse), showsClosed(params))
 }
