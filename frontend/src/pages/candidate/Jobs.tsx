@@ -144,7 +144,13 @@ export function JobBoard() {
   const fits = useResource(() => api.fits(name), `${name}:${last?.total ?? 0}`)
   // Without a profile there is no band, so nothing to filter or sort by.
   const byFit = (fits.data ?? []).some((f) => f.band)
-  const order: BoardSort = sort === 'fit' && !byFit ? 'newest' : sort
+  // Whether there was a band when the fits last loaded (false if they failed), and
+  // undefined before that. The fits load again once the board says how many jobs it
+  // has, and a sort by fit must hold meanwhile, not turn to newest and back.
+  const [hadBand, setHadBand] = useState<boolean | undefined>(undefined)
+  const hasBand = fits.data ? byFit : fits.error ? false : hadBand
+  if (hasBand !== hadBand) setHadBand(hasBand)
+  const order: BoardSort = sort === 'fit' && hasBand === false ? 'newest' : sort
   const query: BoardQuery = {
     q: q || undefined,
     ...filterQuery(params),
@@ -424,7 +430,8 @@ export function JobBoard() {
           <SortBy
             value={order}
             reverse={reverse}
-            byFit={byFit}
+            // A sort by fit from the address shows as chosen while the fits load.
+            byFit={byFit || order === 'fit'}
             onChange={(sort) => setOrder({ sort })}
             onReverse={(reverse) => setOrder({ reverse })}
           />
