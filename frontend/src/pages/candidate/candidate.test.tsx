@@ -926,6 +926,31 @@ describe('profile', () => {
       expect(screen.queryByRole('region', { name: 'Unsaved levels' })).toBeNull()
     })
 
+    it('keeps the dialog and the changes until the save is done', async () => {
+      const { user, save } = openProfile()
+      let finish = () => {}
+      save.mockReturnValue(new Promise((resolve) => (finish = () => resolve(profile()))))
+      await screen.findByRole('combobox', { name: 'Your level in python' })
+      await choose(user, 'python', /^1 Aware/)
+      await user.click(screen.getByRole('button', { name: 'Save…' }))
+      await user.click(screen.getByRole('button', { name: 'Save 1 level' }))
+
+      expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+      await user.keyboard('{Escape}')
+      expect(screen.getByRole('alertdialog', { name: 'Save this level?' })).toBeInTheDocument()
+      // Behind the dialog the bar is hidden from assistive technology, but still there.
+      expect(screen.getByRole('region', { name: 'Unsaved levels', hidden: true })).toBeInTheDocument()
+      // Closing or reloading the tab now asks first.
+      const leaving = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(leaving)
+      expect(leaving.defaultPrevented).toBe(true)
+
+      finish()
+      expect(await screen.findByText('Your level is saved.')).toBeInTheDocument()
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Unsaved levels', hidden: true })).toBeNull()
+    })
+
     it('discards the changes', async () => {
       const { user, save } = openProfile()
       await screen.findByRole('combobox', { name: 'Your level in python' })
