@@ -110,6 +110,11 @@ describe('review', () => {
     return renderApp(`/candidates/john-doe/review${query}`)
   }
 
+  const dot = (skill: string, level: number) =>
+    within(screen.getByRole('radiogroup', { name: `Your level in ${skill}` })).getByRole('radio', {
+      name: new RegExp(`^${level} `),
+    })
+
   it('suggests known skills, found by their other names, but not ones already there', async () => {
     vi.spyOn(api, 'skills').mockResolvedValue([
       { name: 'python', category: 'technology', synonyms: ['py3'] },
@@ -117,7 +122,8 @@ describe('review', () => {
     ])
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
     const { user } = openReview()
-    const picker = await screen.findByRole('combobox', { name: 'Add a skill' })
+    await user.click(await screen.findByRole('button', { name: 'Add skill' }))
+    const picker = screen.getByRole('combobox', { name: 'Add a skill' })
 
     // python is in the profile, under any of its names.
     await user.type(picker, 'Py3')
@@ -152,8 +158,8 @@ describe('review', () => {
       candidate({ has_profile: true, approved: true, history: ['extracted', 'approved'] }),
     )
 
-    await user.click(await screen.findByRole('combobox', { name: 'Your level in python' }))
-    await user.click(screen.getByRole('option', { name: /^3 Working/ }))
+    await screen.findByRole('checkbox', { name: 'Keep python' })
+    await user.click(dot('python', 3))
     await user.click(screen.getByRole('checkbox', { name: 'Keep cobol' }))
     expect(screen.getByText(/2 of 2 skills rated/)).toBeInTheDocument()
     await user.click(screen.getByLabelText(/I approve this profile/))
@@ -187,20 +193,26 @@ describe('review', () => {
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile())
     const { user } = openReview(form)
 
-    const underPython = await screen.findByRole('list', { name: 'Skills that build on python' })
+    // Subskills start folded, and the parent says what is under it.
+    const python = await screen.findByRole('button', { name: 'Show skills under python' })
+    expect(python).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('list', { name: 'Skills that build on python' })).toBeNull()
+    expect(python.closest('li')).toHaveTextContent('1 under, 1 unrated')
+    await user.click(python)
+    // Method is the second category with something to rate, so it starts folded.
+    await user.click(screen.getByRole('button', { name: /^Method/ }))
+    await user.click(screen.getByRole('button', { name: 'Show skills under deep learning' }))
+    const underPython = screen.getByRole('list', { name: 'Skills that build on python' })
     expect(within(underPython).getByText('pytorch')).toBeInTheDocument()
     const underDl = screen.getByRole('list', { name: 'Skills that build on deep learning' })
     expect(within(underDl).getByText('pytorch')).toBeInTheDocument()
     // Not at the top of its own category as well; counted once there.
     expect(screen.queryByRole('checkbox', { name: 'Keep pytorch' })).toBeNull()
-    expect(screen.getByRole('button', { name: /Method.*2 skills/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Method 0 of 2 rated/ })).toBeInTheDocument()
 
     // A level set under one parent shows under the other too.
-    await user.click(screen.getByRole('combobox', { name: 'Your level in pytorch, under python' }))
-    await user.click(screen.getByRole('option', { name: /^4 Advanced/ }))
-    expect(screen.getByRole('combobox', { name: 'Your level in pytorch, under deep learning' })).toHaveTextContent(
-      /4/,
-    )
+    await user.click(dot('pytorch, under python', 4))
+    expect(dot('pytorch, under deep learning', 4)).toBeChecked()
     // Filtering lists matches flat.
     await user.type(screen.getByLabelText('Filter skills'), 'torch')
     expect(screen.getByRole('checkbox', { name: 'Keep pytorch' })).toBeInTheDocument()
@@ -237,19 +249,23 @@ describe('review', () => {
     expect(await screen.findByRole('tab', { name: /Skills/ })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('groups skills by category, in a fixed order, and folds a group away', async () => {
+  it('groups skills by category, with only the first one left to rate open', async () => {
     const { user } = openReview()
     await screen.findByRole('checkbox', { name: 'Keep python' })
     const groups = screen.getAllByRole('region').filter((r) => r.hasAttribute('data-category'))
     expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Technology', 'Method'])
     const technology = screen.getByRole('region', { name: 'Technology' })
     expect(within(technology).getByRole('checkbox', { name: 'Keep cobol' })).toBeInTheDocument()
-    const fold = within(technology).getByRole('button', { name: /Technology · 2 skills, 0 of 2 rated/ })
+    const fold = within(technology).getByRole('button', { name: /^Technology 0 of 2 rated/ })
+    const method = screen.getByRole('button', { name: /^Method 1 of 1 rated/ })
+    expect(method).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('checkbox', { name: 'Keep forecasting' })).toBeNull()
 
+    await user.click(method)
+    expect(screen.getByRole('checkbox', { name: 'Keep forecasting' })).toBeInTheDocument()
     await user.click(fold)
     expect(fold).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('checkbox', { name: 'Keep python' })).toBeNull()
-    expect(screen.getByRole('checkbox', { name: 'Keep forecasting' })).toBeInTheDocument()
     // A filter shows every match, folded or not.
     await user.type(screen.getByLabelText('Filter skills'), 'py')
     expect(screen.getByRole('checkbox', { name: 'Keep python' })).toBeInTheDocument()
@@ -258,11 +274,64 @@ describe('review', () => {
     expect(screen.getByRole('checkbox', { name: 'Keep python' })).toBeInTheDocument()
   })
 
+  it('opens the first category when everything is rated', async () => {
+    const rated = reviewForm().skills.map((s) => ({ ...s, level: 3 as const }))
+    openReview(reviewForm({ skills: rated }))
+    expect(await screen.findByRole('checkbox', { name: 'Keep python' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Keep forecasting' })).toBeNull()
+  })
+
+  it('shows only what is left to rate, or unticked, in a flat list', async () => {
+    const skill = (name: string, level: 3 | null, parents: string[] = [], keep = true) => ({
+      name,
+      category: 'technology' as const,
+      level,
+      keep,
+      evidence: [],
+      parents,
+    })
+    const { user } = openReview(
+      reviewForm({
+        skills: [skill('python', 3), skill('pytorch', null, ['python']), skill('cobol', null, [], false)],
+      }),
+    )
+    const found = () => screen.queryAllByRole('checkbox', { name: /^Keep / }).map((c) => c.ariaLabel)
+    expect(await screen.findByText('3 skills · 1 of 2 rated · 1 unticked')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Unticked 1' }))
+    expect(found()).toEqual(['Keep cobol'])
+    await user.click(screen.getByRole('radio', { name: 'Unrated 1' }))
+    expect(found()).toEqual(['Keep pytorch'])
+    // The category's progress still counts all of it.
+    expect(screen.getByRole('button', { name: /^Technology 1 of 2 rated/ })).toBeDisabled()
+    // Choosing the view again keeps it.
+    await user.click(screen.getByRole('radio', { name: 'Unrated 1' }))
+    expect(found()).toEqual(['Keep pytorch'])
+
+    await user.click(dot('pytorch', 3))
+    expect(screen.getByText('Nothing left to rate.')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'All' }))
+    expect(found()).toEqual(['Keep python', 'Keep cobol'])
+  })
+
+  it('shows the search for a skill to add once asked for', async () => {
+    const { user } = openReview()
+    await screen.findByRole('checkbox', { name: 'Keep python' })
+    expect(screen.queryByRole('combobox', { name: 'Add a skill' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Add skill' }))
+    expect(screen.getByRole('combobox', { name: 'Add a skill' })).toHaveFocus()
+    // Removing what was added leaves the search in place.
+    await user.keyboard('matlab{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Remove matlab' }))
+    expect(screen.getByRole('region', { name: 'Skills you add' })).toBeInTheDocument()
+  })
+
   it("doesn't let the candidate change a skill's category", async () => {
     const { user } = openReview()
     await screen.findByRole('checkbox', { name: 'Keep python' })
     expect(screen.queryByRole('combobox', { name: /^Category/ })).toBeNull()
-    await user.type(screen.getByRole('combobox', { name: 'Add a skill' }), 'matlab{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Add skill' }))
+    await user.keyboard('matlab{Enter}')
     expect(screen.queryByRole('combobox', { name: /^Category/ })).toBeNull()
     expect(screen.queryByText('Category')).toBeNull()
   })
@@ -270,7 +339,7 @@ describe('review', () => {
   it('shows the quotes behind a skill when asked', async () => {
     const { user } = openReview()
     const python = (await screen.findByRole('checkbox', { name: 'Keep python' })).closest('li')!
-    const toggle = within(python).getByRole('button', { name: /From your material: 1 quote/ })
+    const toggle = within(python).getByRole('button', { name: 'Quotes for python' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     await user.click(toggle)
     expect(within(python).getByText('“Python (pandas, scikit-learn)”')).toBeInTheDocument()
@@ -323,6 +392,7 @@ describe('review', () => {
     expect(screen.queryByRole('tab', { name: /Add skills/ })).toBeNull()
     await user.click(screen.getByRole('tab', { name: /Skills/ }))
     // The picker comes before the skills found, so a long list doesn't hide it.
+    await user.click(screen.getByRole('button', { name: 'Add skill' }))
     const add = screen.getByRole('combobox', { name: 'Add a skill' })
     const firstFound = screen.getAllByRole('checkbox', { name: /^Keep / })[0]
     expect(add.compareDocumentPosition(firstFound) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -494,7 +564,8 @@ describe('review', () => {
     expect(within(attached).getByText('diploma.pdf')).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /Skills/ }))
-    await user.type(screen.getByRole('combobox', { name: 'Add a skill' }), 'matlab{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Add skill' }))
+    await user.keyboard('matlab{Enter}')
     await user.type(screen.getByLabelText(/Where you used it/), 'Thesis, 2019.')
     await user.upload(screen.getByLabelText('Attach documents to matlab'), diploma)
     await screen.findByRole('list', { name: 'Documents for matlab' })

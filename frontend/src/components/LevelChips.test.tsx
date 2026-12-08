@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 
-import { LevelChip, LevelPicker } from '@/components/LevelChips'
+import { LevelChip, LevelDots, LevelPicker } from '@/components/LevelChips'
 import type { SkillLevel } from '@/lib/types'
 
 function Picker({ start = null }: { start?: SkillLevel | null }) {
@@ -59,6 +59,72 @@ describe('LevelPicker', () => {
   it('can be disabled', () => {
     render(<LevelPicker value={3} onChange={() => {}} label="Level" disabled />)
     expect(screen.getByRole('combobox', { name: 'Level' })).toBeDisabled()
+  })
+})
+
+function Dots({ start = null }: { start?: SkillLevel | null }) {
+  const [level, setLevel] = useState<SkillLevel | null>(start)
+  return (
+    <>
+      <LevelDots value={level} onChange={setLevel} label="Your level in python" none="Not rated" />
+      <output>{level ?? 'none'}</output>
+    </>
+  )
+}
+
+describe('LevelDots', () => {
+  const group = () => screen.getByRole('radiogroup', { name: 'Your level in python' })
+  const dot = (name: string) => screen.getByRole('radio', { name })
+
+  it('sets a level in one click, and clears it with another', async () => {
+    const user = userEvent.setup()
+    render(<Dots />)
+    expect(group()).toHaveTextContent('Not rated')
+    await user.click(dot('3 Working'))
+    expect(screen.getByRole('status')).toHaveTextContent('3')
+    expect(dot('3 Working')).toBeChecked()
+    expect(group()).toHaveTextContent('3 Working')
+    await user.click(dot('3 Working'))
+    expect(screen.getByRole('status')).toHaveTextContent('none')
+    expect(group()).toHaveTextContent('Not rated')
+  })
+
+  it('names the level under the pointer, and says what it means', async () => {
+    const user = userEvent.setup()
+    render(<Dots start={2} />)
+    await user.hover(dot('5 Expert'))
+    expect(group()).toHaveTextContent('5 Expert')
+    expect(dot('5 Expert')).toHaveAttribute('title', expect.stringContaining('Deep, recognised expertise'))
+    await user.unhover(dot('5 Expert'))
+    expect(group()).toHaveTextContent('2 Basic')
+  })
+
+  it('is one tab stop, moved through with the arrows and chosen with Enter or Space', async () => {
+    const user = userEvent.setup()
+    render(<Dots start={2} />)
+    await user.tab()
+    expect(dot('2 Basic')).toHaveFocus()
+    await user.keyboard('{ArrowRight}')
+    expect(dot('3 Working')).toHaveFocus()
+    // Moving alone changes nothing.
+    expect(screen.getByRole('status')).toHaveTextContent('2')
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('status')).toHaveTextContent('3')
+    await user.keyboard('{ArrowLeft}{ArrowLeft} ')
+    expect(screen.getByRole('status')).toHaveTextContent('1')
+    await user.keyboard('{ArrowUp}')
+    expect(dot('5 Expert')).toHaveFocus()
+    await user.tab()
+    expect(document.body).toHaveFocus()
+  })
+
+  it('can be disabled', async () => {
+    const user = userEvent.setup()
+    const change = vi.fn()
+    render(<LevelDots value={3} onChange={change} label="Level" disabled />)
+    await user.click(screen.getByRole('radio', { name: '4 Advanced' }))
+    expect(change).not.toHaveBeenCalled()
+    expect(screen.getByRole('radio', { name: '4 Advanced' })).toBeDisabled()
   })
 })
 

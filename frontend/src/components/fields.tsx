@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { splitList, WORK_MODES } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { WorkMode } from '@/lib/types'
 
 /** A label above a field, with an optional hint below. */
@@ -164,25 +165,30 @@ export function Quotes({ lines, label = 'Evidence' }: { lines: string[]; label?:
           aria-hidden
         />
       </button>
-      {open && (
-        <ul id={panel} className="mt-2 space-y-1.5 border-l-2 border-primary/20 pl-3">
-          {lines.map((line, i) => {
-            const at = line.indexOf(': ')
-            const source = at > 0 ? line.slice(0, at) : ''
-            const quote = at > 0 ? line.slice(at + 2) : line
-            return (
-              <li key={i} className="text-sm">
-                {source && (
-                  <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                    {source}
-                  </span>
-                )}
-                “{quote}”
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {open && <QuoteLines id={panel} lines={lines} className="mt-2" />}
     </div>
+  )
+}
+
+/** Quotes as a list, each with the document it comes from. */
+export function QuoteLines({ id, lines, className }: { id: string; lines: string[]; className?: string }) {
+  return (
+    <ul id={id} className={cn('space-y-1.5 border-l-2 border-primary/20 pl-3', className)}>
+      {lines.map((line, i) => {
+        const at = line.indexOf(': ')
+        const source = at > 0 ? line.slice(0, at) : ''
+        const quote = at > 0 ? line.slice(at + 2) : line
+        return (
+          <li key={i} className="text-sm">
+            {source && (
+              <span className="mr-1.5 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground not-italic">
+                {source}
+              </span>
+            )}
+            “{quote}”
+          </li>
+        )
+      })}
+    </ul>
   )
 }

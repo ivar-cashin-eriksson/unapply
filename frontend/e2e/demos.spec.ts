@@ -41,10 +41,9 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(steps.getByRole('link', { name: /Material/ })).toContainText('(done)')
 
   // Step 2: rate a skill by hand, then fill in John's whole review and approve it.
-  // Every level is the same pill of dots and a name, which opens the list of levels (issue #45).
-  const python = page.getByRole('combobox', { name: 'Your level in python' })
-  await python.click()
-  await page.getByRole('option', { name: /^4 Advanced/ }).click()
+  // Here one click on a dot of the level's pill rates a skill (issue #169).
+  const python = page.getByRole('radiogroup', { name: 'Your level in python', exact: true })
+  await python.getByRole('radio', { name: '4 Advanced' }).click()
   await expect(python).toHaveText(/4 Advanced/)
   await shot(page, '03-candidate-review', { fullPage: false })
   await page.getByRole('tab', { name: /Experience/ }).click()
@@ -55,7 +54,7 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(page.getByLabel(/I approve this profile/)).toBeChecked()
   // A skill the material misses is added in the Skills tab, with a level and why:
   // John's Looker, taken out of his filled-in review and added again by hand.
-  const missing = page.getByRole('region', { name: 'Missing a skill?' })
+  const missing = page.getByRole('region', { name: 'Skills you add' })
   await missing.getByRole('button', { name: 'Remove looker' }).click()
   await expect(missing.getByRole('button', { name: 'Remove looker' })).toHaveCount(0)
   await missing.getByRole('combobox', { name: 'Add a skill' }).fill('look')

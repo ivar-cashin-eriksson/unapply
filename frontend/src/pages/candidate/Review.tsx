@@ -1,12 +1,24 @@
-import { BadgeCheck, ChevronRight, FileUp, Plus, Search, Trash2, Wand2, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import {
+  BadgeCheck,
+  ChevronDown,
+  ChevronRight,
+  FileUp,
+  Plus,
+  Quote,
+  Search,
+  Trash2,
+  Wand2,
+  X,
+} from 'lucide-react'
+import { useId, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { AttachDocuments } from '@/components/AttachDocuments'
 import { CategoryDot } from '@/components/CategoryColour'
-import { Field, LinesInput, ListInput, Quotes, WorkModes } from '@/components/fields'
-import { LevelPicker } from '@/components/LevelChips'
+import { Field, LinesInput, ListInput, QuoteLines, Quotes, WorkModes } from '@/components/fields'
+import { LevelDots, LevelPicker } from '@/components/LevelChips'
 import { SkillSearch } from '@/components/SkillSearch'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { UnsavedGuard } from '@/components/UnsavedGuard'
@@ -19,11 +31,12 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ACHIEVEMENT_KINDS, ACHIEVEMENT_ORDER } from '@/lib/achievementKind'
-import { categoryBorder } from '@/lib/categoryColour'
+import { categoryColour } from '@/lib/categoryColour'
 import { byKind, EXPERIENCE_KINDS, KIND_ORDER } from '@/lib/experienceKind'
 import { api, describeError } from '@/lib/api'
-import { CATEGORIES, categoryLabel, LEVELS } from '@/lib/format'
+import { CATEGORIES, categoryLabel } from '@/lib/format'
 import { PERSONAL_KINDS, PERSONAL_ORDER } from '@/lib/personalKind'
 import { type SkillNode, skillTree, treeSkills } from '@/lib/skillTree'
 import type {
@@ -152,17 +165,13 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
             </TabsTrigger>
             <TabsTrigger value="preferences">Preferences</TabsTrigger>
           </TabsList>
-          <TabsContent value="skills" className="space-y-8 pt-4">
-            {/* Adding comes first: the list of skills found can be long. */}
-            <AddSkills
-              skills={form.add_skills}
-              inProfile={form.skills.map((s) => s.name)}
-              onChange={(add_skills) => update({ add_skills })}
-            />
+          <TabsContent value="skills" className="pt-4">
             <Skills
               skills={form.skills}
+              added={form.add_skills}
               initialFilter={params.get('skill') ?? ''}
               onChange={(skills) => update({ skills })}
+              onChangeAdded={(add_skills) => update({ add_skills })}
             />
           </TabsContent>
           <TabsContent value="experience" className="pt-4">
@@ -220,31 +229,63 @@ const TABS = ['skills', 'experience', 'achievements', 'about', 'preferences'] as
 /** The categories in the app's fixed order, with "Other" (no category) last. */
 const SKILL_GROUPS: (SkillCategory | null)[] = [...CATEGORIES.map((c) => c.value), null]
 
+/** Which of the skills found the list shows. */
+type SkillView = 'all' | 'unrated' | 'unticked'
+
+const unrated = (s: SkillEdit) => s.keep && s.level === null
+
+/** The nodes by category, in the app's order, without empty categories. */
+function byCategory(nodes: SkillNode<SkillEdit>[]) {
+  return SKILL_GROUPS.map((category) => {
+    const top = nodes.filter((n) => (n.skill.category ?? null) === category)
+    return { category, top, all: treeSkills(top) }
+  }).filter((g) => g.top.length)
+}
+
+/**
+ * The Skills tab: the skills found, one row each by category, and those the
+ * candidate adds.
+ *
+ * Only the first category with something left to rate starts open. A filter or the
+ * "Unrated" and "Unticked" views list every match flat, so none hides in a fold.
+ */
 function Skills({
   skills,
+  added,
   initialFilter,
   onChange,
+  onChangeAdded,
 }: {
   skills: SkillEdit[]
+  added: NewSkill[]
   initialFilter: string
   onChange: (s: SkillEdit[]) => void
+  onChangeAdded: (s: NewSkill[]) => void
 }) {
   const [filter, setFilter] = useState(initialFilter)
-  const [folded, setFolded] = useState<ReadonlySet<SkillCategory | null>>(new Set())
-  const filtering = filter.trim() !== ''
+  const [view, setView] = useState<SkillView>('all')
+  const [folded, setFolded] = useState<ReadonlySet<SkillCategory | null>>(() => {
+    const all = byCategory(skillTree(skills))
+    const first = all.find((g) => g.all.some(unrated)) ?? all[0]
+    return new Set(all.filter((g) => g !== first).map((g) => g.category))
+  })
+  // The search for a new skill is only shown once asked for.
+  const [adding, setAdding] = useState(false)
+  const addSection = useRef<HTMLDivElement>(null)
+  const needle = filter.trim().toLowerCase()
+  const flat = needle !== '' || view !== 'all'
   const groups = useMemo(() => {
-    const needle = filter.trim().toLowerCase()
-    // While filtering, every match is listed flat; otherwise subskills sit under
-    // each skill they build on, and only skills with no parent in the list are at
-    // the top of their category.
-    const nodes: SkillNode<SkillEdit>[] = needle
-      ? skills.flatMap((skill, index) => (skill.name.includes(needle) ? [{ skill, index, children: [] }] : []))
-      : skillTree(skills)
-    return SKILL_GROUPS.map((category) => {
-      const top = nodes.filter((n) => (n.skill.category ?? null) === category)
-      return { category, top, all: treeSkills(top) }
-    }).filter((g) => g.top.length)
-  }, [skills, filter])
+    // Flat lists have every match; otherwise subskills sit under each skill they
+    // build on, and only skills with no parent in the list are at the top of
+    // their category.
+    if (!flat) return byCategory(skillTree(skills))
+    const shown = (s: SkillEdit) =>
+      s.name.includes(needle) && (view === 'all' || (view === 'unrated' ? unrated(s) : !s.keep))
+    return byCategory(skills.flatMap((skill, index) => (shown(skill) ? [{ skill, index, children: [] }] : [])))
+  }, [skills, needle, view, flat])
+  const kept = skills.filter((s) => s.keep)
+  const left = skills.filter(unrated).length
+  const unticked = skills.length - kept.length
   const set = (i: number, patch: Partial<SkillEdit>) =>
     onChange(skills.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const toggle = (category: SkillCategory | null) => {
@@ -253,58 +294,120 @@ function Skills({
     else next.add(category)
     setFolded(next)
   }
+  const addSkill = () => {
+    flushSync(() => setAdding(true))
+    addSection.current?.querySelector<HTMLInputElement>('[role="combobox"]')?.focus()
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            spacing={1}
+            aria-label="Show skills"
+            className="mr-auto"
+            value={view}
+            // Clicking the chosen view again would clear it: keep it.
+            onValueChange={(v) => v && setView(v as SkillView)}
+          >
+            {[
+              ['all', 'All'],
+              ['unrated', `Unrated ${left}`],
+              ['unticked', `Unticked ${unticked}`],
+            ].map(([value, text]) => (
+              <ToggleGroupItem
+                key={value}
+                value={value}
+                className="rounded-full px-3 data-[state=on]:border-primary/30 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
+              >
+                {text}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input
+              aria-label="Filter skills"
+              placeholder="Filter skills"
+              className="pl-8"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+          <Button variant="outline" size="sm" onClick={addSkill}>
+            <Plus aria-hidden /> Add skill
+          </Button>
+        </div>
         <p className="text-sm text-muted-foreground">
-          Your level:{' '}
-          {LEVELS.map((l) => `${l.value} ${l.name.toLowerCase()}`).join(', ')}. Leave it at
-          Not rated for skills you don't want to rate. Skills that build on another are
-          listed under it.
+          {skills.length} {skills.length === 1 ? 'skill' : 'skills'} · {kept.length - left} of {kept.length} rated ·{' '}
+          {unticked} unticked
         </p>
-        <div className="relative sm:w-64">
-          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            aria-label="Filter skills"
-            placeholder="Filter skills"
-            className="pl-8"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+      </div>
+      {(adding || added.length > 0) && (
+        <div ref={addSection}>
+          <AddSkills
+            skills={added}
+            inProfile={skills.map((s) => s.name)}
+            onChange={(next) => {
+              // Removing the last one added leaves the search there.
+              setAdding(true)
+              onChangeAdded(next)
+            }}
           />
         </div>
-      </div>
+      )}
       {groups.length === 0 && (
-        <p className="py-6 text-center text-sm text-muted-foreground">No skill matches “{filter}”.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          {needle
+            ? `No skill matches “${filter}”.`
+            : { all: 'No skills were found in your material.', unrated: 'Nothing left to rate.', unticked: 'Nothing is unticked.' }[view]}
+        </p>
       )}
       {groups.map(({ category, top, all }) => {
         const label = categoryLabel(category)
-        const kept = all.filter((s) => s.keep)
-        const rated = kept.filter((s) => s.level !== null).length
-        // A filter shows every match, so a folded group opens while filtering.
-        const open = filtering || !folded.has(category)
+        // A flat list only has the matches: progress still counts the whole category.
+        const counted = (flat ? skills.filter((s) => (s.category ?? null) === category) : all).filter((s) => s.keep)
+        const rated = counted.filter((s) => s.level !== null).length
+        const open = flat || !folded.has(category)
         const listId = `skill-group-${category ?? 'other'}`
         return (
-          <section key={label} aria-label={label} data-category={category ?? 'other'} className="space-y-2">
-            <h3>
+          <section key={label} aria-label={label} data-category={category ?? 'other'} className="space-y-1">
+            {/* Stays below the app's header while its skills scroll past. */}
+            <h3 className="sticky top-14 z-10 bg-background/95 backdrop-blur">
               <button
                 type="button"
                 aria-expanded={open}
                 aria-controls={listId}
-                disabled={filtering}
+                disabled={flat}
                 onClick={() => toggle(category)}
-                className="flex w-full items-center gap-2 rounded-md py-1 text-left text-sm font-medium text-muted-foreground hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground"
+                className="flex w-full items-center gap-2 rounded-md px-1 py-2 text-left text-sm font-medium outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
-                <ChevronRight className={cn('size-4 transition-transform', open && 'rotate-90')} aria-hidden />
+                <ChevronRight
+                  className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-90')}
+                  aria-hidden
+                />
                 <CategoryDot category={category} />
                 {label}{' '}
-                <span className="font-normal">
-                  · {all.length} {all.length === 1 ? 'skill' : 'skills'}, {rated} of {kept.length} rated
+                <span className="font-normal text-muted-foreground">
+                  {rated} of {counted.length} rated
+                </span>
+                <span className="ml-auto h-1 w-24 overflow-hidden rounded-full bg-primary/15 sm:w-32" aria-hidden>
+                  <span
+                    className="block h-full rounded-full bg-primary"
+                    style={{ width: `${counted.length ? (100 * rated) / counted.length : 0}%` }}
+                  />
                 </span>
               </button>
             </h3>
             {open && (
-              <ul id={listId} className="space-y-2">
+              <ul
+                id={listId}
+                className={cn('divide-y overflow-hidden rounded-lg border border-l-2 bg-card', categoryColour(category).border)}
+              >
                 {top.map((n) => (
                   <SkillItem key={n.skill.name} node={n} onSet={set} />
                 ))}
@@ -318,7 +421,7 @@ function Skills({
 }
 
 /**
- * One skill in the review list, with the skills that build on it below.
+ * One skill's row in the review list, with the skills that build on it folded below.
  *
  * A subskill under several parents is shown under each; its controls are named
  * after the parent (`Your level in pytorch, under python`), so each copy has its
@@ -335,35 +438,70 @@ function SkillItem({
 }) {
   const { skill: s, index: i, children } = node
   const named = under ? `${s.name}, under ${under}` : s.name
+  const [open, setOpen] = useState(false)
+  const [quoted, setQuoted] = useState(false)
+  const quotes = useId()
+  const below = treeSkills(children)
   return (
     <li>
-      <Card className={cn('py-0 transition-opacity', categoryBorder(s.category), !s.keep && 'opacity-55')}>
-        <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-start">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
-            <Checkbox
-              className="mt-0.5"
-              checked={s.keep}
-              aria-label={`Keep ${named}`}
-              onCheckedChange={(v) => onSet(i, { keep: v === true })}
-            />
-            <div className="min-w-0 space-y-1.5">
-              <p className={cn('font-medium', !s.keep && 'line-through')}>{s.name}</p>
-              <Quotes lines={s.evidence} label="From your material" />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 md:justify-end">
-            <LevelPicker
-              value={s.level}
-              none="Not rated"
-              label={`Your level in ${named}`}
-              disabled={!s.keep}
-              onChange={(level) => onSet(i, { level })}
-            />
-          </div>
-        </CardContent>
-      </Card>
-      {children.length > 0 && (
-        <ul aria-label={`Skills that build on ${s.name}`} className="mt-2 ml-4 space-y-2 border-l pl-4 md:ml-6">
+      <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-1.5 hover:bg-muted/50">
+        <div className="flex min-w-48 flex-1 items-center gap-2">
+          {children.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={`Show skills under ${named}`}
+              onClick={() => setOpen(!open)}
+              className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <ChevronRight className={cn('size-4 transition-transform', open && 'rotate-90')} aria-hidden />
+            </button>
+          ) : (
+            <span className="size-5 shrink-0" />
+          )}
+          <Checkbox
+            checked={s.keep}
+            aria-label={`Keep ${named}`}
+            onCheckedChange={(v) => onSet(i, { keep: v === true })}
+          />
+          <span className={cn('min-w-0 text-sm font-medium', !s.keep && 'text-muted-foreground line-through')}>
+            {s.name}
+          </span>
+          {s.evidence.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={quoted}
+              aria-controls={quotes}
+              aria-label={`Quotes for ${named}`}
+              title="Quotes from your material"
+              onClick={() => setQuoted(!quoted)}
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-md p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <Quote className="size-3" aria-hidden />
+              <ChevronDown className={cn('size-3 transition-transform', quoted && 'rotate-180')} aria-hidden />
+            </button>
+          ) : (
+            <span className="text-xs text-muted-foreground">your own statement</span>
+          )}
+          {children.length > 0 && !open && (
+            <span className="text-xs text-muted-foreground">
+              {below.length} under, {below.filter(unrated).length} unrated
+            </span>
+          )}
+        </div>
+        <div className="ml-auto">
+          <LevelDots
+            value={s.level}
+            none="Not rated"
+            label={`Your level in ${named}`}
+            disabled={!s.keep}
+            onChange={(level) => onSet(i, { level })}
+          />
+        </div>
+      </div>
+      {quoted && <QuoteLines id={quotes} lines={s.evidence} className="mr-3 mb-2 ml-16 text-muted-foreground italic" />}
+      {open && children.length > 0 && (
+        <ul aria-label={`Skills that build on ${s.name}`} className="divide-y border-t pl-8">
           {children.map((c) => (
             <SkillItem key={c.skill.name} node={c} under={s.name} onSet={onSet} />
           ))}
@@ -603,15 +741,9 @@ function AddSkills({
     onChange(skills.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   return (
     <section aria-labelledby="add-skills-title" className="space-y-4">
-      <div className="space-y-1">
-        <h2 id="add-skills-title" className="font-medium">
-          Missing a skill?
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Add it with your level and say where you used it. Skills you add are kept as
-          your own statements.
-        </p>
-      </div>
+      <h2 id="add-skills-title" className="font-medium">
+        Skills you add
+      </h2>
       <ul className="space-y-3">
         {skills.map((s, i) => (
           <li key={i}>
