@@ -742,3 +742,46 @@ def test_each_board_job_ranks_the_pool_through_the_api(client, repo):
             assert best == DEMO_PREFIX + BEST[folder], job
         else:
             assert best == DEMO_PREFIX + "priya-raman"
+
+
+def test_the_employer_gives_links_to_read_with_the_ad(client, repo, board):
+    name = ok(client.post("/demos/job"), 201)["name"]
+    ad = ok(client.get(f"/jobs/{name}"))["ad"]
+    assert ad["links"] == []
+    link = {"label": " The team ", "url": "https://example.com/team"}
+    # A demo's ad is fixed, but its links can change.
+    saved = ok(client.put(f"/jobs/{name}/ad", json={**ad, "links": [link]}))
+    expected = [{"label": "The team", "url": "https://example.com/team"}]
+    assert saved["ad"]["links"] == expected
+    repo.save_job(name, board[1][0].job, "rubric")  # Approved, so on the board.
+    assert ok(client.get(f"/board/{name}"))["links"] == expected
+    for bad in (
+        {"label": "Script", "url": "javascript:alert(1)"},
+        {"label": "File", "url": "file:///etc/passwd"},
+        {"label": "  ", "url": "https://example.com/"},
+    ):
+        refused = client.put(f"/jobs/{name}/ad", json={**ad, "links": [bad]})
+        assert refused.status_code == 422
+    too_many = {**ad, "links": [link] * 9}
+    assert client.put(f"/jobs/{name}/ad", json=too_many).status_code == 422
+    ok(client.put(f"/jobs/{name}/ad", json={**ad, "links": []}))
+    assert ok(client.get(f"/board/{name}"))["links"] == []
+
+
+def test_interview_questions_once_connected(client):
+    jobs = board_demo(client)
+    name = approved_demo(client)
+    url = f"/candidates/{name}/prep/{jobs[1]}"
+    assert client.get(url).status_code == 409
+    assert client.get(f"/candidates/nobody/prep/{jobs[1]}").status_code == 404
+    assert client.get(f"/candidates/{name}/prep/nothing").status_code == 404
+    ok(client.put(f"/candidates/{name}/connections/{jobs[1]}"))
+    questions = ok(client.get(url))
+    assert_no_rubric(questions)
+    assert questions[0]["skill"] and questions[0]["why"]
+    assert questions[-1]["question"].startswith("Walk us through")
+    links = ok(client.get(f"/board/{jobs[1]}"))["links"]
+    assert [x["label"] for x in links] == [
+        "About Lynfjord Power",
+        "How we forecast demand",
+    ]

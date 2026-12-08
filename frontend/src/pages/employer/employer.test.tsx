@@ -87,6 +87,27 @@ describe('job ad', () => {
     expect(screen.getByRole('button', { name: 'Draft the rubric again' })).toBeDisabled()
   })
 
+  it('adds and removes links for candidates, and checks their addresses', async () => {
+    const link = { label: 'The team', url: 'https://example.com/team' }
+    const withLink = job({ ad: { ...job().ad, links: [link] } })
+    vi.spyOn(api, 'job').mockResolvedValue(job())
+    const setAd = vi.spyOn(api, 'setAd').mockResolvedValue(withLink)
+    const { user } = renderApp('/jobs/fjord-grocery/ad')
+
+    await user.click(await screen.findByRole('button', { name: 'Add a link' }))
+    await user.type(screen.getByLabelText('Link 1 label'), link.label)
+    await user.type(screen.getByLabelText('Link 1 address'), 'javascript:alert(1)')
+    expect(screen.getByRole('alert')).toHaveTextContent('starting with http')
+    expect(screen.getByRole('button', { name: 'Draft the rubric again' })).toBeDisabled()
+    await user.clear(screen.getByLabelText('Link 1 address'))
+    await user.type(screen.getByLabelText('Link 1 address'), link.url)
+    await user.click(screen.getByRole('button', { name: 'Save listing changes' }))
+    expect(setAd).toHaveBeenCalledWith('fjord-grocery', { ...job().ad, closes_on: null, links: [link] })
+
+    await user.click(screen.getByRole('button', { name: 'Remove link 1' }))
+    expect(screen.queryByLabelText('Link 1 label')).toBeNull()
+  })
+
   it('keeps the ad of a filled job as it is, and says why', async () => {
     vi.spyOn(api, 'job').mockResolvedValue(job({ demo: false, filled_at: '2026-12-05T10:00:00' }))
     renderApp('/jobs/fjord-grocery/ad')

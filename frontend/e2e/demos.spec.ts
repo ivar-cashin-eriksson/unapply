@@ -597,6 +597,11 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await page.getByRole('button', { name: 'Connect my profile' }).click()
   await expect(page.getByRole('region', { name: 'Your connection' })).toContainText('Connected on')
   await expect(fit).toContainText('Not ranked yet')
+  // Preparing for an interview: the employer's links, and questions from the ad and John's own profile.
+  const prep = page.getByRole('region', { name: 'Prepare for an interview' })
+  await expect(prep.getByRole('link', { name: 'How we forecast demand' })).toBeVisible()
+  await expect(prep).toContainText('Why Lynfjord Power A/S?')
+  expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '18-job-listing-connected')
   const profile = await (await page.request.get(`/api/candidates/${candidate}/profile`)).json()
   type Ranked = { profile_id: string; rank: number }

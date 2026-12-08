@@ -1073,6 +1073,8 @@ export function JobListing() {
           )}
           <ErrorAlert error={error} title={connection ? "Couldn't withdraw" : "Couldn't connect"} />
           <ErrorAlert error={connections.error} title="Couldn't load your connections" />
+          {/* Last, as it is long: connecting and your fit stay in view above it. */}
+          {!x.filled_at && <PrepCard candidate={name} listing={x} connected={Boolean(connection) && summary.approved} />}
         </aside>
       </div>
     </>
@@ -1273,6 +1275,70 @@ function ConnectCard({
         )}
       </CardContent>
     </Card>
+  )
+}
+
+/**
+ * Preparing for an interview: the employer's links to read, and once connected the
+ * questions you might be asked.
+ */
+function PrepCard({ candidate, listing, connected }: { candidate: string; listing: Listing; connected: boolean }) {
+  const links = listing.links ?? []
+  if (!links.length && !connected) return null
+  return (
+    <Card role="region" aria-label="Prepare for an interview">
+      <CardHeader>
+        <CardTitle className="text-base">Prepare for an interview</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        {links.length > 0 && (
+          <div className="space-y-1.5">
+            <p className="font-medium">Read about {listing.company}</p>
+            <ul className="space-y-1">
+              {links.map((l, i) => (
+                <li key={i}>
+                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                    {l.label}
+                  </a>{' '}
+                  <span className="text-xs break-all text-muted-foreground">{new URL(l.url).host}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {connected && <PrepQuestions candidate={candidate} listing={listing} />}
+      </CardContent>
+    </Card>
+  )
+}
+
+function PrepQuestions({ candidate, listing }: { candidate: string; listing: Listing }) {
+  const questions = useResource(() => api.prep(candidate, listing.name), `${candidate}:${listing.name}`)
+  if (questions.error) return <ErrorAlert error={questions.error} title="Couldn't load the questions" />
+  if (!questions.data) return <Loading label="Loading the questions" />
+  if (!questions.data.length) return null
+  return (
+    <div className="space-y-2">
+      <p className="font-medium">Questions you might be asked</p>
+      <p className="text-muted-foreground">From the skills the ad names and your own profile.</p>
+      <ol className="space-y-3">
+        {questions.data.map((q) => (
+          <li key={q.question} className="space-y-1 border-l-2 pl-3">
+            <p>{q.question}</p>
+            {q.skill && (
+              <Badge variant="outline" className="gap-1.5">
+                <CategoryDot category={listing.skill_categories[q.skill] ?? null} />
+                {q.skill}
+              </Badge>
+            )}
+            <p className="text-xs text-muted-foreground">{q.why}</p>
+            {q.experiences.length > 0 && (
+              <p className="text-xs text-muted-foreground">Draw on: {q.experiences.join('; ')}</p>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 

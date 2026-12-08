@@ -37,6 +37,7 @@ from unapply.evaluation.metrics import (
 )
 from unapply.ingest.documents import load_path
 from unapply.ingest.extract import extract_profile
+from unapply.jobs.board import JobLink
 from unapply.jobs.extract import extract_job
 from unapply.jobs.sheet import apply_rubric_sheet, export_rubric_sheet
 from unapply.llm import LLMError, ReplayLLM, StructuredLLM
@@ -485,12 +486,15 @@ class BoardJob:
     closes_in : int or None
         How many days after the board is stored the job closes; None for no
         closing date.
+    links : tuple of JobLink
+        Example pages for candidates to read, as the employer would give them.
     """
 
     folder: str
     job: Job
     llm: bool = False
     closes_in: int | None = None
+    links: tuple[JobLink, ...] = ()
 
     @property
     def name(self) -> str:
@@ -536,6 +540,7 @@ def load_board(path: Path = DEFAULT_BOARD) -> tuple[date, list[BoardJob]]:
                 job,
                 bool(entry.get("llm", False)),
                 None if closes_in is None else int(closes_in),
+                tuple(JobLink.model_validate(x) for x in entry.get("links", [])),
             )
         )
     return today, jobs
@@ -598,6 +603,7 @@ def store_board(repo: Repository, pool: Pool, path: Path = DEFAULT_BOARD) -> lis
                 ad=board_job.job.ad_text,
                 vacancies=board_job.job.vacancies,
                 closes_on=closes_on,
+                links=[x.model_dump(mode="json") for x in board_job.links],
                 company=None,
                 title=None,
             )

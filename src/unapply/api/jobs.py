@@ -12,7 +12,7 @@ from unapply.api.candidates import demos, free_name
 from unapply.api.deps import AllowAPI, Context, Ctx
 from unapply.api.models import JobAd, JobSummary, NewJob, RubricExtraction, RubricForm
 from unapply.app import demo
-from unapply.jobs.board import closing_date
+from unapply.jobs.board import closing_date, job_links
 from unapply.jobs.employers import Employer, employer_jobs, employers, job_employer
 from unapply.jobs.extract import extract_job
 from unapply.jobs.sheet import apply_rubric_sheet
@@ -78,11 +78,11 @@ def get_job(name: str, ctx: Ctx) -> JobSummary:
 
 @router.put("/{name}/ad")
 def set_ad(name: str, body: JobAd, ctx: Ctx) -> JobSummary:
-    """Set the job ad to extract a rubric from, its vacancies and closing date.
+    """Set the job ad to extract a rubric from, its vacancies, closing date and links.
 
-    The current rubric stays until the ad is extracted again; the vacancies and
-    the closing date change at once, also on the job board. A demo's ad is fixed,
-    so only its vacancies and closing date can change. Nothing can change once the
+    The current rubric stays until the ad is extracted again; the vacancies, the
+    closing date and the links change at once, also on the job board. A demo's ad
+    is fixed, so only those and its salary can change. Nothing can change once the
     position is filled (409).
     """
     _need_open(ctx, name)
@@ -92,11 +92,17 @@ def set_ad(name: str, body: JobAd, ctx: Ctx) -> JobSummary:
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 "The demo's ad is fixed, so the recorded answer fits it; only its "
-                "vacancies and closing date can change.",
+                "vacancies, salary, closing date and links can change.",
             )
         changed = body.model_dump(
             mode="json",
-            include={"vacancies", "closes_on", "salary_max", "salary_currency"},
+            include={
+                "vacancies",
+                "closes_on",
+                "salary_max",
+                "salary_currency",
+                "links",
+            },
         )
     else:
         changed = body.model_dump(mode="json")
@@ -215,6 +221,7 @@ def summary(ctx: Context, name: str) -> JobSummary:
         closes_on=closing_date(settings),
         salary_max=settings.get("salary_max"),
         salary_currency=settings.get("salary_currency"),
+        links=job_links(settings),
     )
     return JobSummary(
         name=name,
