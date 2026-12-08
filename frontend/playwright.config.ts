@@ -38,7 +38,18 @@ export default defineConfig({
     trace: 'retain-on-failure',
     viewport: { width: 1280, height: 900 },
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } }],
+  // UNAPPLY_E2E_CHANNEL=chrome runs the demos in an installed Chrome instead of the
+  // Playwright Chromium (which CI uses, and which is unset here).
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 900 },
+        channel: process.env.UNAPPLY_E2E_CHANNEL || undefined,
+      },
+    },
+  ],
   webServer: [
     {
       name: 'API',
