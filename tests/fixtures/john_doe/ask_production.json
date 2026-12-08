@@ -1,0 +1,13 @@
+{
+  "model": "hand-written placeholder, not a model answer: re-record with --record",
+  "answer": {
+    "answered": true,
+    "answer": "Yes, though the material gives more detail for the smaller cases than for the main model. In a personal project they built a Streamlit app predicting bike-share availability and deployed it with Docker on a cloud server, and at work they automated weekly reporting with Airflow and Python. They also built a demand forecasting model for 4,000 products across 120 stores, but the quotes don't say how it was put into production.",
+    "evidence": [
+      "E14",
+      "E15",
+      "E8",
+      "E1"
+    ]
+  }
+}

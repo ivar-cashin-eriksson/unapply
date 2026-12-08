@@ -390,11 +390,11 @@ def test_baseline_scores_john_against_fjord_grocery(john, fjord):
         "Experience with Spark or other tools for large datasets": 0.31,
         "Experience with deep learning for forecasting": 0.31,
         "Speaks Danish": 0.9,
-        # No role of his shows retail.
-        "Experience in retail or e-commerce": 0.0,
+        # His current role is in retail.
+        "Experience in retail or e-commerce": 1.0,
     }
     assert result.problems == []
-    assert result.match.total(fjord.rubric) == pytest.approx(0.76, abs=0.005)
+    assert result.match.total(fjord.rubric) == pytest.approx(0.82, abs=0.005)
     evidence = {e.id for e in john.evidence}
     for s in result.match.criterion_scores:
         assert set(s.evidence_ids) <= evidence
@@ -866,7 +866,7 @@ def test_a_candidate_failing_a_hard_filter_is_scored_too(john, fjord):
     assert [c.name for c in result.filters.failed] == ["work_permit"]
     # The same scores as if they had passed: the filter only sets where they rank.
     assert result.match.criterion_scores == passing.match.criterion_scores
-    assert result.match.total(fjord.rubric) == pytest.approx(0.76, abs=0.005)
+    assert result.match.total(fjord.rubric) == pytest.approx(0.82, abs=0.005)
 
 
 def _scored(rubric, score, passed=True, scored_at=None, model="m"):
@@ -952,10 +952,10 @@ def test_match_command_with_the_baseline(db, fjord, capsys):
     assert main(["match", "fjord", "--today", "2026-11-26"]) == 0
     out = capsys.readouterr().out
     assert "rubric version 1: 1 candidates, scored by baseline-v1" in out
-    assert "#1  john  total 0.76" in out
+    assert "#1  john  total 0.82" in out
     assert "[pass] min_years_experience: 8.9 years of work; job requires 4." in out
     assert "1.00  must_have w5  Strong Python skills" in out
-    assert "retail: no roles show it." in out
+    assert "retail: about 4.8 years over 1 role; 5 quotes from documents." in out
     (stored,) = db.matches(fjord.id)
     assert (stored.model, stored.profile_id) == (BASELINE_MODEL, db.profile("john").id)
     # Matching locked the rubric version.

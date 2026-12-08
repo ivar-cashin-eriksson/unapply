@@ -950,8 +950,10 @@ function Achievements({
                     </div>
                   </fieldset>
                   <Quotes lines={a.evidence} label="From your material" />
-                  {!summary.demo && a.keep && (
+                  {/* The demo's material is fixed: its attached files are only listed. */}
+                  {a.keep && (!summary.demo || !!a.documents?.length) && (
                     <AttachDocuments
+                      fixed={summary.demo}
                       name={name}
                       documents={a.documents ?? []}
                       what={what}

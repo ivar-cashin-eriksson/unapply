@@ -680,6 +680,7 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
                 issuer=a["issuer"] or "",
                 received=_date(a["received"]),
                 description=a["description"] or "",
+                documents=a.get("documents") or [],
                 evidence=forms.evidence_lines(
                     profile, achievements[a["id"]].evidence_ids
                 )

@@ -258,11 +258,11 @@ def main(argv: list[str] | None = None) -> int:
 
     ask_pool = commands.add_parser(
         "ask",
-        help="Ask a demo question about a candidate of the synthetic pool, as an "
-        "employer does once they reveal them, to record its answer.",
+        help="Ask a demo question about John Doe or a candidate of the synthetic "
+        "pool, as an employer does once they reveal them, to record its answer.",
     )
     ask_pool.add_argument(
-        "candidate", help="The candidate's folder in the pool, such as astrid-holm."
+        "candidate", help="john_doe, or a folder in the pool such as astrid-holm."
     )
     ask_pool.add_argument(
         "question", help="A question's id in the pool's questions.yaml, or any text."
@@ -1018,6 +1018,7 @@ def _comparison(top_k: dict[int, float], tau: float | None) -> str:
 def _ask(args: argparse.Namespace) -> int:
     import yaml
 
+    from unapply.app.demo import john_profile
     from unapply.evaluation import load_pool
     from unapply.jobs.ask import DEMO_QUESTIONS, ask_candidate, check_question
 
@@ -1026,11 +1027,15 @@ def _ask(args: argparse.Namespace) -> int:
     spec = yaml.safe_load(DEMO_QUESTIONS.read_text(encoding="utf-8")) or {}
     texts = {q["id"]: q["text"] for q in spec.get("questions", [])}
     question = check_question(texts.get(args.question, args.question), [])
-    pool = load_pool()
-    if args.candidate not in pool.candidates:
-        print(f"No candidate {args.candidate!r} in the pool.", file=sys.stderr)
-        return 2
-    answer = ask_candidate(pool.candidates[args.candidate].profile, question, llm)
+    if args.candidate == "john_doe":
+        profile = john_profile()
+    else:
+        pool = load_pool()
+        if args.candidate not in pool.candidates:
+            print(f"No candidate {args.candidate!r} in the pool.", file=sys.stderr)
+            return 2
+        profile = pool.candidates[args.candidate].profile
+    answer = ask_candidate(profile, question, llm)
     print(f"Q: {answer.question}")
     print(f"A: {answer.answer}")
     print(f"Answered by the material: {'yes' if answer.answered else 'no'}")
@@ -1054,11 +1059,7 @@ def _cv(args: argparse.Namespace) -> int:
         print(f"No job {args.job!r} in the fixtures.", file=sys.stderr)
         return 2
     if args.candidate == "john_doe":
-        # His profile as the demo leaves it after the review.
-        draft = extract_profile(
-            load_path(demo.FIXTURE / "material"), demo.demo_llm("extract")
-        ).profile
-        profile = apply_review_sheet(draft, demo.john_review_sheet(draft))
+        profile = demo.john_profile()
         folder = demo.FIXTURE
     else:
         pool = load_pool()

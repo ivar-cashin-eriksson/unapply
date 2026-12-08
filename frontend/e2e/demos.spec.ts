@@ -69,13 +69,22 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   expect(await page.locator('main').textContent()).not.toMatch(ASSESSMENT)
   // Awards and certifications have their own tab (issue #41).
   await page.getByRole('tab', { name: /Awards and certifications/ }).click()
+  // His material names a certification and an award, and his review attaches the
+  // certificate itself, which is in his material too (issue #148).
+  await expect(page.getByLabel('Name').first()).toHaveValue('Professional Scrum Master I')
+  await expect(page.getByLabel('Name').nth(1)).toHaveValue('Employee of the Year')
+  await expect(page.getByRole('list', { name: 'Documents for Professional Scrum Master I' })).toContainText(
+    'psm_certificate.md',
+  )
   await page.getByRole('button', { name: 'Add a certification' }).click()
-  await page.getByLabel('Name').fill('Tableau Desktop Specialist')
-  await page.getByLabel('Issued by').fill('Tableau')
-  await page.getByLabel('Received').fill('2022-09')
+  await page.getByLabel('Name').last().fill('Tableau Desktop Specialist')
+  await page.getByLabel('Issued by').last().fill('Tableau')
+  await page.getByLabel('Received').last().fill('2022-09')
   await shot(page, '04c-candidate-review-awards', { fullPage: false })
   // Notes about John as a person have their own tab, never used to rank (issue #77).
   await page.getByRole('tab', { name: /About you/ }).click()
+  // Two are suggested from the interests on his CV (issue #87).
+  await expect(page.getByRole('textbox', { name: /note/ }).first()).toHaveValue('I cycle long distances at weekends')
   await page.getByRole('button', { name: 'Add something about you' }).click()
   await page.getByLabel('Text of the personality note you added').fill('Curious, and the first to laugh in a meeting.')
   await shot(page, '04d-candidate-review-about', { fullPage: false })
@@ -100,6 +109,9 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(page.getByText('looker', { exact: true })).toBeVisible()
   await expect(page.getByText('Tableau Desktop Specialist')).toBeVisible()
   await expect(page.getByText('Curious, and the first to laugh in a meeting.')).toBeVisible()
+  await expect(page.getByText('I bake sourdough bread')).toBeVisible()
+  await expect(page.getByText('Professional Scrum Master I').first()).toBeVisible()
+  await expect(page.getByText('Employee of the Year').first()).toBeVisible()
   await expect(steps.getByRole('link', { name: /Questions/ })).toContainText('(done)')
   // The profile in numbers, with a chart of the skills by area (issue #43).
   await expect(page.getByLabel('Your profile in numbers')).toContainText(/Years of work\d+(\.\d)? years/)
@@ -483,7 +495,7 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await expect(missed).toContainText('Work permit: IN required')
   await expect(
     jobs.getByRole('listitem').filter({ hasText: 'Kløvermark' }).getByRole('group', { name: 'Your fit' }),
-  ).toContainText('Low fit')
+  ).toContainText('Partial fit')
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '16-job-board')
 
@@ -511,7 +523,7 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await expect(jobs.getByRole('listitem')).toHaveCount(total)
   const ordered = await fitOf()
   expect(ordered).toEqual([...ordered].sort((a, b) => a - b))
-  expect(ordered.at(-1)).toBe(3) // Kløvermark is a low fit.
+  expect(ordered.at(-1)).toBe(2) // Nothing on the board is below a partial fit for him.
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '16b-job-board-best-fit-first')
   // Closing soonest first (Tidevand closes in 5 days), then the other way round.
@@ -702,6 +714,13 @@ test('reveal, request and apply: John Doe applies to one job and declines anothe
   await card.getByRole('button', { name: 'Request application: John Doe' }).click()
   await expect(card.getByRole('button', { name: 'Waiting for application: John Doe' })).toBeDisabled()
   await expect(counts).toContainText('1 asked to apply')
+  // Revealed, John has the demo questions too, answered from his own quotes.
+  await card.getByRole('button', { name: 'Ask about John Doe' }).click()
+  const asking = card.getByRole('region', { name: 'Questions about John Doe' })
+  await asking.getByRole('button', { name: 'Has this candidate deployed models to production?' }).click()
+  await expect(asking.getByRole('list', { name: 'Answers' }).locator('blockquote').first()).toContainText(
+    'bike-share availability',
+  )
   await expect(counts).toContainText('0 applications')
 
   // John sees the request on the board and on the listing, and can't withdraw now.

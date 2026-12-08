@@ -7,12 +7,14 @@ whole candidate flow end to end in `tests/test_end_to_end.py`.
 |---|---|
 | `material/cv.md` | John's CV: an ordinary data scientist in Copenhagen |
 | `material/notes.md` | A few notes that are not on the CV, as free text |
-| `extraction.json` | A recorded answer from Claude for `material/`, replayed by the offline test |
+| `material/psm_certificate.md` | An invented certificate, which his review attaches to the certification |
+| `extraction.json` | A recorded answer from Claude for `material/`, since edited by hand (see `docs/to-record.md`), replayed by the offline test |
 | `estimation.json` | A recorded estimate of his reviewed profile, replayed the same way |
 | `review_edits.yaml` | What John changes in his review sheet, and the answer key that estimation must meet |
 | `questions.json` | Recorded interview questions (written by Sonnet 5.5) |
 | `interview_answers.yaml` | John's answers (detailed, vague, honest, skipped) and what re-estimation should conclude |
 | `estimation_after_interview.json` | Recorded re-estimate of the four skills he answered about |
+| `ask_production.json`, `ask_team.json` | Stand-in answers to the demo questions about him once revealed |
 
 ## Running it
 
