@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import { AdText } from '@/components/AdText'
 import { api, ApiError } from '@/lib/api'
@@ -365,6 +365,39 @@ describe('the job board', () => {
     expect(screen.getByLabelText('Fit')).toHaveValue('')
     expect(screen.getByLabelText('Sort')).toHaveValue('fit')
     expect(document.querySelector('main')?.textContent).not.toMatch(HIDDEN)
+  })
+
+  it('keeps the sort by fit from the address while the fits load', async () => {
+    approved()
+    const search = vi.spyOn(api, 'board').mockResolvedValue(board())
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    // The fits load once at first, and again once the board says how many jobs it has.
+    const loads: ((fits: Awaited<ReturnType<typeof api.fits>>) => void)[] = []
+    vi.spyOn(api, 'fits').mockImplementation(() => new Promise((resolve) => loads.push(resolve)))
+    renderApp('/candidates/john-doe/jobs?sort=fit')
+    await screen.findByRole('list', { name: 'Jobs' })
+    const sort = screen.getByLabelText('Sort')
+    expect(sort).toHaveValue('fit')
+    await waitFor(() => expect(loads).toHaveLength(2))
+    await act(async () => loads[1]([fit({ band: 'good' })]))
+    expect(sort).toHaveValue('fit')
+    // It never asked for the newest first.
+    expect(search.mock.calls).toEqual([[{ candidate: 'john-doe', sort: 'fit' }]])
+  })
+
+  it.each([
+    ['show no band', () => Promise.resolve([fit({ band: null })])],
+    ['do not load', () => Promise.reject(new ApiError(500, 'The server broke.'))],
+  ])('sorts newest first, not by fit, when the fits %s', async (_, load) => {
+    approved()
+    const search = vi.spyOn(api, 'board').mockResolvedValue(board())
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    vi.spyOn(api, 'fits').mockImplementation(load)
+    renderApp('/candidates/john-doe/jobs?sort=fit')
+    await screen.findByRole('list', { name: 'Jobs' })
+    await waitFor(() => expect(screen.getByLabelText('Sort')).toHaveValue('newest'))
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({}))
+    expect(screen.queryByRole('option', { name: 'Best fit first' })).toBeNull()
   })
 
   it('keeps the jobs and the filters on screen while the next search loads', async () => {
