@@ -97,7 +97,9 @@ npm run dev                   # http://localhost:5173
   employer sees only their company's jobs: a job belongs to the account that
   created it, or else to the company in its ad. The demos sign in as Fjord Grocery
   ApS, or make the demo job for the company signed in.
-- **Candidates:** upload and download material (drag and drop), review the draft
+- **Candidates:** upload and download material (drag and drop), build the profile
+  again after changing it (choosing which of the skills the new draft lacks to keep),
+  review the draft
   profile (edit experience and add a missing job, degree or project, rate skills with level chips and add missing ones with a
   level and where they were used, in the same Skills tab, list awards and
   certifications in their own tab, attach supporting documents such as a
@@ -266,7 +268,8 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   LaTeX, YAML, JSON or a zipped LinkedIn export; up to 20 MB a file), download
   their own uploads (`/candidates/<name>/material/<file>`, only files directly in
   that candidate's folder; any path in the name is refused, 404), extract a
-  draft profile, read and save the review form (with experience, awards and
+  draft profile (if it lacks skills the current one has, it waits until the candidate
+  says which to keep: `/candidates/<name>/rebuild`), read and save the review form (with experience, awards and
   certifications, and notes about the candidate as a person, some suggested from their
   material with the quotes behind them; a new one has no id; a form without
   `personal_notes` leaves them as they are), prepare and answer questions, edit an

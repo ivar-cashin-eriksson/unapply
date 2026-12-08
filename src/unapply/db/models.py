@@ -70,7 +70,8 @@ class CandidateRow(Base):
 
     A candidate exists before their first profile, so the profile columns are empty
     until then (`profile_id` is None). A new extraction replaces the profile, with a
-    new `profile_id`; earlier versions are kept in `candidate_history`.
+    new `profile_id`; earlier versions are kept in `candidate_history`. A new draft
+    that would drop skills waits in `pending_draft` until the candidate decides.
     """
 
     __tablename__ = "candidates"
@@ -89,6 +90,8 @@ class CandidateRow(Base):
     salary_currency: Mapped[str | None] = mapped_column(String(3))
     work_permits: Mapped[list[str]] = mapped_column(default=list)
     dealbreakers: Mapped[list[str]] = mapped_column(default=list)
+    # A `Profile` built again, not yet the candidate's profile.
+    pending_draft: Mapped[dict[str, Any] | None] = mapped_column()
 
 
 class SourceRow(Base):

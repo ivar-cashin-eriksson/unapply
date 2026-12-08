@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 
 import { api, ApiError } from '@/lib/api'
 import type { ReviewForm } from '@/lib/types'
@@ -53,6 +53,7 @@ describe('material', () => {
       profile: profile({ approved_by_candidate_at: null }),
       rejected_quotes: 0,
       unsupported: [],
+      rebuild_waiting: false,
     })
     vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
     const { user, location } = renderApp('/candidates/john-doe/material')
@@ -90,6 +91,55 @@ describe('material', () => {
     expect(upload).toHaveBeenCalledWith('jane', [expect.objectContaining({ name: 'cv.md' })])
     expect(await screen.findByRole('button', { name: 'Remove cv.md' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Build my profile' })).toBeEnabled()
+  })
+
+  const lost = [
+    { name: 'cobol', category: null, level: null, reason: 'unsupported' as const, evidence: ['cv: COBOL jobs'] },
+    { name: 'sailing', category: null, level: 3 as const, reason: 'own' as const, evidence: [] },
+  ]
+
+  it('lets the candidate choose which skills a new draft drops', async () => {
+    vi.spyOn(api, 'candidate')
+      .mockResolvedValueOnce(candidate({ demo: false, has_profile: true, rebuild_waiting: true }))
+      .mockResolvedValue(candidate({ demo: false, has_profile: true }))
+    vi.spyOn(api, 'rebuild').mockResolvedValue({ lost })
+    const apply = vi.spyOn(api, 'applyRebuild').mockResolvedValue(profile())
+    vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+    vi.spyOn(api, 'skills').mockResolvedValue([])
+    const { user, location } = renderApp('/candidates/jane/material')
+
+    const changes = await screen.findByRole('region', { name: 'Changes to your profile' })
+    expect(await within(changes).findByText('Your material no longer supports it.')).toBeInTheDocument()
+    // What was never in the material is kept unless they say otherwise.
+    expect(within(changes).getByRole('checkbox', { name: 'Keep cobol' })).not.toBeChecked()
+    expect(within(changes).getByRole('checkbox', { name: 'Keep sailing' })).toBeChecked()
+    await user.click(within(changes).getByRole('checkbox', { name: 'Keep cobol' }))
+    await user.click(within(changes).getByRole('checkbox', { name: 'Keep sailing' }))
+    await user.click(within(changes).getByRole('button', { name: 'Use the new draft, dropping 1' }))
+    expect(apply).toHaveBeenCalledWith('jane', ['cobol'])
+    await waitFor(() => expect(location()).toBe('/candidates/jane/review'))
+  })
+
+  it('shows what a rebuild drops and lets the current profile stay', async () => {
+    vi.spyOn(api, 'candidate')
+      .mockResolvedValueOnce(candidate({ demo: false, has_profile: true }))
+      .mockResolvedValueOnce(candidate({ demo: false, has_profile: true, rebuild_waiting: true }))
+      .mockResolvedValue(candidate({ demo: false, has_profile: true }))
+    vi.spyOn(api, 'extract').mockResolvedValue({
+      profile: profile({ approved_by_candidate_at: null }),
+      rejected_quotes: 0,
+      unsupported: [],
+      rebuild_waiting: true,
+    })
+    vi.spyOn(api, 'rebuild').mockResolvedValue({ lost })
+    const discard = vi.spyOn(api, 'discardRebuild').mockResolvedValue()
+    const { user, location } = renderApp('/candidates/jane/material')
+
+    await user.click(await screen.findByRole('button', { name: 'Build it again' }))
+    await user.click(await screen.findByRole('button', { name: 'Keep my current profile' }))
+    expect(discard).toHaveBeenCalledWith('jane')
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Changes to your profile' })).toBeNull())
+    expect(location()).toBe('/candidates/jane/material')
   })
 
   it('explains a refused paid call', async () => {

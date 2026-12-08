@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { FileDrop } from '@/components/FileDrop'
+import { RebuildChanges } from '@/components/RebuildChanges'
 import { ErrorAlert, PageHeader, Working } from '@/components/states'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -21,6 +22,8 @@ export function Material() {
   const navigate = useNavigate()
   const [uploading, setUploading] = useState(false)
   const [extracting, setExtracting] = useState(false)
+  // Counts builds, so the changes of a newer draft are loaded afresh.
+  const [built, setBuilt] = useState(0)
   const [error, setError] = useState<unknown>(null)
   const [github, setGithub] = useState(summary.github ?? '')
   const fixed = summary.demo
@@ -64,6 +67,14 @@ export function Material() {
     setError(null)
     try {
       const result = await api.extract(name)
+      if (result.rebuild_waiting) {
+        // The candidate decides what happens to the skills it drops, here.
+        await refresh()
+        setBuilt((n) => n + 1)
+        setExtracting(false)
+        window.scrollTo({ top: 0 })
+        return
+      }
       const p = result.profile
       toast.success(
         `Draft profile ready: ${p.experiences.length} experiences and ${p.skills.length} skills.`,
@@ -80,7 +91,8 @@ export function Material() {
     <>
       <PageHeader title="Your material">
         Your CV and anything else about your work. From a LinkedIn data export (the
-        zip) only profile sections are read, never messages or connections.
+        zip) only profile sections are read, never messages or connections. Remove
+        what is out of date; a file with the same name replaces the old one.
       </PageHeader>
 
       {fixed && (
@@ -92,6 +104,23 @@ export function Material() {
             extracting the profile; it costs nothing.
           </AlertDescription>
         </Alert>
+      )}
+
+      {summary.rebuild_waiting && (
+        <RebuildChanges
+          key={built}
+          name={name}
+          files={summary.material.map((f) => f.name).join('/')}
+          onApplied={async () => {
+            toast.success('Your new draft is ready. Check it and approve it.')
+            await refresh()
+            navigate('../review')
+          }}
+          onDiscarded={async () => {
+            toast.success('Your profile is as it was.')
+            await refresh()
+          }}
+        />
       )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
@@ -182,7 +211,7 @@ export function Material() {
                 We read your material and draft a profile. Every claim quotes your
                 material; you check it next.
                 {summary.has_profile &&
-                  ' Building it again replaces your review and answers.'}
+                  ' Building it again replaces your review and answers. Notes you wrote about yourself stay, and you choose what happens to skills the new draft lacks.'}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

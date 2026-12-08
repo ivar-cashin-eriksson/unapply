@@ -18,6 +18,7 @@ from unapply.estimation.skills import estimate_skills, skills_without_estimate
 from unapply.ingest.documents import load_path, skip_reason
 from unapply.ingest.extract import extract_profile
 from unapply.ingest.github import cached_fetcher, fetch_github
+from unapply.ingest.rebuild import carry_over
 from unapply.interview.questions import (
     MAX_QUESTIONS,
     WHY,
@@ -236,9 +237,11 @@ def _extract(ws: Workspace) -> None:
         except LLMError as e:
             st.error(f"Extraction failed: {e}")
             return
-    ws.save_profile(result.profile, "extracted")
+    # Notes the candidate wrote can't come back from the material, so they stay.
+    current = ws.profile()
+    p = carry_over(current, result.profile) if current else result.profile
+    ws.save_profile(p, "extracted")
     ws.save_pending_questions(None)
-    p = result.profile
     st.session_state["flash"] = (
         f"Found {len(p.experiences)} experiences and {len(p.skills)} skills, each "
         "backed by a quote from your material. Check them in the Review step."

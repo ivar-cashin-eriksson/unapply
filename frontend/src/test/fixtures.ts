@@ -31,6 +31,7 @@ export function candidate(patch: Partial<CandidateSummary> = {}): CandidateSumma
     approved: false,
     questions_waiting: 0,
     history: [],
+    rebuild_waiting: false,
     ...patch,
   }
 }
