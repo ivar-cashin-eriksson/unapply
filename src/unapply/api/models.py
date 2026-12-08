@@ -468,6 +468,24 @@ class ReviewForm(BaseModel):
     personal_notes: list[PersonalNoteEdit] | None = None
 
 
+class QuestionSkill(BaseModel):
+    """A skill of the candidate's that a question's skill is underneath.
+
+    Parameters
+    ----------
+    name : str
+        The skill's name in the candidate's profile.
+    category : SkillCategory or None
+        Its category; None if it has none.
+    level : SkillLevel or None
+        The candidate's own rating, 1 to 5; None if they haven't rated it.
+    """
+
+    name: str
+    category: SkillCategory | None = None
+    level: SkillLevel | None = None
+
+
 class Question(BaseModel):
     """An interview question waiting for an answer.
 
@@ -482,12 +500,20 @@ class Question(BaseModel):
     category : SkillCategory or None
         The skill's category in the candidate's profile, to colour it as
         everywhere else; None if it has none.
+    level : SkillLevel or None
+        The candidate's own rating of the skill, 1 to 5; None if it isn't in
+        their profile or they haven't rated it.
+    builds_on : list of QuestionSkill
+        For a question about a skill theirs build on, the skills of theirs that
+        do, sorted by name; empty for other questions.
     """
 
     skill: str
     why: str
     text: str
     category: SkillCategory | None = None
+    level: SkillLevel | None = None
+    builds_on: list[QuestionSkill] = Field(default_factory=list)
 
 
 class AnsweredQuestion(BaseModel):
@@ -505,6 +531,9 @@ class AnsweredQuestion(BaseModel):
         The candidate's answer.
     category : SkillCategory or None
         The skill's category in the candidate's profile; None if it has none.
+    level : SkillLevel or None
+        The candidate's own rating of the skill, 1 to 5; None if it isn't in
+        their profile or they haven't rated it.
     """
 
     id: int
@@ -512,6 +541,7 @@ class AnsweredQuestion(BaseModel):
     text: str
     answer: str
     category: SkillCategory | None = None
+    level: SkillLevel | None = None
 
 
 class Questions(BaseModel):

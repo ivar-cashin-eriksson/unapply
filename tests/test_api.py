@@ -473,6 +473,9 @@ def test_questions_ask_about_skills_theirs_build_on(client, repo, fake):
         ("python", "technology"),
     ]
     assert all("pytorch" in q["text"] and q["why"] for q in waiting)
+    # Neither is rated itself: the candidate's rating of what builds on it is shown.
+    rated = [{"name": "pytorch", "category": pytorch.category, "level": 3}]
+    assert all(q["level"] is None and q["builds_on"] == rated for q in waiting)
     assert_no_assessment(waiting)
 
     answer = "Built a CNN for defect detection from scratch."
@@ -483,6 +486,8 @@ def test_questions_ask_about_skills_theirs_build_on(client, repo, fake):
     assert set(skills) == {"pytorch", "python"}
     assert skills["python"]["category"] == "technology"
     assert skills["python"]["self_level"] is None
+    [answered] = ok(client.get("/candidates/jane/questions"))["answered"]
+    assert answered["level"] is None
 
 
 def test_demos_never_need_allow(client, fake):
@@ -538,6 +543,10 @@ def test_john_doe_demo_journey(client, fake):
     category = {s["name"]: s["category"] for s in reviewed["skills"]}
     assert all(q["category"] == category[q["skill"]] for q in questions["waiting"])
     assert any(q["category"] for q in questions["waiting"])
+    # And the candidate's own rating of it, never an estimate.
+    own = {s["name"]: s["self_level"] for s in reviewed["skills"]}
+    assert all(q["level"] == own.get(q["skill"]) for q in questions["waiting"])
+    assert any(q["level"] for q in questions["waiting"])
     assert_no_assessment(questions)
     assert ok(client.get(f"/candidates/{name}"))["questions_waiting"] == 8
     # Prepared once; answer or discard them before asking again.
@@ -559,6 +568,7 @@ def test_john_doe_demo_journey(client, fake):
         q["skill"] for q in questions["waiting"] if q["skill"] in answers["answers"]
     ]
     assert all(q["category"] == category[q["skill"]] for q in after["answered"])
+    assert all(q["level"] == own.get(q["skill"]) for q in after["answered"])
     assert_no_assessment(after)
 
     shown = ok(client.get(f"/candidates/{name}/profile"))

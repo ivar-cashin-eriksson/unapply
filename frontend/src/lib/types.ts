@@ -216,12 +216,23 @@ export interface ReviewForm {
   personal_notes?: PersonalNoteEdit[]
 }
 
+export interface QuestionSkill {
+  name: string
+  category: SkillCategory | null
+  /** The candidate's own rating. */
+  level: SkillLevel | null
+}
+
 export interface Question {
   skill: string
   why: string
   text: string
   /** The skill's category in the candidate's profile. */
   category: SkillCategory | null
+  /** The candidate's own rating; null if not rated or not in their profile. */
+  level: SkillLevel | null
+  /** For a skill theirs build on: the skills of theirs that do. */
+  builds_on: QuestionSkill[]
 }
 
 export interface AnsweredQuestion {
@@ -230,6 +241,7 @@ export interface AnsweredQuestion {
   text: string
   answer: string
   category: SkillCategory | null
+  level: SkillLevel | null
 }
 
 export interface Questions {
