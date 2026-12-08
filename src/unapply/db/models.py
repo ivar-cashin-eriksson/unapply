@@ -242,8 +242,10 @@ class ClaimSupportRow(Base):
 class InterviewQuestionRow(Base):
     """A follow-up question to a candidate, and their answer once given.
 
-    Questions without an answer are the ones waiting. The answer itself becomes part
-    of the profile as an interview source; it is kept here too, with its question.
+    Questions with neither an answer nor `skipped_at` are the ones waiting. The answer
+    itself becomes part of the profile as an interview source; it is kept here too,
+    with its question. `skipped_at` is set on a question left empty in a round where
+    others were answered, so it can be left out of later rounds.
     """
 
     __tablename__ = "interview_questions"
@@ -259,6 +261,7 @@ class InterviewQuestionRow(Base):
     asked_at: Mapped[datetime] = mapped_column(DateTime)
     answer: Mapped[str | None] = mapped_column(Text)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime)
+    skipped_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class CandidateHistoryRow(Base):
