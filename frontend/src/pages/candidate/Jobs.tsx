@@ -123,7 +123,7 @@ export function JobBoard() {
   }, [params])
   function setParams(next: URLSearchParams | Record<string, string>) {
     latest.current = new URLSearchParams(next)
-    setSearchParams(latest.current, { replace: true })
+    setSearchParams(latest.current, { replace: true, preventScrollReset: true })
   }
   const active = activeFilters(params)
   const fitFilter = (params.get('fit') as FitFilter | null) ?? ''
@@ -560,7 +560,8 @@ function FilterPill({
 }) {
   return (
     <Badge variant={variant} className={cn('hover:border-primary/60', className)} asChild>
-      <Link to={to} title={title}>
+      {/* On the board a pill only filters it, so the page stays put. */}
+      <Link to={to} title={title} preventScrollReset={to.startsWith('?')}>
         {children}
       </Link>
     </Badge>

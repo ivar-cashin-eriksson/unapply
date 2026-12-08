@@ -23,6 +23,9 @@ Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.releasePointerCapture ??= () => {}
 Element.prototype.scrollIntoView ??= () => {}
 
+// The router scrolls the window on navigation; jsdom only logs that it can't.
+window.scrollTo = () => {}
+
 window.matchMedia ??= ((query: string) => ({
   matches: false,
   media: query,

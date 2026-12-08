@@ -74,7 +74,7 @@ function DashboardPage() {
     p.set('sheet', next)
     if (job) p.set('job', job)
     else if (next !== 'compare') p.delete('job')
-    setParams(p, { replace: true })
+    setParams(p, { replace: true, preventScrollReset: true })
   }
   const jobsOr = (view: (data: CandidateJobs) => ReactNode) =>
     jobs.data ? (

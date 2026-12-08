@@ -1,5 +1,5 @@
 import { Briefcase, Building2, LogOut, MessagesSquare, UserRound } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
@@ -22,6 +22,10 @@ const SIDES: Record<Side, { home: string; label: string; icon: typeof UserRound 
  * On the start page the header leads to both sides. Each side is its own app: its
  * header names the side and the account signed in, with no way across to the other
  * side, so a candidate never wanders into employers' pages or the other way round.
+ *
+ * A new page opens at the top, and going back or forward returns to where you were.
+ * A change that only updates the address of the same page, such as a filter, passes
+ * `preventScrollReset` to stay put.
  */
 export function Layout({ side }: { side?: Side }) {
   return (
@@ -53,6 +57,7 @@ export function Layout({ side }: { side?: Side }) {
       <main id="main" className="mx-auto max-w-5xl px-6 py-10">
         <Outlet />
       </main>
+      <ScrollRestoration />
       <Toaster position="top-right" offset={{ top: '4.5rem' }} richColors closeButton />
     </div>
   )
