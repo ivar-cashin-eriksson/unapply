@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -134,5 +135,36 @@ describe('SkillSearch', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Already there.')
     expect(screen.queryByRole('option')).toBeNull()
     expect(onPick).not.toHaveBeenCalled()
+  })
+
+  it('holds a value: suggests only once it is edited, and offers a near miss', async () => {
+    function Held() {
+      const [value, setValue] = useState('python')
+      return <SkillSearch label="Skill" skills={['python', 'pytorch']} value={value} onPick={setValue} />
+    }
+    const user = userEvent.setup()
+    render(<Held />)
+    const input = screen.getByRole('combobox', { name: 'Skill' })
+    await user.click(input)
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    await user.keyboard('{Escape}')
+    expect(input).toHaveValue('python')
+
+    await user.clear(input)
+    await user.type(input, 'Py-torch')
+    expect(screen.getByRole('option')).toHaveTextContent('Did you meanpytorch')
+    await user.keyboard('{Enter}')
+    expect(input).toHaveValue('pytorch')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('is plain text when it holds a value and has no skills to suggest', async () => {
+    const onPick = vi.fn()
+    const user = userEvent.setup()
+    render(<SkillSearch label="Skill" skills={[]} value="" onPick={onPick} />)
+    const input = screen.getByRole('combobox', { name: 'Skill' })
+    await user.type(input, 'a')
+    expect(onPick).toHaveBeenCalledWith('a')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
   })
 })

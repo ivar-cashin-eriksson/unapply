@@ -63,7 +63,7 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
   const [stored, setStored] = useState(form)
   const dirty = !saving && JSON.stringify(form) !== JSON.stringify(stored)
   const [error, setError] = useState<unknown>(null)
-  // For the skills' colours only: until it loads, or if it can't, they show as "Other".
+  // For suggestions and colours: until it loads, or if it can't, a skill is plain text.
   const known = useResource(() => api.skills(), 'skills').data ?? []
   const quotes = new Map(rubric.criteria.map((c) => [c.id, c.source_quote]))
   const update = (patch: Partial<RubricForm>) => setForm({ ...form, ...patch })
@@ -323,24 +323,24 @@ function CriterionCard({
             <ExperienceFields criterion={c} what={what} onChange={onChange} />
           ) : (
             <>
-            <Field label="Skill" hint="Optional.">
-              {(id) => (
-                <div className="space-y-1.5">
-                  <Input
-                    id={id}
-                    value={c.skill ?? ''}
-                    placeholder="No skill"
-                    onChange={(e) => onChange({ skill: e.target.value || null })}
-                  />
-                  {skill && (
-                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <CategoryDot category={category} />
-                      {categoryLabel(category)}
-                    </p>
-                  )}
-                </div>
+            <div className="space-y-1.5">
+              <SkillSearch
+                label="Skill"
+                placeholder="No skill"
+                value={c.skill ?? ''}
+                skills={known.map((k) => k.name)}
+                categories={Object.fromEntries(known.map((k) => [k.name, k.category ?? undefined]))}
+                aliases={Object.fromEntries(known.map((k) => [k.name, k.synonyms]))}
+                onPick={(picked) => onChange({ skill: picked || null })}
+              />
+              {skill && (
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <CategoryDot category={category} />
+                  {categoryLabel(category)}
+                </p>
               )}
-            </Field>
+              <p className="text-xs text-muted-foreground">Optional.</p>
+            </div>
             <div className="space-y-1.5">
               <span className="text-sm font-medium">Lowest level</span>
               <LevelPicker
