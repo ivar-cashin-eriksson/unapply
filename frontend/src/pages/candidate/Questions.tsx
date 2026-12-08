@@ -1,5 +1,5 @@
 import { BadgeCheck, MessagesSquare, Pencil, Send, Wand2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
@@ -20,7 +20,18 @@ import { interviewed, TRANSPARENCY, useCandidate } from '@/pages/candidate/conte
 /** Step 3: answer questions about skills the documents don't show enough of. */
 export function Questions() {
   const { name, summary, refresh } = useCandidate()
-  const loaded = useResource(() => api.questions(name), `${name}:${summary.history.length}`)
+  const loaded = useResource(() => api.questions(name), name)
+  // A new history entry, such as an edited answer, loads the questions again. The
+  // page stays meanwhile, so nothing being typed is lost.
+  const steps = summary.history.length
+  const loadedSteps = useRef(steps)
+  useEffect(() => {
+    if (loadedSteps.current === steps) return
+    loadedSteps.current = steps
+    loaded.reload()
+    // `loaded` is a new object on every render; only a new step reloads.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [steps])
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<'prepare' | 'send' | null>(null)
   const [error, setError] = useState<unknown>(null)
@@ -112,6 +123,16 @@ export function Questions() {
     }
   }
 
+  const answered = data.answered.length > 0 && (
+    <Answered
+      data={data}
+      onEdited={async (result) => {
+        loaded.set(result)
+        await refresh()
+      }}
+    />
+  )
+
   if (data.waiting.length) {
     return (
       <>
@@ -186,6 +207,8 @@ export function Questions() {
             Questions you leave empty are dropped. {TRANSPARENCY}
           </p>
         </form>
+        {/* Outside the form above: each answer being edited is a form of its own. */}
+        {answered && <div className="mt-10">{answered}</div>}
       </>
     )
   }
@@ -215,15 +238,7 @@ export function Questions() {
         {busy === 'prepare' && <Working>Preparing your questions. This can take a minute.</Working>}
         <ErrorAlert error={error} title="Couldn't prepare questions" />
         <p className="text-sm text-muted-foreground">{TRANSPARENCY}</p>
-        {data.answered.length > 0 && (
-          <Answered
-            data={data}
-            onEdited={async (result) => {
-              loaded.set(result)
-              await refresh()
-            }}
-          />
-        )}
+        {answered}
       </div>
     </>
   )
