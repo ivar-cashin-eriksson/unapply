@@ -266,6 +266,8 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
 - Done (issue #88): **filled jobs**: the employer marks a job as filled, naming who
   they hired. It leaves the board and searches, takes no further steps, and everyone
   else on it sees that the position has been filled.
+- Done (issue #152): a filled job **isn't matched or edited** any more: matching and
+  changes to its ad or rubric are refused, and **Find** says it is filled.
 - Done (issue #82): **finding candidates**: candidates opt in to being found for
   the jobs they choose (`jobs/discovery.py`, the `discoverability` table), employers
   search them on the Find step, anonymised and optionally ranked, reveal them within

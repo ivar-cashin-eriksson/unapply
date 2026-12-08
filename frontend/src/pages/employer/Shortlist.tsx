@@ -242,23 +242,32 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
     }
   }
 
+  const closed = Boolean(summary.filled_at)
   const matchButton = (
-    <Button onClick={match} disabled={matching} variant={data.ranking.candidates.length ? 'outline' : 'default'}>
-      {matching ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
-      {data.ranking.candidates.length ? 'Match again' : 'Match candidates'}
-    </Button>
+    <WhyDisabled reason={closed && 'The position is filled'}>
+      <Button onClick={match} disabled={matching || closed} variant={data.ranking.candidates.length ? 'outline' : 'default'}>
+        {matching ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
+        {data.ranking.candidates.length ? 'Match again' : 'Match candidates'}
+      </Button>
+    </WhyDisabled>
   )
 
   if (!data.ranking.candidates.length) {
     return (
       <EmptyState icon={Users} title="No one is ranked yet" action={matchButton}>
-        Match every candidate with an approved profile against this rubric.{' '}
-        {scorer === 'llm' && summary.demo
-          ? 'In the demo, the AI scorer replays recorded answers, so it costs nothing.'
-          : scorer === 'llm'
-            ? 'The AI scorer makes paid model calls, which this server may refuse.'
-            : 'The baseline is plain code and costs nothing.'}{' '}
-        Matching locks this rubric version.
+        {closed ? (
+          'The position was filled before anyone was ranked with this scorer.'
+        ) : (
+          <>
+            Match every candidate with an approved profile against this rubric.{' '}
+            {scorer === 'llm' && summary.demo
+              ? 'In the demo, the AI scorer replays recorded answers, so it costs nothing.'
+              : scorer === 'llm'
+                ? 'The AI scorer makes paid model calls, which this server may refuse.'
+                : 'The baseline is plain code and costs nothing.'}{' '}
+            Matching locks this rubric version.
+          </>
+        )}
       </EmptyState>
     )
   }

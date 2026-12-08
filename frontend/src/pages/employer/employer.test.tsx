@@ -87,6 +87,20 @@ describe('job ad', () => {
     expect(screen.getByRole('button', { name: 'Draft the rubric again' })).toBeDisabled()
   })
 
+  it('keeps the ad of a filled job as it is, and says why', async () => {
+    vi.spyOn(api, 'job').mockResolvedValue(job({ demo: false, filled_at: '2026-12-05T10:00:00' }))
+    renderApp('/jobs/fjord-grocery/ad')
+
+    expect(await screen.findByText('The position is filled.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Ad')).toHaveAttribute('readonly')
+    for (const label of ['Job title', 'Company', 'Vacancies', 'Closing date', 'Highest yearly salary', 'Currency']) {
+      expect(screen.getByLabelText(label)).toBeDisabled()
+    }
+    const draft = screen.getByRole('button', { name: 'Draft the rubric again' })
+    expect(draft).toBeDisabled()
+    expect(draft).toHaveAccessibleDescription('The position is filled')
+  })
+
   it('locks the rubric step until there is one', async () => {
     vi.spyOn(api, 'job').mockResolvedValue(job({ has_rubric: false, history: [] }))
     renderApp('/jobs/fjord-grocery/ad')
@@ -206,6 +220,21 @@ describe('rubric editor', () => {
     await user.click(await screen.findByRole('button', { name: 'Save' }))
     expect(await screen.findByText("Couldn't save the rubric")).toBeInTheDocument()
     expect(screen.getByText(/can no longer change/)).toBeInTheDocument()
+  })
+
+  it('shows the rubric of a filled job without letting it change', async () => {
+    vi.spyOn(api, 'job').mockResolvedValue(job({ filled_at: '2026-12-05T10:00:00' }))
+    vi.spyOn(api, 'rubric').mockResolvedValue(rubric())
+    vi.spyOn(api, 'skills').mockResolvedValue([])
+    renderApp('/jobs/fjord-grocery/rubric')
+
+    expect(await screen.findByText('The position is filled.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Job title')).toBeDisabled()
+    for (const button of screen.getAllByRole('button', { name: /^(Add a|Remove)/ })) {
+      expect(button).toBeDisabled()
+    }
+    expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /I approve/ })).toBeNull()
   })
 
   it('points to the ad when there is no rubric yet', async () => {

@@ -29,6 +29,7 @@ export function JobAd() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const fixed = summary.demo
+  const filled = Boolean(summary.filled_at)
   const count = Number(openings)
   const validCount = Number.isInteger(count) && count >= 1 && count <= 1000
   // What shows on the job board at once, without drafting the rubric again.
@@ -104,7 +105,12 @@ export function JobAd() {
         Paste the ad as you would post it. We draft hard filters and weighted
         criteria from it, each quoting the ad; you edit and approve them next.
       </PageHeader>
-      {fixed && (
+      {filled && (
+        <p role="status" className="mb-6 rounded-lg border bg-accent/40 px-4 py-3 text-sm">
+          <span className="font-medium">The position is filled.</span> The ad can be read, but not changed.
+        </p>
+      )}
+      {fixed && !filled && (
         <Alert className="mb-6" role="note">
           <Lock aria-hidden />
           <AlertTitle>This is the Fjord Grocery demo</AlertTitle>
@@ -116,10 +122,10 @@ export function JobAd() {
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Job title" hint="Read from the ad if empty.">
-            {(id) => <Input id={id} value={title} disabled={fixed} onChange={(e) => setTitle(e.target.value)} />}
+            {(id) => <Input id={id} value={title} disabled={fixed || filled} onChange={(e) => setTitle(e.target.value)} />}
           </Field>
           <Field label="Company" hint="Read from the ad if empty.">
-            {(id) => <Input id={id} value={company} disabled={fixed} onChange={(e) => setCompany(e.target.value)} />}
+            {(id) => <Input id={id} value={company} disabled={fixed || filled} onChange={(e) => setCompany(e.target.value)} />}
           </Field>
         </div>
         <div className="grid items-start gap-4 sm:grid-cols-2">
@@ -132,6 +138,7 @@ export function JobAd() {
                 max={1000}
                 step={1}
                 value={openings}
+                disabled={filled}
                 aria-invalid={!validCount}
                 className="w-24"
                 onChange={(e) => setOpenings(e.target.value)}
@@ -147,6 +154,7 @@ export function JobAd() {
                 id={id}
                 type="date"
                 value={closesOn}
+                disabled={filled}
                 className="w-44"
                 onChange={(e) => setClosesOn(e.target.value)}
               />
@@ -165,6 +173,7 @@ export function JobAd() {
                 min={0}
                 step={1}
                 value={salary}
+                disabled={filled}
                 aria-invalid={!validSalary}
                 className="w-40"
                 onChange={(e) => setSalary(e.target.value)}
@@ -173,7 +182,14 @@ export function JobAd() {
           </Field>
           <Field label="Currency" hint="Such as DKK.">
             {(id) => (
-              <Input id={id} value={currency} maxLength={3} className="w-24" onChange={(e) => setCurrency(e.target.value)} />
+              <Input
+                id={id}
+                value={currency}
+                disabled={filled}
+                maxLength={3}
+                className="w-24"
+                onChange={(e) => setCurrency(e.target.value)}
+              />
             )}
           </Field>
         </div>
@@ -188,7 +204,7 @@ export function JobAd() {
               id={id}
               rows={18}
               value={ad}
-              readOnly={fixed}
+              readOnly={fixed || filled}
               placeholder="Paste the job ad here."
               className="font-mono text-sm leading-relaxed"
               onChange={(e) => setAd(e.target.value)}
@@ -199,19 +215,20 @@ export function JobAd() {
         <div className="flex flex-wrap items-center gap-3">
           <WhyDisabled
             reason={
+              (filled && 'The position is filled') ||
               (!ad.trim() && 'Paste the job ad first') ||
               (!validCount && 'Enter a number of vacancies from 1 to 1000') ||
               (!validSalary && 'Enter the salary as a whole number')
             }
           >
-            <Button size="lg" disabled={!ad.trim() || !validCount || !validSalary || busy} onClick={extract}>
+            <Button size="lg" disabled={filled || !ad.trim() || !validCount || !validSalary || busy} onClick={extract}>
               <Sparkles aria-hidden />
               {summary.has_rubric ? 'Draft the rubric again' : 'Draft the rubric'}
             </Button>
           </WhyDisabled>
           {busy && <Working>Reading the ad. This can take a minute.</Working>}
         </div>
-        {summary.has_rubric && (
+        {summary.has_rubric && !filled && (
           <p className="text-sm text-muted-foreground">
             Drafting again replaces the rubric, unless candidates were matched against it.
           </p>

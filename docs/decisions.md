@@ -117,7 +117,7 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   same neutral words, in the app only. Only revealed candidates can be marked hired,
   at least one, whatever the number of vacancies, and it can't be undone. A filled
   job takes no connections, reveals, requests, applications or declines; messages
-  stay open.
+  stay open. It isn't matched again and its ad and rubric can't change (issue #152).
 - **Personality is for people, never for ranking** (2026-11-29, issue #77): a
   candidate can say what they are like as a person (personality, interests,
   family, anything else) in their own words, in the Review's "About you" tab.

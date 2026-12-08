@@ -82,8 +82,10 @@ def set_ad(name: str, body: JobAd, ctx: Ctx) -> JobSummary:
 
     The current rubric stays until the ad is extracted again; the vacancies and
     the closing date change at once, also on the job board. A demo's ad is fixed,
-    so only its vacancies and closing date can change.
+    so only its vacancies and closing date can change. Nothing can change once the
+    position is filled (409).
     """
+    _need_open(ctx, name)
     settings = ctx.repo.job_settings(name)
     if settings.get("demo"):
         if body.ad != settings.get("ad"):
@@ -113,7 +115,9 @@ def extract(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> RubricExtractio
     Replaces the job and its rubric, unless candidates were matched against it.
     The job keeps the vacancies set with the ad.
     Every criterion quotes the ad; criteria whose quote isn't in it are dropped.
+    Refused (409), before any model call, once the position is filled.
     """
+    _need_open(ctx, name)
     settings = ctx.repo.job_settings(name)
     ad = settings.get("ad") or ""
     if not ad.strip():
@@ -148,8 +152,10 @@ def save_rubric(name: str, body: RubricForm, ctx: Ctx) -> Rubric:
 
     Criteria left out of the form, or with `keep` false, are removed; criteria
     without an id are added. Any change raises the version; a version that
-    candidates were matched against never changes.
+    candidates were matched against never changes. Refused (409) once the position
+    is filled.
     """
+    _need_open(ctx, name)
     job = _need_job(ctx, name)
     updated = apply_rubric_sheet(job, rubric_sheet(job, body))
     ctx.repo.save_job(name, updated, "rubric")
@@ -245,6 +251,14 @@ def rubric_sheet(job: Job, form: RubricForm) -> str:
     """
     sheet = {"job": str(job.id), **form.model_dump(mode="json")}
     return yaml.safe_dump(sheet, allow_unicode=True, sort_keys=False)
+
+
+def _need_open(ctx: Context, name: str) -> None:
+    if ctx.repo.filled_at(name) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The position is filled, so the job ad and rubric can't change.",
+        )
 
 
 def _need_job(ctx: Context, name: str) -> Job:

@@ -82,7 +82,7 @@ def match(
     Every candidate is scored; those who fail a hard filter are ranked after
     everyone who passes. The matches are stored, which locks the rubric version. With the LLM scorer, paid calls are
     refused before anyone is scored unless allowed; a demo candidate matched to a
-    demo job replays a recording.
+    demo job replays a recording. Refused (409) once the position is filled.
     """
     job_settings = ctx.repo.job_settings(name)
     job_demo = bool(job_settings.get("demo"))
