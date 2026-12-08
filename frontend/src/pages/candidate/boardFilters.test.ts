@@ -1,11 +1,14 @@
 import {
   activeFilters,
+  backToBoard,
   boardSort,
   filterLabel,
   filterQuery,
+  searchWords,
   sortParams,
   withFilter,
   withoutFilter,
+  withSearch,
   withSort,
 } from '@/pages/candidate/boardFilters'
 
@@ -45,6 +48,23 @@ describe('the board filters in the address', () => {
     expect(filterQuery(new URLSearchParams('min_vacancies=lots')).min_vacancies).toBeUndefined()
     expect(filterQuery(new URLSearchParams('min_vacancies=0')).min_vacancies).toBeUndefined()
     expect(filterQuery(new URLSearchParams()).skill).toBeUndefined()
+  })
+
+  it('keeps the search words, trimmed, and leaves no words out', () => {
+    const params = withSearch(new URLSearchParams('seniority=junior'), '  energy demand ')
+    expect(params.toString()).toBe('seniority=junior&q=energy+demand')
+    expect(searchWords(params)).toBe('energy demand')
+    expect(withSearch(params, '  ').toString()).toBe('seniority=junior')
+    expect(searchWords(new URLSearchParams())).toBe('')
+    // Clearing the filters clears the words too.
+    expect(sortParams(params).toString()).toBe('')
+  })
+
+  it('leads back to the board a listing was opened from', () => {
+    expect(backToBoard({ board: '?q=milk&sort=closing' })).toBe('..?q=milk&sort=closing')
+    expect(backToBoard({ board: '' })).toBe('..')
+    expect(backToBoard(null)).toBe('..')
+    expect(backToBoard({ board: '/elsewhere' })).toBe('..')
   })
 
   it('names each chip', () => {

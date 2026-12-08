@@ -585,10 +585,12 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await expect(fit).toContainText('Connect to see your place among the connected candidates.')
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
 
-  // The back button returns to the board in the same order, also after a reload.
+  // The back button returns to the board with the same words and order, also after a reload.
   await page.goBack()
+  await expect(page.getByLabel('Search')).toHaveValue('energy')
   await expect(page.getByLabel('Sort', { exact: true })).toHaveValue('closing')
   await page.reload()
+  await expect(page.getByLabel('Search')).toHaveValue('energy')
   await expect(page.getByLabel('Sort', { exact: true })).toHaveValue('closing')
   await page.goForward()
   await expect(page).toHaveURL(/\/jobs\/board-lynfjord-power$/)
@@ -622,8 +624,11 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '20-job-listing-place')
 
-  // Back on the board, the job is marked as connected.
+  // Back on the board as John left it, the job is marked as connected.
   await page.getByRole('link', { name: 'All jobs' }).click()
+  await expect(page).toHaveURL(/\/jobs\?q=energy&sort=closing$/)
+  await expect(page.getByLabel('Search')).toHaveValue('energy')
+  await expect(jobs.getByRole('listitem')).toHaveCount(1)
   const card = jobs.getByRole('listitem').filter({ hasText: 'Lynfjord Power' })
   await expect(card.getByText('Connected', { exact: true })).toBeVisible()
 
@@ -653,6 +658,15 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await expect(card.getByRole('button', { name: `Connect my profile: ${title}` })).toBeEnabled()
   await expect(card.getByText('Connected', { exact: true })).toHaveCount(0)
   expect((await ranked()).map((c) => c.profile_id)).not.toContain(profile.id)
+
+  // The search field follows the address: the Jobs tab opens the whole board, and
+  // going back brings the words back.
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click()
+  await expect(page.getByLabel('Search')).toHaveValue('')
+  await expect(jobs.getByRole('listitem')).toHaveCount(total)
+  await page.goBack()
+  await expect(page.getByLabel('Search')).toHaveValue('energy')
+  await expect(jobs.getByRole('listitem')).toHaveCount(1)
 })
 
 test('reveal, request and apply: John Doe applies to one job and declines another', async ({ page }) => {

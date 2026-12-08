@@ -111,8 +111,9 @@ npm run dev                   # http://localhost:5173
   fit band or the jobs whose requirements they don't meet, and under Advanced work
   permit, vacancies and the skills an ad names; every pill on a card adds its
   filter as a removable chip; sorted newest, closing soonest, best fit, fewest
-  connected or most vacancies first, or the other way round; the filters and
-  order stay in the address), read a
+  connected or most vacancies first, or the other way round; the search words,
+  filters and order stay in the address, and a listing's All jobs link leads back
+  to them), read a
   listing in full (the ad, its vacancies and closing date, never the rubric), and **connect my
   profile** to a job with one click, from its card on the board or the listing. The
   listing helps them **prepare for an interview**: the employer's links to read, and

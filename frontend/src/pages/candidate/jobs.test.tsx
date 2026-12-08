@@ -169,6 +169,32 @@ describe('the job board', () => {
     expect(await screen.findByText('2 jobs')).toBeInTheDocument()
   })
 
+  it('starts from the search words in the address', async () => {
+    approved()
+    const search = vi.spyOn(api, 'board').mockResolvedValue(board())
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    renderApp('/candidates/john-doe/jobs?q=milk')
+    expect(await screen.findByLabelText('Search')).toHaveValue('milk')
+    expect(search).toHaveBeenLastCalledWith({ q: 'milk' })
+  })
+
+  it('returns from a listing to the board as it was left', async () => {
+    approved()
+    vi.spyOn(api, 'board').mockResolvedValue(board())
+    vi.spyOn(api, 'listing').mockResolvedValue(listing())
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    const { user, location, queryString } = renderApp('/candidates/john-doe/jobs?seniority=junior')
+    await screen.findByRole('list', { name: 'Jobs' })
+    await user.type(screen.getByLabelText('Search'), 'milk')
+    await waitFor(() => expect(queryString()).toBe('?seniority=junior&q=milk'))
+
+    await user.click(screen.getByRole('link', { name: board().listings[0].title }))
+    await user.click(await screen.findByRole('link', { name: 'All jobs' }))
+    expect(location()).toBe('/candidates/john-doe/jobs')
+    expect(queryString()).toBe('?seniority=junior&q=milk')
+    expect(await screen.findByLabelText('Search')).toHaveValue('milk')
+  })
+
   it('keeps filters cleared when another is set right after clearing', async () => {
     approved()
     const search = vi.spyOn(api, 'board').mockResolvedValue(board())
