@@ -32,6 +32,10 @@ where fit is 1 when no `min_years` is asked, otherwise `min(1, years / min_years
 (years being the union of those roles' dates), and the evidence factor counts the
 document quotes behind those roles.
 
+Each score comes with a reason in plain sentences, which employers read on the
+shortlist: the levels, what the job asks for and the quotes behind it, not the
+arithmetic above.
+
 Criteria that name neither are not scored: the baseline can't read them. `Match.total` then averages over the others.
 
 The levels the shortlist infers from a skill's parents (`shortlist.infer_level`) are
@@ -231,7 +235,9 @@ class BaselineScorer:
             return CriterionScore(
                 criterion_id=criterion.id,
                 score=0.0,
-                rationale=f"{criterion.experience}: no roles show it.",
+                rationale=(
+                    f"No role in their profile shows {criterion.experience} experience."
+                ),
             )
         need = criterion.min_years
         fit = 1.0 if not need else min(1.0, (found.years or 0.0) / need)
@@ -240,20 +246,18 @@ class BaselineScorer:
         n = sum(i in documents for i in ids)
         factor = EVIDENCE_FACTORS[min(n, len(EVIDENCE_FACTORS) - 1)]
         count = len(found.roles)
-        years = (
-            "no dates"
-            if found.years is None
-            else f"about {found.years:.1f} years".replace(".0 years", " years")
-        )
-        asked = f", needs {need:g} years" if need else ""
+        roles = f"{count} role{'s' if count != 1 else ''}"
+        item = criterion.experience
+        if found.years is None:
+            held = f"Has {item} experience in {roles}, with no dates given."
+        else:
+            years = _years(round(found.years, 1))
+            held = f"Has about {years} of {item} experience, across {roles}."
+        asked = f" The job asks for {_years(need)}." if need else ""
         return CriterionScore(
             criterion_id=criterion.id,
             score=round(fit * factor, 2),
-            rationale=(
-                f"{criterion.experience}: {years} over {count} "
-                f"role{'s' if count != 1 else ''}{asked}; "
-                f"{n} quote{'s' if n != 1 else ''} from documents."
-            ),
+            rationale=f"{held}{asked} {_quotes(n)}",
             evidence_ids=ids,
         )
 
@@ -411,22 +415,33 @@ def _rationale(
     documents: set[UUID],
     levels: Levels = "blend",
 ) -> str:
-    own = f"own level {int(skill.self_level)}" if skill.self_level else "no own level"
-    if skill.estimate:
-        estimate = (
-            f"estimated {int(skill.estimate.level)} "
-            f"(confidence {skill.estimate.confidence:.2f})"
+    """Say why a skill scores as it does, in sentences an employer can read."""
+    own = int(skill.self_level) if skill.self_level else None
+    estimated = int(skill.estimate.level) if skill.estimate else None
+    if own and estimated:
+        held = (
+            f"Rates themselves {own} out of 5 in {skill.name}; "
+            f"their material supports {estimated}."
+        )
+    elif own:
+        held = (
+            f"Rates themselves {own} out of 5 in {skill.name}; "
+            "no level has been estimated from their material."
+        )
+    elif estimated:
+        held = (
+            f"Their material supports {estimated} out of 5 in {skill.name}; "
+            "they haven't rated themselves."
         )
     else:
-        estimate = "not estimated"
+        held = f"Lists {skill.name} without a level, so it counts as 1 out of 5."
+    only = {
+        "blend": "",
+        "own": " Scored on their own rating only.",
+        "estimated": " Scored on the estimated level only.",
+    }[levels]
     n = sum(i in documents for i in _evidence(skill))
-    quotes = f"{n} quote{'s' if n != 1 else ''} from documents"
-    via = "" if direct else f" (counts for {wanted}, discounted)"
-    return (
-        f"{skill.name}{via}: {own}, {estimate}, needs {need}; {quotes}; "
-        f"level used {level(skill, levels):.1f}"
-        f"{'' if levels == 'blend' else f' ({levels} only)'}."
-    )
+    return f"{held} {_asked(wanted, need, direct)} {_quotes(n)}{only}"
 
 
 def _certification_rationale(
@@ -439,15 +454,28 @@ def _certification_rationale(
     `unapply.matching.shortlist`), so it is called by the criterion's skill.
     """
     n = sum(i in documents for i in entry.evidence_ids)
-    quotes = f"{n} quote{'s' if n != 1 else ''} from documents"
-    kind = (
-        f"A {wanted} certification"
-        if direct
-        else (f"A certification in a related skill (counts for {wanted}, discounted)")
-    )
+    subject = wanted if direct else "a related skill"
     return (
-        f"{kind}: counts as level {int(CERTIFICATION_LEVEL)}, needs {need}; {quotes}."
+        f"Holds a certification in {subject}, which counts as level "
+        f"{int(CERTIFICATION_LEVEL)} out of 5. {_asked(wanted, need, direct)} "
+        f"{_quotes(n)}"
     )
+
+
+def _asked(wanted: str, need: int, direct: bool) -> str:
+    if direct:
+        return f"The job asks for {need}."
+    return f"The job asks for {need} in {wanted}, so a related skill counts for less."
+
+
+def _quotes(n: int) -> str:
+    if not n:
+        return "No quotes from their documents back this."
+    return f"Backed by {n} quote{'s' if n != 1 else ''} from their documents."
+
+
+def _years(years: float) -> str:
+    return f"{years:g} year{'' if years == 1 else 's'}"
 
 
 def own_and_estimated(
