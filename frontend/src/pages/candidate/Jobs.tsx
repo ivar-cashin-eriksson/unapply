@@ -36,6 +36,7 @@ import { FitBadge, FitSummary, MissedFilters } from '@/components/FitBadge'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
 import { SkillSearch } from '@/components/SkillSearch'
 import { StageBadge } from '@/components/StageBadge'
+import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -1494,6 +1495,12 @@ function ApplicationCard({
   }
   return (
     <Card role="region" aria-label="Asked to apply" className="border-primary/60 ring-3 ring-primary/15">
+      <UnsavedGuard
+        dirty={busy === null && (letter.trim() !== '' || attached.length > 0)}
+        what="Your unsent application"
+        side="candidate"
+        account={candidate}
+      />
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Mail className="size-4 text-primary" aria-hidden /> {company} asks you to apply
