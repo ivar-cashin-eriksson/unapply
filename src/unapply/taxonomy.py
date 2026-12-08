@@ -134,6 +134,7 @@ class Taxonomy(BaseModel):
 
     _by_key: dict[str, str] = PrivateAttr(default_factory=dict)
     _up: dict[str, list[str]] = PrivateAttr(default_factory=dict)
+    _down: dict[str, set[str]] = PrivateAttr(default_factory=dict)
 
     @field_validator("skills")
     @classmethod
@@ -176,8 +177,14 @@ class Taxonomy(BaseModel):
             raise ValueError(
                 f"skills imply each other in a cycle: {' -> '.join(cycle)}"
             )
+        # Built once: matching asks `supporting` thousands of times per ranking.
+        down: dict[str, set[str]] = {}
+        for name in up:
+            for target in _reachable(up, name):
+                down.setdefault(target, set()).add(name)
         self._by_key = by_key
         self._up = up
+        self._down = down
         return self
 
     @classmethod
@@ -292,14 +299,7 @@ class Taxonomy(BaseModel):
             learning"}. Empty for skills the taxonomy doesn't know. Never includes
             the skill itself.
         """
-        found: set[str] = set()
-        todo = list(self._up.get(self.canonical(name), []))
-        while todo:
-            skill = todo.pop()
-            if skill not in found:
-                found.add(skill)
-                todo += self._up[skill]
-        return found
+        return _reachable(self._up, self.canonical(name))
 
     def parents(self, name: str) -> list[str]:
         """List the skills a skill directly implies or is a kind of.
@@ -438,8 +438,19 @@ class Taxonomy(BaseModel):
         set of str
             Canonical names. Never includes the skill itself.
         """
-        target = self.canonical(name)
-        return {s.name for s in self.skills if target in self.implied(s.name)}
+        return set(self._down.get(self.canonical(name), ()))
+
+
+def _reachable(up: dict[str, list[str]], start: str) -> set[str]:
+    """Return every node above `start` in the relation graph."""
+    found: set[str] = set()
+    todo = list(up.get(start, []))
+    while todo:
+        node = todo.pop()
+        if node not in found:
+            found.add(node)
+            todo += up[node]
+    return found
 
 
 def _find_cycle(up: dict[str, list[str]]) -> list[str] | None:

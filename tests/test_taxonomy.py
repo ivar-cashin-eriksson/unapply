@@ -111,6 +111,17 @@ def test_implied_skills_are_found_transitively(taxonomy):
     assert "machine learning" not in taxonomy.supporting("machine learning")
 
 
+def test_supporting_is_the_reverse_of_implied_for_every_skill(taxonomy):
+    names = [s.name for s in taxonomy.skills]
+    for target in names:
+        assert taxonomy.supporting(target) == {
+            n for n in names if target in taxonomy.implied(n)
+        }
+    # Each call returns its own set, so changing one doesn't change the next.
+    taxonomy.supporting("sql").clear()
+    assert "dbt" in taxonomy.supporting("sql")
+
+
 def test_a_certificate_counts_for_its_umbrella_and_its_skill(taxonomy):
     name = "aws certified solutions architect"
     assert taxonomy.implied(name) == {"aws certification", "aws"}
