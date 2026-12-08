@@ -511,19 +511,11 @@ function SkillItem({
   )
 }
 
-/** How each kind of added experience is offered, and what its title must say. */
+/** How each kind of added experience is offered. */
 const NEW_EXPERIENCE: Record<ExperienceKind, { add: string; title: string; hint: string }> = {
   work: { add: 'Add a job', title: 'Data engineer', hint: 'Required: your role.' },
-  education: {
-    add: 'Add education',
-    title: 'MSc Computer Science',
-    hint: 'Required, naming the degree: MSc …, Bachelor\'s …, Diploma …',
-  },
-  project: {
-    add: 'Add a project',
-    title: 'Weather station (side project)',
-    hint: 'Required. Say "personal project" or "side project" here or under Organisation.',
-  },
+  education: { add: 'Add education', title: 'MSc Computer Science', hint: 'Required: what you studied.' },
+  project: { add: 'Add a project', title: 'Weather station', hint: 'Required: what you made.' },
 }
 
 function newExperience(kind: ExperienceKind): ExperienceEdit {
@@ -571,10 +563,26 @@ function Experiences({
                               onCheckedChange={(v) => set(i, { keep: v === true })}
                             />
                           )}
-                          <p className={cn('font-medium', !x.keep && 'line-through')}>
+                          <p className={cn('min-w-0 flex-1 font-medium', !x.keep && 'line-through')}>
                             {x.title || 'Untitled'}
                             {x.organisation && ` · ${x.organisation}`}
                           </p>
+                          <Select
+                            value={x.kind}
+                            disabled={!x.keep}
+                            onValueChange={(v) => set(i, { kind: v as ExperienceKind })}
+                          >
+                            <SelectTrigger size="sm" aria-label={`Kind of ${role}`} className="w-36">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {KIND_ORDER.map((k) => (
+                                <SelectItem key={k} value={k}>
+                                  {EXPERIENCE_KINDS[k].label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
                         <fieldset disabled={!x.keep} className="grid gap-4 sm:grid-cols-2">
                           <Field label="Title" hint={x.id === null ? NEW_EXPERIENCE[x.kind].hint : undefined}>

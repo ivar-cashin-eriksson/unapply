@@ -1173,7 +1173,7 @@ def test_review_adds_experience(client):
     new = {
         "id": None,
         "kind": "education",
-        "title": "MSc Statistics",
+        "title": "Statistics",
         "organisation": "DTU",
         "start": "2014",
         "end": "2016",
@@ -1185,18 +1185,22 @@ def test_review_adds_experience(client):
     assert response.status_code == 422
     assert "diploma.pdf" in response.json()["detail"]
     new["documents"] = []
-    # The title must read as the kind chosen.
-    new["kind"] = "project"
-    response = client.put(f"/candidates/{name}/review", json=review)
-    assert response.status_code == 422
-    assert "side project" in response.json()["detail"]
-    new["kind"] = "education"
+    # The title needn't name a degree: the chosen kind is stored.
 
     saved = ok(client.put(f"/candidates/{name}/review", json=review))
-    added = next(x for x in saved["experiences"] if x["title"] == "MSc Statistics")
+    added = next(x for x in saved["experiences"] if x["title"] == "Statistics")
     assert added["kind"] == "education"
     form = ok(client.get(f"/candidates/{name}/review"))
     assert len(form["experiences"]) == count + 1
-    shown = next(x for x in form["experiences"] if x["title"] == "MSc Statistics")
+    shown = next(x for x in form["experiences"] if x["title"] == "Statistics")
     assert shown["id"]
-    assert shown["evidence"] == ["your statement: MSc Statistics at DTU, 2014 to 2016"]
+    assert shown["evidence"] == ["your statement: Statistics at DTU, 2014 to 2016"]
+
+    # An existing entry's kind can be corrected too, and the years of work follow.
+    years = saved["years_of_experience"]
+    for x in form["experiences"]:
+        if x["kind"] == "work":
+            x["kind"] = "project"
+    corrected = ok(client.put(f"/candidates/{name}/review", json=form))
+    assert "work" not in {x["kind"] for x in corrected["experiences"]}
+    assert years and corrected["years_of_experience"] is None

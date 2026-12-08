@@ -15,7 +15,13 @@ from datetime import date
 from enum import StrEnum
 
 from unapply.matching.places import place_ids
-from unapply.schemas import Experience, HardFilters, Profile, WorkMode
+from unapply.schemas import (
+    Experience,
+    ExperienceKind,
+    HardFilters,
+    Profile,
+    WorkMode,
+)
 
 # EU member states (ISO 3166-1 alpha-2), for "EU" work permits. Greece is "GR" in
 # ISO, though the EU itself writes "EL"; both are accepted.
@@ -236,20 +242,12 @@ def permit_covers(held: str, required: str) -> bool:
     return required == "EU" and held in EU_COUNTRIES
 
 
-class ExperienceKind(StrEnum):
-    """What kind of entry an experience is: work, education or a personal project."""
-
-    WORK = "work"
-    EDUCATION = "education"
-    PROJECT = "project"
-
-
 def experience_kind(experience: Experience) -> ExperienceKind:
     """Tell what kind of entry an experience is.
 
-    A heuristic on the title and organisation, because the profile doesn't record
-    the kind: degrees, diplomas and the like are education, "personal", "side" and
-    "hobby" projects are projects, and everything else is work.
+    The entry's own `kind`, if it has one. Otherwise a heuristic on the title and
+    organisation: degrees, diplomas and the like are education, "personal", "side"
+    and "hobby" projects are projects, and everything else is work.
 
     Parameters
     ----------
@@ -261,6 +259,8 @@ def experience_kind(experience: Experience) -> ExperienceKind:
     ExperienceKind
         Its kind.
     """
+    if experience.kind:
+        return experience.kind
     if _EDUCATION.search(experience.title):
         return ExperienceKind.EDUCATION
     if _PERSONAL.search(f"{experience.title} {experience.organisation}"):
@@ -282,7 +282,7 @@ def counts_as_work(experience: Experience) -> bool:
     Returns
     -------
     bool
-        True if it looks like work.
+        True if it is work.
     """
     return experience_kind(experience) == ExperienceKind.WORK
 

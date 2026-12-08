@@ -171,8 +171,8 @@ class CandidateExperience(Experience):
     Parameters
     ----------
     kind : ExperienceKind
-        Work, education or a personal project (see `experience_kind`). Derived
-        from the title and organisation, not stored.
+        Work, education or a personal project: the stored kind, or the guess from
+        the title and organisation if none is stored (see `experience_kind`).
     """
 
     kind: ExperienceKind = ExperienceKind.WORK
@@ -286,11 +286,10 @@ class ExperienceEdit(BaseModel):
     evidence : list of str
         The quotes behind it, as "source: quote" lines. Shown only; ignored when
         the form is sent back.
-    kind : ExperienceKind
-        Work, education or a personal project, as the stored entry reads. For an
-        existing entry it is shown only and ignored when the form is sent back; for
-        an added one it is what the candidate chose, and the review is refused if
-        the title reads as another kind.
+    kind : ExperienceKind or None
+        Work, education or a personal project. The form is sent with each entry's
+        kind (see `experience_kind`), and what comes back is stored. None leaves
+        an existing entry's as it is, and an added one's to be guessed.
     track_record : list of str or None
         What the role shows they have done (`unapply.track_record`). Sent back, it
         replaces the role's list; None leaves it as it is.
@@ -307,7 +306,7 @@ class ExperienceEdit(BaseModel):
     end: str | None = None
     summary: str = ""
     evidence: list[str] = Field(default_factory=list)
-    kind: ExperienceKind = ExperienceKind.WORK
+    kind: ExperienceKind | None = None
     track_record: list[str] | None = None
     documents: list[str] = Field(default_factory=list)
 

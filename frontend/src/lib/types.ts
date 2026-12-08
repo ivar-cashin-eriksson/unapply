@@ -141,7 +141,7 @@ export interface ExperienceEdit {
   summary: string
   /** "source: quote" lines; shown only. */
   evidence: string[]
-  /** Shown only, except for an added entry: then the kind the candidate chose. */
+  /** Work, education or a project; the candidate can change it. Only work counts as experience. */
   kind: ExperienceKind
   /** What the role shows they have done, such as "people management". */
   track_record?: string[]

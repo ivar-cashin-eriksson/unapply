@@ -37,6 +37,7 @@ from unapply.schemas import (
     Criterion,
     CriterionScore,
     Experience,
+    ExperienceKind,
     Job,
     Match,
     PersonalNote,
@@ -185,6 +186,16 @@ def test_profiles_load_back_equal(repo, john, step):
     repo.save_profile("john-doe", john[step], step)
     assert repo.profile("john-doe") == john[step]
     assert repo.profile_by_id(john[step].id) == john[step]
+
+
+def test_an_experiences_kind_round_trips(repo, john):
+    first, *rest = john["extracted"].experiences
+    chosen = first.model_copy(update={"kind": ExperienceKind.PROJECT})
+    profile = john["extracted"].model_copy(update={"experiences": [chosen, *rest]})
+    repo.create_candidate("john-doe", demo=True)
+    repo.save_profile("john-doe", profile, "extracted")
+    loaded = repo.profile("john-doe").experiences
+    assert [x.kind for x in loaded] == [ExperienceKind.PROJECT] + [None] * len(rest)
 
 
 def test_a_suggested_notes_quotes_round_trip(repo, john):
