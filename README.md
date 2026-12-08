@@ -129,7 +129,9 @@ npm run dev                   # http://localhost:5173
   cover letter, files or both, or declines. Once an employer reveals them, the two
   can **message** each other on the listing: one thread per job, newest at the
   bottom, with unread counts on the board's cards (no email or push
-  notifications). On their profile, candidates give the
+  notifications). Their profile sums itself up in numbers,
+  with a spider chart of their average own level in each skill area. There,
+  candidates also give the
   name and contact details an employer sees only once they reveal them. Their
   **dashboard** sums up their own profile: skills by area (the taxonomy's
   categories) with their own levels and how many quotes from their material

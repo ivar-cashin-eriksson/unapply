@@ -759,7 +759,7 @@ describe('profile', () => {
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
   })
 
-  it('sums the profile up in numbers and charts its skills by area', async () => {
+  it('sums the profile up in numbers and charts the level by area', async () => {
     vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
     vi.spyOn(api, 'profile').mockResolvedValue(profile())
     renderApp('/candidates/john-doe/profile')
@@ -771,17 +771,17 @@ describe('profile', () => {
     expect(stats).toHaveTextContent('Experience11 work')
     expect(stats).toHaveTextContent('Awards and certifications0')
 
-    const areas = screen.getByRole('region', { name: 'Skills by area' })
-    expect(within(areas).getByRole('img', { name: /Technology 2, Method 1, Domain 0/ })).toBeInTheDocument()
+    const areas = screen.getByRole('region', { name: 'Your level by area' })
+    expect(within(areas).getByRole('img', { name: /Technology 4, Method 5, Domain no level/ })).toBeInTheDocument()
     expect(within(areas).getByTestId('shape-areas')).toBeInTheDocument()
     const rows = within(areas).getAllByRole('row').slice(1)
     expect(rows.map((r) => r.textContent)).toEqual([
-      'Technology21',
-      'Method11',
-      'Domain00',
-      'Soft skill00',
-      'Language00',
-      'Certification00',
+      'Technology421',
+      'Method511',
+      'Domain–00',
+      'Soft skill–00',
+      'Language–00',
+      'Certification–00',
     ])
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
   })
