@@ -228,11 +228,12 @@ def test_review_refuses_an_experience_that_ends_first(client):
 def test_upload_list_and_remove_material(client):
     ok(client.post("/candidates", json={"name": "jane"}), 201)
     files = ok(upload_john(client), 201)
-    assert [f["name"] for f in files] == ["cv.md", "notes.md"]
+    assert [f["name"] for f in files] == ["cv.md", "notes.md", "psm_certificate.md"]
     assert all(f["size"] > 0 for f in files)
     assert ok(client.get("/candidates/jane"))["material"] == files
     ok(client.delete("/candidates/jane/material/notes.md"), 204)
-    assert [f["name"] for f in ok(client.get("/candidates/jane/material"))] == ["cv.md"]
+    left = ok(client.get("/candidates/jane/material"))
+    assert [f["name"] for f in left] == ["cv.md", "psm_certificate.md"]
     assert client.delete("/candidates/jane/material/notes.md").status_code == 404
 
 
@@ -280,6 +281,7 @@ def test_every_upload_is_read_even_a_readme_and_removed_files_are_not(client, fa
     assert sorted(s["uri"].rsplit("/", 1)[-1] for s in profile["sources"]) == [
         "README.md",
         "cv.md",
+        "psm_certificate.md",
     ]
 
 
@@ -499,7 +501,11 @@ def test_john_doe_demo_journey(client, fake):
     name = created["name"]
     assert name == "john-doe-demo"
     assert created["demo"] is True
-    assert [f["name"] for f in created["material"]] == ["cv.md", "notes.md"]
+    assert [f["name"] for f in created["material"]] == [
+        "cv.md",
+        "notes.md",
+        "psm_certificate.md",
+    ]
     assert ok(client.post("/demos/candidate"), 201)["name"] == "john-doe-demo-2"
 
     extraction = ok(client.post(f"/candidates/{name}/extract"))
@@ -666,6 +672,11 @@ def test_review_adds_edits_and_removes_achievements(client):
     name = demo_candidate(client)
     ok(client.post(f"/candidates/{name}/extract"))
     review = ok(client.get(f"/candidates/{name}/review"))
+    # Take out the two John's material gives, to start from none.
+    for a in review["achievements"]:
+        a["keep"] = False
+    ok(client.put(f"/candidates/{name}/review", json=review))
+    review = ok(client.get(f"/candidates/{name}/review"))
     assert review["achievements"] == []
     review["achievements"] = [
         {
@@ -707,6 +718,15 @@ def test_review_adds_edits_and_removes_achievements(client):
 def test_review_adds_edits_and_removes_personal_notes(client):
     name = demo_candidate(client)
     ok(client.post(f"/candidates/{name}/extract"))
+    review = ok(client.get(f"/candidates/{name}/review"))
+    # The two suggested from John's interests are taken out, to start from none.
+    assert [n["text"] for n in review["personal_notes"]] == [
+        "I cycle long distances at weekends",
+        "I bake sourdough bread",
+    ]
+    for n in review["personal_notes"]:
+        n["keep"] = False
+    ok(client.put(f"/candidates/{name}/review", json=review))
     review = ok(client.get(f"/candidates/{name}/review"))
     assert review["personal_notes"] == []
     review["personal_notes"] = [
@@ -1027,7 +1047,7 @@ def test_match_the_demos_with_both_scorers_for_free(client, fake):
     assert baseline["scorer"] == "baseline"
     (ranked,) = baseline["candidates"]
     assert (ranked["rank"], ranked["model"]) == (1, "baseline-v1")
-    assert ranked["total"] == pytest.approx(0.76, abs=0.005)
+    assert ranked["total"] == pytest.approx(0.82, abs=0.005)
     assert ranked["passed_hard_filters"] is True
     assert [f["outcome"] for f in ranked["hard_filters"]] == ["pass"] * 4
     assert len(ranked["criterion_scores"]) == 10

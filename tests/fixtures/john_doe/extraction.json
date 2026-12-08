@@ -1,5 +1,5 @@
 {
-  "model": "claude-opus-5-5",
+  "model": "hand-written placeholder, not a model answer: re-record with --record",
   "answer": {
     "headline": "Data scientist with six years of experience in retail and logistics analytics, focused on forecasting, pricing models and A/B testing",
     "experiences": [
@@ -42,6 +42,10 @@
             "source": "S1",
             "quote": "Mentor two junior data scientists and run the team's monthly code review session."
           }
+        ],
+        "track_record": [
+          "mentoring",
+          "retail"
         ]
       },
       {
@@ -78,6 +82,9 @@
             "source": "S1",
             "quote": "Built Tableau dashboards on delivery performance used by 40 regional managers."
           }
+        ],
+        "track_record": [
+          "logistics"
         ]
       },
       {
@@ -96,6 +103,9 @@
             "source": "S1",
             "quote": "Wrote SQL queries and Excel reports for the operations team."
           }
+        ],
+        "track_record": [
+          "logistics"
         ]
       },
       {
@@ -118,7 +128,8 @@
             "source": "S1",
             "quote": "parcel volumes with gradient boosting"
           }
-        ]
+        ],
+        "track_record": []
       },
       {
         "title": "BSc in Economics",
@@ -134,7 +145,8 @@
             "source": "S1",
             "quote": "BSc in Economics, Jutland School of Economics, 2014 to 2017."
           }
-        ]
+        ],
+        "track_record": []
       },
       {
         "title": "Bike-share availability prediction app (personal project)",
@@ -157,7 +169,8 @@
             "source": "S2",
             "quote": "Copenhagen from open data. I deployed it with Docker on a small cloud server."
           }
-        ]
+        ],
+        "track_record": []
       },
       {
         "title": "Open-source contributor",
@@ -175,7 +188,8 @@
             "source": "S2",
             "quote": "I have contributed documentation fixes to an open-source time series forecasting library."
           }
-        ]
+        ],
+        "track_record": []
       }
     ],
     "skills": [
@@ -728,6 +742,56 @@
       ],
       "work_permits": [],
       "dealbreakers": []
-    }
+    },
+    "achievements": [
+      {
+        "kind": "certification",
+        "name": "Professional Scrum Master I",
+        "issuer": "Scrum.org",
+        "received": "2023-04",
+        "description": "",
+        "evidence": [
+          {
+            "source": "S1",
+            "quote": "Professional Scrum Master I (PSM I), Scrum.org, 2023-04."
+          }
+        ]
+      },
+      {
+        "kind": "award",
+        "name": "Employee of the Year",
+        "issuer": "Kestrel Logistics ApS",
+        "received": "2020",
+        "description": "For automating the weekly reporting.",
+        "evidence": [
+          {
+            "source": "S1",
+            "quote": "Employee of the Year, Kestrel Logistics ApS, 2020, for automating the weekly reporting."
+          }
+        ]
+      }
+    ],
+    "personal_notes": [
+      {
+        "kind": "interest",
+        "text": "I cycle long distances at weekends",
+        "evidence": [
+          {
+            "source": "S1",
+            "quote": "I cycle long distances at weekends"
+          }
+        ]
+      },
+      {
+        "kind": "interest",
+        "text": "I bake sourdough bread",
+        "evidence": [
+          {
+            "source": "S1",
+            "quote": "I bake sourdough bread"
+          }
+        ]
+      }
+    ]
   }
 }

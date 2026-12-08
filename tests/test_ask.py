@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from unapply import cli
 from unapply.api.app import create_app
+from unapply.app.demo import john_profile
 from unapply.db.engine import database_url, init_db
 from unapply.db.repository import Repository
 from unapply.evaluation.pool import DEFAULT_POOL, load_pool
@@ -164,6 +165,17 @@ def test_the_demo_questions_replay_and_cite_only_real_quotes(pool):
     assert found == 6
     assert len(demo_questions("astrid-holm")) == 2
     assert demo_questions("clara-jensen") == {} and demo_questions(None) == {}
+
+
+def test_john_does_demo_questions_replay_and_cite_only_real_quotes():
+    questions = demo_questions("john_doe")
+    assert len(questions) == 2
+    profile = john_profile()
+    for question, path in questions.items():
+        answer = ask_candidate(profile, question, ReplayLLM(path))
+        assert answer.problems == [], question
+        assert answer.model.startswith("replay:hand-written placeholder")
+        assert answer.evidence, question
 
 
 def test_a_demo_question_is_matched_ignoring_case_and_spaces():

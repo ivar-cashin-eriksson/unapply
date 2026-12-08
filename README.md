@@ -189,7 +189,11 @@ npm run dev                   # http://localhost:5173
   shortlist demo" (Fjord Grocery with its rubric approved and the 12 synthetic
   candidates of `tests/fixtures/pool`) replay recorded answers, so they cost
   nothing. On the job board, "Add the demo jobs" posts eleven invented jobs
-  (`tests/fixtures/jobs`, listed in `board.yaml`) with the pool connected to each. A real candidate or job needs paid model calls,
+  (`tests/fixtures/jobs`, listed in `board.yaml`) with the pool connected to each.
+  John's material also has a certification with its certificate attached, an award,
+  interests and track records, and an employer who reveals him can ask the demo
+  questions about him.
+  A real candidate or job needs paid model calls,
   which the frontend never asks for: they work only if the API runs with
   `UNAPPLY_ALLOW_API_CALLS=1`.
 

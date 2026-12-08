@@ -60,6 +60,10 @@ add_skills:
     level: 3
     note: Used Looker daily for two years before Nordlys Retail moved to Tableau.
 
+# Files in his material that back an award or certification, by its name.
+attach_documents:
+  Professional Scrum Master I: [psm_certificate.md]
+
 preferences:
   locations: [Copenhagen]
   work_modes: [hybrid]

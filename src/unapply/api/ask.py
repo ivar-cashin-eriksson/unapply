@@ -21,6 +21,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from unapply.api.deps import AllowAPI, Context, Ctx
 from unapply.api.models import AskOptions, QuestionForm
+from unapply.app import demo
 from unapply.jobs.ask import (
     BadQuestion,
     CandidateAnswer,
@@ -47,8 +48,8 @@ router = APIRouter(tags=["ask"])
 def ask_options(job: str, profile_id: UUID, ctx: Ctx) -> AskOptions:
     """List the free demo questions for a revealed candidate. 404 before the reveal."""
     candidate = _revealed(ctx, job, profile_id, status.HTTP_404_NOT_FOUND)
-    pool = ctx.repo.settings(candidate).get("pool")
-    return AskOptions(suggested=list(demo_questions(pool)))
+    folder = _fixture(ctx.repo.settings(candidate))
+    return AskOptions(suggested=list(demo_questions(folder)))
 
 
 @router.post("/jobs/{job}/candidates/{profile_id}/ask")
@@ -72,7 +73,7 @@ def ask(
     except BadQuestion as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from e
     settings = ctx.repo.settings(candidate)
-    llm = _model(ctx, settings.get("pool"), question, allow_api)
+    llm = _model(ctx, _fixture(settings), question, allow_api)
     names = [settings["github"]] if settings.get("github") else []
     return ask_candidate(
         ctx.repo.profile(candidate), question, llm, body.history, names
@@ -93,15 +94,24 @@ def _revealed(
         raise HTTPException(before, str(e)) from e
 
 
-def _model(ctx: Context, pool: str | None, question: str, allow: bool) -> StructuredLLM:
+def _fixture(settings: dict) -> str | None:
+    """Name a demo candidate's fixture folder; None for a real candidate."""
+    if settings.get("pool"):
+        return settings["pool"]
+    return demo.FIXTURE.name if settings.get("demo") else None
+
+
+def _model(
+    ctx: Context, folder: str | None, question: str, allow: bool
+) -> StructuredLLM:
     """Replay a demo question's stand-in, else Claude if paid calls are allowed."""
-    recording = demo_recording(pool, question)
+    recording = demo_recording(folder, question)
     if recording is not None:
         return ReplayLLM(recording)
     if not (allow or api_calls_allowed()):
         hint = (
             " Pick one of the suggested demo questions to ask for free."
-            if (demo_questions(pool))
+            if demo_questions(folder)
             else ""
         )
         raise APICallsDisabled(

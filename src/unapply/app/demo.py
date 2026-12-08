@@ -14,7 +14,7 @@ from typing import Any
 import yaml
 
 from unapply.llm import ReplayLLM
-from unapply.review import export_review_sheet
+from unapply.review import apply_review_sheet, export_review_sheet
 from unapply.schemas import Profile, SourceKind
 from unapply.workspace import Workspace, jobs_dir
 
@@ -163,10 +163,29 @@ def edit_review_sheet(sheet_text: str, edits: dict[str, Any]) -> tuple[str, list
     for x in sheet["experiences"]:
         if any(x["title"].startswith(t) for t in edits["remove_experiences"]):
             x["keep"] = False
+    for a in sheet.get("achievements") or []:
+        if files := edits.get("attach_documents", {}).get(a["name"]):
+            a["documents"] = files
     sheet["preferences"].update(edits["preferences"])
     sheet["add_skills"] = edits["add_skills"]
     sheet["approve"] = True
     return yaml.safe_dump(sheet, allow_unicode=True, sort_keys=False), missing
+
+
+def john_profile() -> Profile:
+    """John's profile as the demo leaves it after the review, from the recordings.
+
+    Returns
+    -------
+    Profile
+        His extracted draft with his review applied.
+    """
+    # Imported here, as ingestion isn't needed to run the demo itself.
+    from unapply.ingest.documents import load_path
+    from unapply.ingest.extract import extract_profile
+
+    draft = extract_profile(load_path(FIXTURE / "material"), demo_llm("extract"))
+    return apply_review_sheet(draft.profile, john_review_sheet(draft.profile))
 
 
 def john_review_sheet(profile: Profile) -> str:

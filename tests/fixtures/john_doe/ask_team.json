@@ -1,0 +1,10 @@
+{
+  "model": "hand-written placeholder, not a model answer: re-record with --record",
+  "answer": {
+    "answered": false,
+    "answer": "Nothing in the material says they have managed a team as a line manager. The closest is that they mentor two junior data scientists and run the team's monthly code review session.",
+    "evidence": [
+      "E5"
+    ]
+  }
+}

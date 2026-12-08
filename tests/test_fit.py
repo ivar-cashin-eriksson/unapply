@@ -263,7 +263,7 @@ def test_fit_before_connecting(client, repo):
         "connected": False,
         "place": None,
     }
-    assert by_job["board-kloevermark-supermarkets"]["band"] == "low"
+    assert by_job["board-kloevermark-supermarkets"]["band"] == "partial"
     assert by_job["board-ravnekaer-mobility"]["band"] == "good"
     assert by_job["board-havnelys-logistics"]["band"] == "partial"
     assert [m["label"] for m in by_job["board-kaveri-retail"]["missed"]] == [
@@ -435,7 +435,7 @@ def test_the_board_by_fit_in_johns_demo(client):
     for b in BAND_ORDER:
         assert names(fit=b) == [n for n in board if by_job[n]["band"] == b]
     assert names(fit="strong")[0] == FJORD
-    assert "board-kloevermark-supermarkets" in names(fit="low")
+    assert "board-kloevermark-supermarkets" in names(fit="partial")
     unmet = names(fit="not_met")
     assert "board-kaveri-retail" in unmet
     assert unmet == [n for n in board if by_job[n]["missed"]]

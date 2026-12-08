@@ -118,7 +118,7 @@
         "confidence": 0.3,
         "rationale": "The only evidence is the candidate's own statement of deploying two model services on a client's cluster with help from their platform team, and nothing in the documents backs it. Documented, independent use would raise both level and confidence.",
         "evidence": [
-          "E27"
+          "E29"
         ]
       },
       {
@@ -146,7 +146,7 @@
         "confidence": 0.25,
         "rationale": "The only evidence is the candidate's own statement of daily use for two years, with nothing in the CV behind it. The CV also links Tableau to Kestrel rather than Nordlys. Documented Looker work would raise confidence.",
         "evidence": [
-          "E28"
+          "E30"
         ]
       },
       {

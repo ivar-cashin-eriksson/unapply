@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from unapply.app.demo import edit_review_sheet
 from unapply.cli import main
 from unapply.schemas import Profile, SkillLevel, SourceKind
 
@@ -36,25 +37,6 @@ def out(tmp_path):
     ):
         (folder / name).unlink(missing_ok=True)
     return folder
-
-
-def edit_sheet(sheet_text: str, edits: dict) -> tuple[str, list[str]]:
-    """Make John's edits to an exported sheet; return it and the names not found."""
-    sheet = yaml.safe_load(sheet_text)
-    names = {s["name"] for s in sheet["skills"]}
-    missing = [n for n in [*edits["levels"], *edits["remove_skills"]] if n not in names]
-    for skill in sheet["skills"]:
-        if skill["name"] in edits["levels"]:
-            skill["level"] = edits["levels"][skill["name"]]
-        if skill["name"] in edits["remove_skills"]:
-            skill["keep"] = False
-    for x in sheet["experiences"]:
-        if any(x["title"].startswith(t) for t in edits["remove_experiences"]):
-            x["keep"] = False
-    sheet["preferences"].update(edits["preferences"])
-    sheet["add_skills"] = edits["add_skills"]
-    sheet["approve"] = True
-    return yaml.safe_dump(sheet, allow_unicode=True, sort_keys=False), missing
 
 
 def run(*args: object) -> int:
@@ -90,13 +72,13 @@ def test_john_doe_from_material_to_estimated_profile(out, capsys):
 
     # 3. He edits it, first with a typo, which is rejected and names the skill.
     exported = sheet.read_text(encoding="utf-8")
-    edited, missing = edit_sheet(exported, edits)
+    edited, missing = edit_review_sheet(exported, edits)
     if LIVE and missing:
         print(f"live extraction named these differently, not edited: {missing}")
     else:
         assert missing == []
     typo = {**edits, "levels": {**edits["levels"], "python": 6}}
-    sheet.write_text(edit_sheet(exported, typo)[0], encoding="utf-8")
+    sheet.write_text(edit_review_sheet(exported, typo)[0], encoding="utf-8")
     capsys.readouterr()
     assert run("review", "apply", draft, sheet, "--out", reviewed) == 2
     assert 'skills "python" level' in capsys.readouterr().err

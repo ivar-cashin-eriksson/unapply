@@ -46,3 +46,12 @@ online course in deep learning with PyTorch.
 ## Languages
 
 Danish (native), English (fluent), German (basic).
+
+## Certifications and awards
+
+- Professional Scrum Master I (PSM I), Scrum.org, 2023-04.
+- Employee of the Year, Kestrel Logistics ApS, 2020, for automating the weekly reporting.
+
+## Interests
+
+I cycle long distances at weekends, and I bake sourdough bread.

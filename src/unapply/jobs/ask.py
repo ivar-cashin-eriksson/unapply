@@ -28,7 +28,7 @@ from xml.sax.saxutils import escape, quoteattr
 import yaml
 from pydantic import BaseModel, Field
 
-from unapply.app.demo import FIXTURES
+from unapply.app.demo import FIXTURE, FIXTURES
 from unapply.dates import format_partial_date
 from unapply.jobs.hiring import HiringError, candidate_on_job
 from unapply.llm import StructuredLLM
@@ -42,7 +42,7 @@ MAX_QUESTION_CHARS = 500
 # Earlier turns sent back by the page, so follow-ups have their context.
 MAX_HISTORY = 10
 MAX_TURN_ANSWER_CHARS = 4000
-# Demo questions and their stand-in answers for the synthetic pool.
+# Demo questions and their stand-in answers for John Doe and the synthetic pool.
 POOL = FIXTURES / "pool"
 DEMO_QUESTIONS = POOL / "questions.yaml"
 
@@ -387,14 +387,14 @@ def check_answer(
     )
 
 
-def demo_questions(pool_name: str | None) -> dict[str, Path]:
-    """List the demo questions with a stand-in answer for a pool candidate.
+def demo_questions(candidate: str | None) -> dict[str, Path]:
+    """List the demo questions with a stand-in answer for a demo candidate.
 
     Parameters
     ----------
-    pool_name : str or None
-        The candidate's folder in the synthetic pool (their `pool` setting), or
-        None for anyone else, who has none.
+    candidate : str or None
+        The candidate's fixture folder: "john_doe", or one in the synthetic pool
+        (their `pool` setting). None for anyone else, who has none.
 
     Returns
     -------
@@ -403,24 +403,25 @@ def demo_questions(pool_name: str | None) -> dict[str, Path]:
         `tests/fixtures/pool/questions.yaml`; only those recorded for this
         candidate.
     """
-    if not pool_name or not DEMO_QUESTIONS.is_file():
+    if not candidate or not DEMO_QUESTIONS.is_file():
         return {}
     spec = yaml.safe_load(DEMO_QUESTIONS.read_text(encoding="utf-8")) or {}
+    folder = FIXTURE if candidate == FIXTURE.name else POOL / candidate
     found = {}
     for q in spec.get("questions", []):
-        path = POOL / pool_name / f"ask_{q['id']}.json"
+        path = folder / f"ask_{q['id']}.json"
         if path.is_file():
             found[q["text"]] = path
     return found
 
 
-def demo_recording(pool_name: str | None, question: str) -> Path | None:
+def demo_recording(candidate: str | None, question: str) -> Path | None:
     """Find the stand-in answer to a demo question, matched ignoring case and spaces.
 
     Parameters
     ----------
-    pool_name : str or None
-        The candidate's folder in the synthetic pool, or None.
+    candidate : str or None
+        The candidate's fixture folder, as for `demo_questions`.
     question : str
         The question asked.
 
@@ -430,7 +431,7 @@ def demo_recording(pool_name: str | None, question: str) -> Path | None:
         The recording to replay, or None if the question isn't a recorded one.
     """
     wanted = _normal(question)
-    for text, path in demo_questions(pool_name).items():
+    for text, path in demo_questions(candidate).items():
         if _normal(text) == wanted:
             return path
     return None
