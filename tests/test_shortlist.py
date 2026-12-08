@@ -27,6 +27,7 @@ from unapply.evaluation.pool import (
 )
 from unapply.matching import own_and_estimated
 from unapply.matching.audit import AuditKind, check_ranking
+from unapply.matching.levels import infer_level, skill_levels
 from unapply.matching.shortlist import (
     ADJECTIVES,
     ALIASES,
@@ -38,9 +39,7 @@ from unapply.matching.shortlist import (
     chart_skills,
     identities,
     identity,
-    infer_level,
     rubric_skills,
-    skill_levels,
 )
 from unapply.schemas import (
     Criterion,

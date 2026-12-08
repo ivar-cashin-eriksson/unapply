@@ -47,7 +47,7 @@ from unapply.matching.audit import (
     match_entry,
     reproduce_ranking,
 )
-from unapply.matching.baseline import RELATED_FACTOR, level
+from unapply.matching.baseline import INFERRED_FACTOR, RELATED_FACTOR, level
 from unapply.matching.filters import (
     ExperienceKind,
     Outcome,
@@ -564,9 +564,14 @@ def test_baseline_counts_related_skills_through_the_taxonomy():
     assert sql.score == RELATED_FACTOR
     assert "5 in dbt" in sql.rationale
     assert "asks for 4 in sql, so a related skill counts for less" in sql.rationale
-    # Not the other way round: SQL isn't evidence of dbt.
+    # Not the other way round: SQL isn't evidence of dbt. With an estimate, dbt is
+    # only inferred from it (3, of the 4 asked for), which counts for less.
     reverse = _with_skills(("sql", 4, 4, 1.0))
-    assert scorer.score_criterion(reverse, _criterion("dbt", 4)).score == 0.0
+    inferred = scorer.score_criterion(reverse, _criterion("dbt", 4))
+    assert inferred.score == round((3 / 4) ** 2 * INFERRED_FACTOR, 2)
+    assert "inferred as 3 out of 5 from sql" in inferred.rationale
+    unestimated = _with_skills(("sql", 4, None, 0.0))
+    assert scorer.score_criterion(unestimated, _criterion("dbt", 4)).score == 0.0
     # The skill itself wins when it scores higher.
     both = _with_skills(("dbt", 4, 4, 1.0), ("sql", 4, 4, 1.0))
     assert scorer.score_criterion(both, _criterion("sql", 4)).score == 1.0
@@ -1220,3 +1225,57 @@ def test_audit_command_lists_and_checks_rankings(pool, capsys):
     assert main(["audit", "fjord"]) == 1
     assert "NOT REPRODUCED" in capsys.readouterr().out
     assert main(["audit", "nothing"]) == 2
+
+
+def test_baseline_counts_an_inferred_level_for_less_than_evidence():
+    profile = _with_skills(("python", None, 5, 0.8), ("spark", None, 4, 0.8))
+    score = BaselineScorer().score_criterion(profile, _criterion("pyspark"))
+    # Inferred 3 (the weaker parent minus one) meets the 3 asked for.
+    assert score.score == INFERRED_FACTOR < RELATED_FACTOR
+    assert score.rationale == (
+        "No pyspark in their profile; inferred as 3 out of 5 from python and spark. "
+        "The job asks for 3, and an inferred level counts for less. At least 2 quotes "
+        "from their documents back each skill it is inferred from."
+    )
+    assert set(score.evidence_ids) == {e.id for e in profile.evidence}
+
+
+def test_the_least_backed_parent_limits_an_inferred_score():
+    profile = _with_skills(("python", None, 4, 0.8), ("spark", None, 4, 0.8))
+    profile.skills[1].evidence_ids = []
+    profile.skills[1].estimate.evidence_ids = []
+    score = BaselineScorer().score_criterion(profile, _criterion("pyspark"))
+    assert score.score == pytest.approx(INFERRED_FACTOR * 0.5)
+    assert "don't back all of what it is inferred from" in score.rationale
+
+
+def test_own_levels_alone_never_count_an_inferred_level():
+    # The job board's fit band, which candidates see, rests on this score.
+    profile = _with_skills(("python", 5, 5, 0.8), ("spark", 5, 5, 0.8))
+    criterion = _criterion("pyspark")
+    own = BaselineScorer(levels="own").score_criterion(profile, criterion)
+    assert (own.score, own.evidence_ids) == (0.0, [])
+    estimated = BaselineScorer(levels="estimated").score_criterion(profile, criterion)
+    assert estimated.score == INFERRED_FACTOR
+
+
+def test_the_skill_itself_is_scored_rather_than_inferred():
+    profile = _with_skills(
+        ("python", None, 5, 0.8), ("spark", None, 5, 0.8), ("pyspark", None, 1, 0.8)
+    )
+    score = BaselineScorer().score_criterion(profile, _criterion("pyspark"))
+    assert score.score == pytest.approx(1 / 9, abs=0.005)
+    assert "inferred" not in score.rationale
+
+
+def test_the_llm_scorer_is_told_what_is_inferred_for_the_rubric():
+    profile = _with_skills(("python", None, 5, 0.8), ("spark", None, 4, 0.8))
+    rubric = Rubric(criteria=[_criterion("pyspark"), _criterion("python")])
+    prompt = render_match_prompt(profile, rubric)[0]
+    assert (
+        '<inferred skill="pyspark" level="3" confidence="0.40" '
+        'from="python, spark" evidence="E1 E2"/>'
+    ) in prompt
+    assert prompt.count("<inferred ") == 1
+    only_python = Rubric(criteria=[_criterion("python")])
+    assert "<inferred" not in render_match_prompt(profile, only_python)[0]

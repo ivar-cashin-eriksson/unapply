@@ -38,8 +38,11 @@ arithmetic above.
 
 Criteria that name neither are not scored: the baseline can't read them. `Match.total` then averages over the others.
 
-The levels the shortlist infers from a skill's parents (`shortlist.infer_level`) are
-only shown to employers; no scorer counts them.
+With neither the skill, a related one nor a certification, a level **inferred** from
+the skills it builds on (`levels.infer_level`: pyspark from python and spark) counts
+for INFERRED_FACTOR, with the evidence factor of the least backed of those skills.
+It is inferred from estimates, so `levels="own"` never counts it: the job board's
+fit band, which candidates see, rests on their own levels alone.
 
 With `levels="own"` or `levels="estimated"` it uses only one of the two levels, so
 the shortlist can show a candidate's score on their own rating beside their score
@@ -50,10 +53,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal
 from uuid import UUID
 
 from unapply.matching.filters import years_spanned
+from unapply.matching.levels import (
+    LEVELS,
+    Levels,
+    infer_level,
+    inferred_parents,
+    level,
+    skill_evidence,
+)
 from unapply.matching.scoring import ScoringResult
 from unapply.schemas import (
     Achievement,
@@ -78,13 +88,12 @@ DEFAULT_MIN_LEVEL = SkillLevel.WORKING
 EVIDENCE_FACTORS = (0.5, 0.9, 1.0)
 # Evidence for a related skill ("dbt" for "sql") counts for less than direct evidence.
 RELATED_FACTOR = 0.75
+# An inferred level is a guess with no evidence for the skill itself, so it counts
+# for less than a related skill.
+INFERRED_FACTOR = 0.5
 # The level a certification counts as for its skill: it shows a passed exam, so it
 # meets "experience with X" but not "advanced X" on its own.
 CERTIFICATION_LEVEL = SkillLevel.WORKING
-
-# Which levels the baseline uses: both, blended by the estimate's confidence, or one.
-Levels = Literal["blend", "own", "estimated"]
-LEVELS: tuple[Levels, ...] = ("blend", "own", "estimated")
 
 
 class BaselineScorer:
@@ -164,7 +173,8 @@ class BaselineScorer:
         -------
         CriterionScore
             The best score of the skill itself and the skills whose evidence counts
-            for it, with the evidence it rests on.
+            for it, with the evidence it rests on. Without any, the score of an
+            inferred level, if there is one.
         """
         wanted = self.taxonomy.canonical(criterion.skill or "")
         need = int(criterion.min_level or DEFAULT_MIN_LEVEL)
@@ -199,6 +209,12 @@ class BaselineScorer:
                 evidence_ids=list(entry.evidence_ids),
             )
         if best is None:
+            if self.levels != "own":
+                inferred = self._score_inferred(
+                    profile, criterion, wanted, need, documents
+                )
+                if inferred is not None:
+                    return inferred
             return CriterionScore(
                 criterion_id=criterion.id,
                 score=0.0,
@@ -209,7 +225,7 @@ class BaselineScorer:
             criterion_id=criterion.id,
             score=round(score, 2),
             rationale=_rationale(skill, wanted, need, direct, documents, self.levels),
-            evidence_ids=_evidence(skill),
+            evidence_ids=skill_evidence(skill),
         )
 
     def score_experience(
@@ -259,6 +275,39 @@ class BaselineScorer:
             score=round(fit * factor, 2),
             rationale=f"{held}{asked} {_quotes(n)}",
             evidence_ids=ids,
+        )
+
+    def _score_inferred(
+        self,
+        profile: Profile,
+        criterion: Criterion,
+        wanted: str,
+        need: int,
+        documents: set[UUID],
+    ) -> CriterionScore | None:
+        """Score a skill from the level inferred for it, or None if there is none."""
+        inferred = infer_level(profile, wanted, self.taxonomy)
+        if inferred.estimated_level is None:
+            return None
+        parents = inferred_parents(profile, inferred, self.taxonomy)
+        score = (
+            _fit(float(inferred.estimated_level), need)
+            * min(_evidence_factor(s, documents) for s in parents)
+            * INFERRED_FACTOR
+        )
+        return CriterionScore(
+            criterion_id=criterion.id,
+            score=round(score, 2),
+            rationale=_inferred_rationale(
+                wanted,
+                int(inferred.estimated_level),
+                inferred.inferred_from or [],
+                need,
+                min(sum(i in documents for i in skill_evidence(s)) for s in parents),
+            ),
+            evidence_ids=list(
+                dict.fromkeys(i for s in parents for i in skill_evidence(s))
+            ),
         )
 
     def _best_certification(
@@ -354,37 +403,6 @@ def held_experience(
     return HeldExperience(roles=roles, years=years_spanned(roles, today))
 
 
-def level(skill: Skill, levels: Levels = "blend") -> float:
-    """Work out the level the baseline uses for a skill.
-
-    Parameters
-    ----------
-    skill : Skill
-        The candidate's skill.
-    levels : {"blend", "own", "estimated"}, optional
-        Which levels to use, by default both.
-
-    Returns
-    -------
-    float
-        From 1 to 5. "blend": the estimate and the candidate's own level weighted
-        by the estimate's confidence, either alone if only one is there. "own"
-        or "estimated": only that level. 1 (aware) if the level used is missing.
-    """
-    own = int(skill.self_level) if skill.self_level else None
-    if levels == "own":
-        return float(own or SkillLevel.AWARE)
-    if levels == "estimated":
-        return float(int(skill.estimate.level) if skill.estimate else SkillLevel.AWARE)
-    if skill.estimate is None:
-        return float(own or SkillLevel.AWARE)
-    estimated = int(skill.estimate.level)
-    if own is None:
-        return float(estimated)
-    c = skill.estimate.confidence
-    return c * estimated + (1 - c) * own
-
-
 def _fit(level: float, need: int) -> float:
     return min(1.0, level / need) ** 2
 
@@ -395,15 +413,8 @@ def _document_evidence(profile: Profile) -> set[UUID]:
     return {e.id for e in profile.evidence if e.source_id not in statements}
 
 
-def _evidence(skill: Skill) -> list[UUID]:
-    ids = list(skill.evidence_ids)
-    if skill.estimate:
-        ids += [i for i in skill.estimate.evidence_ids if i not in ids]
-    return ids
-
-
 def _evidence_factor(skill: Skill, documents: set[UUID]) -> float:
-    n = sum(i in documents for i in _evidence(skill))
+    n = sum(i in documents for i in skill_evidence(skill))
     return EVIDENCE_FACTORS[min(n, len(EVIDENCE_FACTORS) - 1)]
 
 
@@ -440,7 +451,7 @@ def _rationale(
         "own": " Scored on their own rating only.",
         "estimated": " Scored on the estimated level only.",
     }[levels]
-    n = sum(i in documents for i in _evidence(skill))
+    n = sum(i in documents for i in skill_evidence(skill))
     return f"{held} {_asked(wanted, need, direct)} {_quotes(n)}{only}"
 
 
@@ -459,6 +470,27 @@ def _certification_rationale(
         f"Holds a certification in {subject}, which counts as level "
         f"{int(CERTIFICATION_LEVEL)} out of 5. {_asked(wanted, need, direct)} "
         f"{_quotes(n)}"
+    )
+
+
+def _inferred_rationale(
+    wanted: str, inferred: int, parents: list[str], need: int, fewest: int
+) -> str:
+    """Say that a level is inferred and from what, in sentences for an employer.
+
+    `fewest` is the number of document quotes behind the least backed parent.
+    """
+    names = " and ".join([", ".join(parents[:-1]), parents[-1]][len(parents) == 1 :])
+    if not fewest:
+        backing = "Their documents don't back all of what it is inferred from."
+    else:
+        backing = (
+            f"At least {fewest} quote{'s' if fewest != 1 else ''} from their documents "
+            f"back{'s' if fewest == 1 else ''} each skill it is inferred from."
+        )
+    return (
+        f"No {wanted} in their profile; inferred as {inferred} out of 5 from {names}. "
+        f"The job asks for {need}, and an inferred level counts for less. {backing}"
     )
 
 

@@ -19,7 +19,8 @@ from unapply.db.engine import database_url
 from unapply.db.repository import Repository
 from unapply.estimation.claims import summary
 from unapply.estimation.skills import skills_without_estimate
-from unapply.matching.shortlist import rubric_skills, skill_levels
+from unapply.matching.levels import skill_levels
+from unapply.matching.shortlist import rubric_skills
 from unapply.schemas import Profile, SkillLevel
 from unapply.taxonomy import Taxonomy, TaxonomyError, taxonomy_path
 

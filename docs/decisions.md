@@ -132,8 +132,11 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
 - **Inferred skill estimates** (issue #95): for a rubric skill a candidate doesn't
   have, employers see an estimate inferred from the skills it directly builds on
   (all of them estimated; the weakest minus one level, at half the confidence). It is
-  shown as inferred in the shortlist's compare chart and table, never stored, never
-  used to rank, and never shown to candidates.
+  shown as inferred in the shortlist's compare chart and table, never stored and never
+  shown to candidates. It counts in ranking (issue #101), for less than evidence: the
+  baseline scores it at half, with a reason saying what it is inferred from, and the
+  LLM scorer is told it is a guess. Scores on own levels alone, such as the job
+  board's fit band, don't count it.
 - **Draft CVs** (2026-12-04, issue #29): once asked to apply, a candidate can draft a
   CV, both from a plain template and written by a model to suit the job ad, in
   Markdown for now, with skills by name only (no levels) by default. The model gets
