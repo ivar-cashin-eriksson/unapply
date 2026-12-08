@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 
 import { api, ApiError } from '@/lib/api'
 import type { ReviewForm } from '@/lib/types'
@@ -736,6 +736,33 @@ describe('questions', () => {
     expect(edit).toHaveBeenCalledWith('john-doe', 4, 'Daily, in BigQuery.')
     expect(await screen.findByText('Daily, in BigQuery.')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('keeps typed drafts when an earlier answer is edited between waiting questions', async () => {
+    const answered = { id: 4, skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' as const, level: null }
+    const edited = questions({ answered: [{ ...answered, answer: 'Daily, in BigQuery.' }] })
+    vi.spyOn(api, 'editAnswer').mockResolvedValue(edited)
+    const { user } = openQuestions(questions({ answered: [answered] }), ['approved', 'interviewed'])
+    const draft = await screen.findByLabelText(/SQL query/)
+    await user.type(draft, 'A churn model.')
+    // Saving adds a history entry, which loads the questions again.
+    vi.mocked(api.candidate).mockResolvedValue(
+      candidate({ has_profile: true, approved: true, history: ['approved', 'interviewed', 'interviewed'] }),
+    )
+    const reload = vi.mocked(api.questions).mockResolvedValue(edited)
+    reload.mockClear()
+
+    await user.click(screen.getByRole('button', { name: 'Edit your answer about sql' }))
+    await user.clear(screen.getByRole('textbox', { name: 'About SQL?' }))
+    await user.type(screen.getByRole('textbox', { name: 'About SQL?' }), 'Daily, in BigQuery.')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText('Daily, in BigQuery.')).toBeInTheDocument()
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    // The same field, never taken off the page.
+    expect(draft).toBeInTheDocument()
+    expect(draft).toHaveValue('A churn model.')
+    expect(screen.getByRole('button', { name: 'Send 1 answer' })).toBeEnabled()
   })
 
   it('waits for an approved profile', async () => {
