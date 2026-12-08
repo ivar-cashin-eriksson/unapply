@@ -936,6 +936,7 @@ def test_create_and_set_a_job_ad(client, fake):
         "closes_on": None,
         "salary_max": None,
         "salary_currency": None,
+        "links": [],
     }
     assert client.post("/jobs", json={"name": "acme"}).status_code == 409
     assert client.get("/jobs/acme/rubric").status_code == 409
@@ -950,6 +951,7 @@ def test_create_and_set_a_job_ad(client, fake):
         "closes_on": None,
         "salary_max": None,
         "salary_currency": None,
+        "links": [],
     }
     assert ok(client.put("/jobs/acme/ad", json=body))["ad"] == body
     assert ok(client.get("/jobs")) == ["acme"]

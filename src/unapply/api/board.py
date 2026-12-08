@@ -19,6 +19,7 @@ from unapply.api.deps import Context, Ctx
 from unapply.api.hiring import connection
 from unapply.api.models import BoardDemo, Connection
 from unapply.app import demo
+from unapply.app.forms import candidate_view
 from unapply.evaluation.pool import load_pool, store_board
 from unapply.jobs.board import (
     Board,
@@ -27,12 +28,14 @@ from unapply.jobs.board import (
     Seniority,
     connect,
     find_listing,
+    is_connected,
     listings,
     search,
     withdraw,
 )
 from unapply.jobs.fit import BoardSort, Fit, FitFilter, arrange, fit, fits
 from unapply.jobs.outcomes import CandidateJobs, candidate_jobs
+from unapply.jobs.prep import PrepQuestion, prep_questions
 from unapply.schemas import WorkMode
 
 router = APIRouter(tags=["job board"])
@@ -180,6 +183,27 @@ def read_fit(name: str, job: str, ctx: Ctx) -> Fit:
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No job {job!r} on the board.")
     return found
+
+
+@router.get("/candidates/{name}/prep/{job}", tags=["candidates"])
+def read_prep(name: str, job: str, ctx: Ctx) -> list[PrepQuestion]:
+    """Questions the candidate might prepare for an interview for this job.
+
+    Written without a model from the skills the ad names and the candidate's own
+    profile; nothing from the rubric or the assessment. Free, and nothing is
+    stored. Refused (409) unless the candidate is connected to the job; empty
+    without a profile.
+    """
+    ctx.repo.settings(name)  # NotFound if there is no such candidate.
+    found = _listing(ctx, job)
+    if not is_connected(ctx.repo, name, job):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Connect to the job to prepare for it."
+        )
+    profile = ctx.repo.profile(name)
+    if profile is None:
+        return []
+    return prep_questions(candidate_view(profile), found)
 
 
 @router.put("/candidates/{name}/connections/{job}", tags=["candidates"])

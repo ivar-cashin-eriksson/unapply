@@ -13,7 +13,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from unapply.jobs.ask import MAX_HISTORY, MAX_QUESTION_CHARS, Turn
-from unapply.jobs.board import Listing, ListingCounts
+from unapply.jobs.board import JobLink, Listing, ListingCounts
 from unapply.jobs.hiring import (
     ApplicationFile,
     Contact,
@@ -641,6 +641,9 @@ class JobAd(BaseModel):
         shown to candidates; a search doesn't find those who want more.
     salary_currency : str or None
         ISO 4217 code of `salary_max`, such as "DKK".
+    links : list of JobLink
+        Pages for candidates to read before an interview, at most 8; shown on the
+        listing.
     """
 
     ad: str
@@ -650,6 +653,7 @@ class JobAd(BaseModel):
     closes_on: date | None = None
     salary_max: int | None = Field(default=None, ge=0)
     salary_currency: str | None = Field(default=None, max_length=3)
+    links: list[JobLink] = Field(default_factory=list, max_length=8)
 
 
 class JobSummary(BaseModel):

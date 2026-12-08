@@ -1,6 +1,7 @@
 """The job board: listings candidates browse, and connecting a profile to a job.
 
-A listing is what a candidate may read about a job: the ad as posted, its vacancies,
+A listing is what a candidate may read about a job: the ad as posted, the employer's
+links to read, its vacancies,
 how many candidates connected, were revealed, were asked to apply and applied, and
 the place, work modes, work permits, seniority and skills to filter by. Never the
 rubric's criteria, weights or minimum levels. Place, work modes and work permits come
@@ -26,10 +27,10 @@ from __future__ import annotations
 import re
 from datetime import date, datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, HttpUrl, StringConstraints
 
 from unapply.consent import Consent
 from unapply.matching.filters import permit_covers, same_place
@@ -175,6 +176,25 @@ class ListingCounts(BaseModel):
     applied: int = 0
 
 
+class JobLink(BaseModel):
+    """A page the employer wants candidates to read, such as one about the team.
+
+    The app only shows the link: it never fetches the page.
+
+    Parameters
+    ----------
+    label : str
+        What the page is, such as "Engineering blog"; 1 to 80 characters.
+    url : HttpUrl
+        Its address, http or https only.
+    """
+
+    label: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+    ]
+    url: HttpUrl
+
+
 class Listing(BaseModel):
     """A job as candidates see it on the board.
 
@@ -190,6 +210,8 @@ class Listing(BaseModel):
         The job ad as posted, in Markdown.
     vacancies : int
         How many people the job hires.
+    links : list of JobLink
+        Pages the employer wants candidates to read.
     locations : list of str
         Where the job is, as the ad says. Empty means anywhere.
     work_modes : list of WorkMode
@@ -227,6 +249,7 @@ class Listing(BaseModel):
     title: str
     ad: str
     vacancies: int
+    links: list[JobLink] = []
     locations: list[str]
     work_modes: list[WorkMode]
     work_permits: list[str] = []
@@ -288,6 +311,7 @@ def listing(
     demo: bool = False,
     counts: ListingCounts | None = None,
     closes_on: date | None = None,
+    links: list[JobLink] | None = None,
 ) -> Listing:
     """Make a job's listing: what candidates may read about it.
 
@@ -304,6 +328,8 @@ def listing(
         How far its candidates got, if counted.
     closes_on : date or None, optional
         The day the job closes, if the employer set one.
+    links : list of JobLink or None, optional
+        Pages the employer wants candidates to read.
 
     Returns
     -------
@@ -318,6 +344,7 @@ def listing(
         title=job.title,
         ad=job.ad_text,
         vacancies=job.vacancies,
+        links=links or [],
         locations=filters.locations,
         work_modes=filters.work_modes,
         work_permits=filters.required_work_permits,
@@ -392,6 +419,7 @@ def _listing(repo: Repository, name: str, job: Job) -> Listing:
         bool(settings.get("demo")),
         count(repo, name),
         closing_date(settings),
+        job_links(settings),
     )
     return found.model_copy(update={"filled_at": repo.filled_at(name)})
 
@@ -411,6 +439,22 @@ def closing_date(settings: dict[str, Any]) -> date | None:
     """
     value = settings.get("closes_on")
     return date.fromisoformat(value) if value else None
+
+
+def job_links(settings: dict[str, Any]) -> list[JobLink]:
+    """Read the links a job's employer gave candidates, from its settings.
+
+    Parameters
+    ----------
+    settings : dict
+        The job's settings, where `links` is a list of labels and URLs, or missing.
+
+    Returns
+    -------
+    list of JobLink
+        The links in the employer's order; empty if none were given.
+    """
+    return [JobLink.model_validate(x) for x in settings.get("links") or []]
 
 
 def search(

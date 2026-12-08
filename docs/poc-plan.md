@@ -201,6 +201,9 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   with the ad. Ten more invented demo jobs (`tests/fixtures/jobs`, listed in
   `board.yaml`, with hand-written stand-in rubrics) sit beside Fjord Grocery, with
   the synthetic pool connected to each.
+- Done (issue #162): **interview prep** on the listing: links the employer gives
+  with the ad, and once connected, template questions from the ad's skills and the
+  candidate's own profile (`src/unapply/jobs/prep.py`, no model).
 - Done (task 15): the **fit** on each board card and listing
   (`src/unapply/jobs/fit.py`, `GET /candidates/<name>/fit[/<job>]`): a band from
   the baseline on the candidate's own levels only (on the profile without estimates

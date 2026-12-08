@@ -11,15 +11,27 @@
 #              Fjord Grocery does, so the other jobs are matched with the baseline
 #   closes_in  how many days after the board is stored the job closes; left out
 #              for a job without a closing date
+#   links      pages for candidates to read, as the employer would give them
+#              (invented, on example.com); left out for none
 today: '2026-11-26'
 jobs:
 - folder: fjord_grocery
   vacancies: 1
   closes_in: 21
   llm: true
+  links:
+  - label: About Fjord Grocery
+    url: https://example.com/fjord-grocery/about
+  - label: The data team
+    url: https://example.com/fjord-grocery/data-team
 - folder: lynfjord_power
   vacancies: 2
   closes_in: 9
+  links:
+  - label: About Lynfjord Power
+    url: https://example.com/lynfjord-power/about
+  - label: How we forecast demand
+    url: https://example.com/lynfjord-power/engineering-blog
 - folder: havnelys_logistics
   vacancies: 3
   closes_in: 30

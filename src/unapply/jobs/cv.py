@@ -291,7 +291,7 @@ def _render(
     if profile.experiences:
         blocks.append("## Experience and education")
         # Newest first; entries without dates last, in the profile's order.
-        for x in sorted(profile.experiences, key=_recency, reverse=True):
+        for x in sorted(profile.experiences, key=recency, reverse=True):
             blocks.append(f"### {_line(x.title)}, {_line(x.organisation)}")
             if period := _period(x):
                 blocks.append(period)
@@ -322,7 +322,19 @@ def _render(
     return "\n\n".join(blocks) + "\n"
 
 
-def _recency(x: Experience) -> tuple[bool, date, date]:
+def recency(x: Experience) -> tuple[bool, date, date]:
+    """Sort key for experiences: later ones are greater, current ones greatest.
+
+    Parameters
+    ----------
+    x : Experience
+        The entry.
+
+    Returns
+    -------
+    tuple of (bool, date, date)
+        Whether it is dated at all, then its end and start.
+    """
     # An entry with a start but no end is current.
     start = x.start or date.min
     end = x.end or (date.max if x.start else date.min)

@@ -114,7 +114,10 @@ npm run dev                   # http://localhost:5173
   connected or most vacancies first, or the other way round; the filters and
   order stay in the address), read a
   listing in full (the ad, its vacancies and closing date, never the rubric), and **connect my
-  profile** to a job with one click, from its card on the board or the listing. Connecting is the candidate's consent for that
+  profile** to a job with one click, from its card on the board or the listing. The
+  listing helps them **prepare for an interview**: the employer's links to read, and
+  once connected the questions they might be asked, written without a model from
+  the skills the ad names and their own profile. Connecting is the candidate's consent for that
   job, recorded with its time: only connected candidates are on a job's shortlist.
   On their profile they can also turn on **Let employers find me**; employers who find
   and reveal them appear as **invitations** on the board, which they can answer,
@@ -141,7 +144,8 @@ npm run dev                   # http://localhost:5173
   skills where they stand out (rated higher than most, or listed by few of them)
   and those where the group is ahead. Own levels only; never anything from the
   assessment or a rubric.
-- **Employers:** paste a job ad and set its vacancies (shown on the job board),
+- **Employers:** paste a job ad and set its vacancies (shown on the job board) and
+  links for candidates to read (the app never fetches them),
   draft a rubric from it, and edit and approve the
   hard filters and weighted criteria, each asking for a skill or for experience
   (something done, with optional minimum years). Any change makes a new version. Then
@@ -289,6 +293,10 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   approved profile to a job (`PUT`), list the connections with how far each got
   and withdraw (`DELETE`, refused once the employer revealed the candidate). Each
   listing has its counts: connected, revealed, asked to apply, applied.
+- **Interview prep** (`/candidates/<name>/prep/<job>`): questions to prepare for a
+  job the candidate connected to (`jobs/prep.py`), from the ad's skills and their
+  own profile; never the rubric or the assessment. A listing also has the
+  employer's `links`, set with the ad.
 - **Fit** (`/candidates/<name>/fit`, `/candidates/<name>/fit/<job>`): how well the
   candidate fits each job on the board: a band ("Strong", "Good", "Partial" or "Low
   fit") from the baseline on their own levels only, the hard filters they don't meet

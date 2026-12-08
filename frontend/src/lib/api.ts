@@ -48,6 +48,7 @@ import type {
   TaxonomySkill,
   Thread,
   Turn,
+  PrepQuestion,
 } from '@/lib/types'
 
 export const BASE = '/api'
@@ -262,6 +263,7 @@ export const api = {
   // How well the candidate fits each job: a band from their own levels, missed filters, place
   fits: (name: string) => json<Fit[]>('GET', `${c(name)}/fit`),
   fit: (name: string, job: string) => json<Fit>('GET', `${c(name)}/fit/${encodeURIComponent(job)}`),
+  prep: (name: string, job: string) => json<PrepQuestion[]>('GET', `${c(name)}/prep/${encodeURIComponent(job)}`),
   // Applying when an employer asks, and what an employer sees once they reveal you
   apply: (name: string, job: string, letter: string, files: File[]) => {
     const body = new FormData()

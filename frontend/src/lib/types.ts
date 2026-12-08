@@ -253,6 +253,22 @@ export interface Answers {
   answers: Record<string, string>
 }
 
+/** A page the employer wants candidates to read; the app never fetches it. */
+export interface JobLink {
+  label: string
+  url: string
+}
+
+/** A question to prepare for an interview, from the ad and your own profile. */
+export interface PrepQuestion {
+  question: string
+  /** The skill the ad names that it is about; null for a general question. */
+  skill: string | null
+  why: string
+  /** Your own roles to draw on, newest first. */
+  experiences: string[]
+}
+
 export interface JobAd {
   ad: string
   company: string | null
@@ -264,6 +280,8 @@ export interface JobAd {
   /** The highest yearly salary the job pays; searches skip those who want more. */
   salary_max?: number | null
   salary_currency?: string | null
+  /** Pages for candidates to read before an interview, at most 8. */
+  links?: JobLink[]
 }
 
 export interface JobSummary {
@@ -578,6 +596,8 @@ export interface Listing {
   title: string
   ad: string
   vacancies: number
+  /** Pages the employer wants candidates to read. */
+  links?: JobLink[]
   locations: string[]
   work_modes: WorkMode[]
   /** Work permits the ad asks for, as ISO country codes or "EU"; empty means none. */

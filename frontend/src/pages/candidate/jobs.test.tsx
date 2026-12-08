@@ -13,6 +13,7 @@ const HIDDEN = /rubric|criteri|weight|min.?level|estimat|confidence|claim suppor
 beforeEach(() => {
   vi.spyOn(api, 'fits').mockResolvedValue([])
   vi.spyOn(api, 'fit').mockResolvedValue(fit())
+  vi.spyOn(api, 'prep').mockResolvedValue([])
   // A revealed listing shows the thread with the employer; messages.test.tsx tests it.
   vi.spyOn(api, 'candidateThread').mockResolvedValue({ messages: [], unread: 0 })
 })
@@ -621,6 +622,40 @@ describe('a listing', () => {
     const region = await screen.findByRole('region', { name: 'Your connection' })
     expect(region).toHaveTextContent('Connected on 27 Nov 2026')
     expect(document.querySelector('main')?.textContent).not.toMatch(HIDDEN)
+  })
+
+  it('helps you prepare: links to read, and questions once connected', async () => {
+    approved()
+    vi.spyOn(api, 'listing').mockResolvedValue(
+      listing({
+        links: [{ label: 'The data team', url: 'https://example.com/fjord-grocery/data-team' }],
+        skill_categories: { python: 'technology' },
+      }),
+    )
+    const connections = vi.spyOn(api, 'connections').mockResolvedValueOnce([])
+    connections.mockResolvedValue([connection()])
+    vi.spyOn(api, 'connect').mockResolvedValue(connection())
+    const prep = vi.spyOn(api, 'prep').mockResolvedValue([
+      {
+        question: 'Tell us about a time you used python.',
+        skill: 'python',
+        why: "The ad names python, and it's in your profile.",
+        experiences: ['Data Scientist at Newco'],
+      },
+    ])
+    const { user } = renderApp('/candidates/john-doe/jobs/board-fjord-grocery')
+
+    const card = await screen.findByRole('region', { name: 'Prepare for an interview' })
+    const link = within(card).getByRole('link', { name: 'The data team' })
+    expect(link).toHaveAttribute('href', 'https://example.com/fjord-grocery/data-team')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(card).toHaveTextContent('example.com')
+    expect(prep).not.toHaveBeenCalled()
+
+    await user.click(await screen.findByRole('button', { name: 'Connect my profile' }))
+    expect(await screen.findByText('Tell us about a time you used python.')).toBeInTheDocument()
+    expect(screen.getByText('Draw on: Data Scientist at Newco')).toBeInTheDocument()
+    expect(prep).toHaveBeenCalledWith('john-doe', 'board-fjord-grocery')
   })
 
   it('shows your fit before connecting, and your place after', async () => {
