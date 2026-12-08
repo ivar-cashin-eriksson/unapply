@@ -281,6 +281,8 @@ export interface FillState {
 export interface Employer {
   name: string
   jobs: string[]
+  /** Those of `jobs` that are filled, and so closed for good. */
+  filled: string[]
 }
 
 export interface HardFilters {

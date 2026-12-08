@@ -1153,8 +1153,12 @@ def test_employer_accounts_group_jobs_by_company(client):
     assert ok(client.get(f"/jobs/{shortlist}"))["employer"] == "Fjord Grocery ApS"
     assert ok(client.get("/jobs/unnamed"))["employer"] is None
     assert ok(client.get("/employers")) == [
-        {"name": "Acme", "jobs": ["acme-analyst", "acme-engineer", mine["name"]]},
-        {"name": "Fjord Grocery ApS", "jobs": [demo["name"], shortlist]},
+        {
+            "name": "Acme",
+            "jobs": ["acme-analyst", "acme-engineer", mine["name"]],
+            "filled": [],
+        },
+        {"name": "Fjord Grocery ApS", "jobs": [demo["name"], shortlist], "filled": []},
     ]
     assert ok(client.get("/jobs", params={"employer": "ACME"})) == [
         "acme-analyst",

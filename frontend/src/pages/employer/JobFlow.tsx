@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
 
 import { DemoButton } from '@/components/DemoButton'
-import { StartPage } from '@/components/StartPage'
+import { StartPage, type StartItem } from '@/components/StartPage'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Steps } from '@/components/Steps'
 import { Badge } from '@/components/ui/badge'
@@ -23,13 +23,24 @@ export function EmployerHome() {
   return account ? <EmployerJobs key={account} company={account} /> : <EmployerSignIn />
 }
 
+/** A company's jobs for its start page: the open ones first, then the filled ones, badged. */
+async function listedJobs(company: string): Promise<StartItem[]> {
+  const [jobs, employers] = await Promise.all([api.jobs(company), api.employers()])
+  // Job names are unique, so no need to find the company among the accounts.
+  const filled = new Set(employers.flatMap((e) => e.filled))
+  return [
+    ...jobs.filter((name) => !filled.has(name)),
+    ...jobs.filter((name) => filled.has(name)).map((name) => ({ name, badge: 'Filled' })),
+  ]
+}
+
 /** The signed-in company's jobs: open one, create one or try the demos. */
 function EmployerJobs({ company }: { company: string }) {
   return (
     <StartPage
       title="Your jobs"
       intro={`The jobs of ${company}. Paste your job ad, check the rubric we draft from it, and approve it. Candidates never see the rubric. Then see the anonymised shortlist.`}
-      list={() => api.jobs(company)}
+      list={() => listedJobs(company)}
       create={(name) => api.createJob(name, '', company)}
       to={(name) => `/jobs/${name}/ad`}
       icon={Briefcase}

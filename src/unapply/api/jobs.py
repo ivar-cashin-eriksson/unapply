@@ -66,7 +66,7 @@ def list_jobs(ctx: Ctx, employer: str | None = None) -> list[str]:
 
 @accounts.get("")
 def list_employers(ctx: Ctx) -> list[Employer]:
-    """List the employer accounts: each company with a job, and its jobs."""
+    """List the employer accounts: each company with a job, its jobs and those filled."""
     return employers(ctx.repo)
 
 

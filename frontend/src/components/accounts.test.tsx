@@ -33,8 +33,8 @@ describe('candidate accounts', () => {
 describe('employer accounts', () => {
   it('signs in as a company and shows only its jobs', async () => {
     vi.spyOn(api, 'employers').mockResolvedValue([
-      { name: 'Acme ApS', jobs: ['acme-analyst'] },
-      { name: 'Fjord Grocery ApS', jobs: ['fjord-grocery'] },
+      { name: 'Acme ApS', jobs: ['acme-analyst'], filled: [] },
+      { name: 'Fjord Grocery ApS', jobs: ['fjord-grocery'], filled: [] },
     ])
     const jobs = vi
       .spyOn(api, 'jobs')
@@ -50,6 +50,24 @@ describe('employer accounts', () => {
     expect(screen.queryByRole('link', { name: 'fjord-grocery' })).not.toBeInTheDocument()
     expect(jobs).toHaveBeenCalledWith('Acme ApS')
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Signed in as Acme ApS' })).toBeInTheDocument()
+  })
+
+  it('lists the filled jobs last, with a badge', async () => {
+    signIn('employer', 'Acme ApS')
+    vi.spyOn(api, 'jobs').mockResolvedValue(['analyst', 'designer', 'engineer'])
+    vi.spyOn(api, 'employers').mockResolvedValue([
+      { name: 'Acme ApS', jobs: ['analyst', 'designer', 'engineer'], filled: ['analyst'] },
+    ])
+    renderApp('/jobs')
+    const list = await screen.findByRole('region', { name: 'Open a job' })
+    const links = await within(list).findAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/jobs/designer/ad',
+      '/jobs/engineer/ad',
+      '/jobs/analyst/ad',
+    ])
+    expect(within(links[2]).getByText('Filled')).toBeInTheDocument()
+    expect(within(list).getAllByText('Filled')).toHaveLength(1)
   })
 
   it('signs in as a new company by its name, and creates its jobs for it', async () => {
