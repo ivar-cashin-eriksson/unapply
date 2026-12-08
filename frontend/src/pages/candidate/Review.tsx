@@ -404,12 +404,10 @@ function Skills({
               </button>
             </h3>
             {open && (
-              <ul
-                id={listId}
-                className={cn('divide-y overflow-hidden rounded-lg border border-l-2 bg-card', categoryColour(category).border)}
-              >
+              // No left edge of its own: each row draws one in its category's colour.
+              <ul id={listId} className="divide-y overflow-hidden rounded-lg border border-l-0 bg-card">
                 {top.map((n) => (
-                  <SkillItem key={n.skill.name} node={n} onSet={set} />
+                  <SkillItem key={n.skill.name} node={n} group={category} onSet={set} />
                 ))}
               </ul>
             )}
@@ -426,14 +424,22 @@ function Skills({
  * A subskill under several parents is shown under each; its controls are named
  * after the parent (`Your level in pytorch, under python`), so each copy has its
  * own name. All copies edit the same skill.
+ *
+ * The row's left edge has the skill's own category colour. A skill listed in
+ * another category's `group` also gets its category's dot, named on hover.
+ * `depth` is how far under a top skill the row is, which sets its indent.
  */
 function SkillItem({
   node,
+  group,
   under,
+  depth = 0,
   onSet,
 }: {
   node: SkillNode<SkillEdit>
+  group: SkillCategory | null
   under?: string
+  depth?: number
   onSet: (i: number, patch: Partial<SkillEdit>) => void
 }) {
   const { skill: s, index: i, children } = node
@@ -442,68 +448,85 @@ function SkillItem({
   const [quoted, setQuoted] = useState(false)
   const quotes = useId()
   const below = treeSkills(children)
+  const category = s.category ?? null
+  const elsewhere = category !== group
+  // Inside the row, so the coloured edges of all levels line up.
+  const indent = depth * 2
   return (
     <li>
-      <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-1.5 hover:bg-muted/50">
-        <div className="flex min-w-48 flex-1 items-center gap-2">
-          {children.length > 0 ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-label={`Show skills under ${named}`}
-              onClick={() => setOpen(!open)}
-              className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <ChevronRight className={cn('size-4 transition-transform', open && 'rotate-90')} aria-hidden />
-            </button>
-          ) : (
-            <span className="size-5 shrink-0" />
-          )}
-          <Checkbox
-            checked={s.keep}
-            aria-label={`Keep ${named}`}
-            onCheckedChange={(v) => onSet(i, { keep: v === true })}
-          />
-          <span className={cn('min-w-0 text-sm font-medium', !s.keep && 'text-muted-foreground line-through')}>
-            {s.name}
-          </span>
-          {s.evidence.length > 0 ? (
-            <button
-              type="button"
-              aria-expanded={quoted}
-              aria-controls={quotes}
-              aria-label={`Quotes for ${named}`}
-              title="Quotes from your material"
-              onClick={() => setQuoted(!quoted)}
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-md p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <Quote className="size-3" aria-hidden />
-              <ChevronDown className={cn('size-3 transition-transform', quoted && 'rotate-180')} aria-hidden />
-            </button>
-          ) : (
-            <span className="text-xs text-muted-foreground">your own statement</span>
-          )}
-          {children.length > 0 && !open && (
-            <span className="text-xs text-muted-foreground">
-              {below.length} under, {below.filter(unrated).length} unrated
+      <div className={cn('border-l-2', categoryColour(category).border)}>
+        <div
+          className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 pr-3 hover:bg-muted/50"
+          style={{ paddingLeft: `${0.75 + indent}rem` }}
+        >
+          <div className="flex min-w-48 flex-1 items-center gap-2">
+            {children.length > 0 ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-label={`Show skills under ${named}`}
+                onClick={() => setOpen(!open)}
+                className="flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <ChevronRight className={cn('size-4 transition-transform', open && 'rotate-90')} aria-hidden />
+              </button>
+            ) : (
+              <span className="size-5 shrink-0" />
+            )}
+            <Checkbox
+              checked={s.keep}
+              aria-label={`Keep ${named}`}
+              onCheckedChange={(v) => onSet(i, { keep: v === true })}
+            />
+            <span className="flex min-w-0 items-center gap-1.5" title={elsewhere ? categoryLabel(category) : undefined}>
+              {elsewhere && <CategoryDot category={category} />}
+              <span className={cn('min-w-0 text-sm font-medium', !s.keep && 'text-muted-foreground line-through')}>
+                {s.name}
+              </span>
             </span>
-          )}
+            {s.evidence.length > 0 ? (
+              <button
+                type="button"
+                aria-expanded={quoted}
+                aria-controls={quotes}
+                aria-label={`Quotes for ${named}`}
+                title="Quotes from your material"
+                onClick={() => setQuoted(!quoted)}
+                className="inline-flex shrink-0 items-center gap-0.5 rounded-md p-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <Quote className="size-3" aria-hidden />
+                <ChevronDown className={cn('size-3 transition-transform', quoted && 'rotate-180')} aria-hidden />
+              </button>
+            ) : (
+              <span className="text-xs text-muted-foreground">your own statement</span>
+            )}
+            {children.length > 0 && !open && (
+              <span className="text-xs text-muted-foreground">
+                {below.length} under, {below.filter(unrated).length} unrated
+              </span>
+            )}
+          </div>
+          <div className="ml-auto">
+            <LevelDots
+              value={s.level}
+              none="Not rated"
+              label={`Your level in ${named}`}
+              disabled={!s.keep}
+              onChange={(level) => onSet(i, { level })}
+            />
+          </div>
         </div>
-        <div className="ml-auto">
-          <LevelDots
-            value={s.level}
-            none="Not rated"
-            label={`Your level in ${named}`}
-            disabled={!s.keep}
-            onChange={(level) => onSet(i, { level })}
-          />
-        </div>
+        {quoted && (
+          // The margin is on a wrapper, as QuoteLines only takes classes.
+          <div className="mr-3 pb-2" style={{ marginLeft: `${4 + indent}rem` }}>
+            <QuoteLines id={quotes} lines={s.evidence} className="text-muted-foreground italic" />
+          </div>
+        )}
       </div>
-      {quoted && <QuoteLines id={quotes} lines={s.evidence} className="mr-3 mb-2 ml-16 text-muted-foreground italic" />}
       {open && children.length > 0 && (
-        <ul aria-label={`Skills that build on ${s.name}`} className="divide-y border-t pl-8">
+        <ul aria-label={`Skills that build on ${s.name}`} className="divide-y border-t">
           {children.map((c) => (
-            <SkillItem key={c.skill.name} node={c} under={s.name} onSet={onSet} />
+            <SkillItem key={c.skill.name} node={c} group={group} under={s.name} depth={depth + 1} onSet={onSet} />
           ))}
         </ul>
       )}
