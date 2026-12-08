@@ -21,13 +21,13 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from unapply.dates import format_partial_date, parse_partial_date
-from unapply.matching.filters import ExperienceKind, experience_kind
 from unapply.schemas import (
     Achievement,
     AchievementKind,
     DatePrecision,
     Evidence,
     Experience,
+    ExperienceKind,
     PersonalKind,
     PersonalNote,
     Preferences,
@@ -49,21 +49,6 @@ PERSONAL_KINDS = ", ".join(k.value for k in PersonalKind)
 MAX_PERSONAL_NOTE_CHARS = 500
 # The locator of evidence that is a document the candidate attached in the review.
 ATTACHED = "attached in the review"
-# What to write so that `experience_kind` reads an added entry as the kind chosen.
-KIND_HINTS = {
-    ExperienceKind.WORK: (
-        "a job's title can't name a degree or diploma, nor say it is a personal, "
-        "side or hobby project"
-    ),
-    ExperienceKind.EDUCATION: (
-        'name the degree in the title, such as "MSc Computer Science", '
-        '"Bachelor\'s in Economics" or "Diploma in Nursing"'
-    ),
-    ExperienceKind.PROJECT: (
-        'say "personal project" or "side project" in the title or organisation, '
-        "and name no degree in the title"
-    ),
-}
 
 
 class ReviewError(ValueError):
@@ -78,7 +63,7 @@ class _ExperienceRow(_Strict):
     # Empty for an experience the candidate adds.
     id: str | None = None
     keep: bool = True
-    # Only for an added entry: checked against what its title reads as, not stored.
+    # None (left out or empty) leaves the entry's kind as it is.
     kind: ExperienceKind | None = None
     title: str
     organisation: str = ""
@@ -170,8 +155,10 @@ def export_review_sheet(profile: Profile) -> str:
         "#   reference: lines starting with # are ignored.",
         "# experiences: correct anything, dates as YYYY or YYYY-MM. `track_record`",
         "#   lists what the role shows you have done, such as people management.",
-        "#   Add one without an `id`: `title` is required, `kind` (work, education or",
-        "#   project) and `documents` (files in your material) are optional.",
+        "#   `kind` is work, education or project; left empty, the title says which.",
+        "#   Only work counts towards your years of experience.",
+        "#   Add one without an `id`: `title` is required, `kind` and `documents`",
+        "#   (files in your material) are optional.",
         "# achievements: your awards and certifications. Add one without an `id`;",
         "#   `kind` is award or certification, `received` YYYY or YYYY-MM.",
         "# personal_notes: you as a person, in your own words: traits, interests,",
@@ -198,6 +185,7 @@ def export_review_sheet(profile: Profile) -> str:
         out += [
             f"  - id: {x.id}",
             "    keep: true",
+            f"    kind: {x.kind.value if x.kind else ''}",
             f"    title: {_s(x.title)}",
             f"    organisation: {_s(x.organisation)}",
             f"    start: {_d(x.start, x.start_precision)}",
@@ -499,6 +487,7 @@ def _experiences(
             x = known[row.id]
             record = x.track_record if row.track_record is None else row.track_record
             fields |= {
+                "kind": row.kind or x.kind,
                 "skills": sorted({canonical_skill(s) for s in x.skills}),
                 "track_record": canonical_items(record),
             }
@@ -512,6 +501,7 @@ def _experiences(
             )
             result.append(x.model_copy(update=fields))
         else:
+            fields["kind"] = row.kind
             fields["organisation"] = row.organisation.strip()
             fields["summary"] = row.summary.strip()
             fields["track_record"] = canonical_items(row.track_record or [])
@@ -522,15 +512,11 @@ def _experiences(
 def _new_experience(
     fields: dict, row: _ExperienceRow, statement: _Statement, attach: _Attacher
 ) -> Experience:
-    """Build an added experience, checking its dates and the kind chosen for it."""
+    """Build an added experience, checking its dates."""
     try:
         entry = Experience(**fields)
     except ValidationError:
         raise ReviewError(f"{fields['title']} ends before it starts") from None
-    if row.kind and experience_kind(entry) != row.kind:
-        raise ReviewError(
-            f"{entry.title!r} doesn't read as {row.kind.value}: {KIND_HINTS[row.kind]}"
-        )
     quote = entry.title
     if entry.organisation:
         quote += f" at {entry.organisation}"

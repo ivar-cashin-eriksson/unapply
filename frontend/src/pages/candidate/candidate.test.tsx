@@ -432,6 +432,21 @@ describe('review', () => {
     ])
   })
 
+  it('lets the candidate change the kind of an experience', async () => {
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
+    const { user } = openReview(reviewForm(), '?tab=experience')
+
+    await user.click(await screen.findByRole('combobox', { name: /^Kind of Data Scientist/ }))
+    await user.click(screen.getByRole('option', { name: 'Education' }))
+    // The entry moves to its new group.
+    expect(screen.getByRole('region', { name: 'Education' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Work' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    const sent = save.mock.calls[0][1] as ReviewForm
+    expect(sent.experiences.map((x) => x.kind)).toEqual(['education'])
+  })
+
   it('adds education the extraction missed', async () => {
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile({ approved_by_candidate_at: null }))
     const { user } = openReview(reviewForm({ experiences: [] }), '?tab=experience')

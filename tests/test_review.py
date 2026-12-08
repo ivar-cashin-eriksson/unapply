@@ -16,6 +16,7 @@ from unapply.schemas import (
     DatePrecision,
     Evidence,
     Experience,
+    ExperienceKind,
     PersonalKind,
     PersonalNote,
     Profile,
@@ -432,6 +433,50 @@ def test_experiences_are_added_as_the_candidates_own_statements(profile):
     assert len(added.sources) == len(profile.sources) + 1
 
 
+def test_the_chosen_kind_wins_over_what_the_title_reads_as(profile):
+    added = _add_experiences(
+        profile,
+        {"kind": "education", "title": "Computer Science"},
+        {"kind": "project", "title": "Weather station"},
+        {"kind": "work", "title": "MSc Physics"},
+    )
+    assert [experience_kind(x).value for x in added.experiences[1:]] == [
+        "education",
+        "project",
+        "work",
+    ]
+
+
+def test_an_existing_experiences_kind_can_be_changed_and_is_kept(profile):
+    def correct(d):
+        d["experiences"][0]["kind"] = "education"
+
+    corrected = apply_review_sheet(
+        profile, _edit(export_review_sheet(profile), correct)
+    )
+    assert corrected.experiences[0].kind == ExperienceKind.EDUCATION
+    assert corrected.experiences[0].evidence_ids == (
+        profile.experiences[0].evidence_ids
+    )
+
+    # Exported again, or in a sheet that leaves it out, it stays.
+    again = apply_review_sheet(corrected, export_review_sheet(corrected))
+    assert again.experiences[0].kind == ExperienceKind.EDUCATION
+
+    def leave_out(d):
+        del d["experiences"][0]["kind"]
+
+    older = apply_review_sheet(
+        corrected, _edit(export_review_sheet(corrected), leave_out)
+    )
+    assert older.experiences[0].kind == ExperienceKind.EDUCATION
+
+
+def test_a_sheet_with_the_kind_left_empty_stores_none(profile):
+    reviewed = apply_review_sheet(profile, export_review_sheet(profile))
+    assert reviewed.experiences[0].kind is None
+
+
 def test_a_sheet_that_adds_nothing_adds_no_source(profile):
     reviewed = apply_review_sheet(profile, export_review_sheet(profile))
     assert reviewed.sources == profile.sources
@@ -456,9 +501,7 @@ def test_documents_are_attached_to_new_and_existing_experiences(profile):
     [
         ({"title": " "}, "title"),
         ({"title": "Analyst", "start": 2022, "end": 2020}, "ends before it starts"),
-        ({"kind": "education", "title": "Computer Science"}, "name the degree"),
-        ({"kind": "project", "title": "Weather station"}, "side project"),
-        ({"kind": "work", "title": "MSc Physics"}, "doesn't read as work"),
+        ({"kind": "hobby", "title": "Weather station"}, "kind"),
     ],
 )
 def test_invalid_new_experiences_are_refused(profile, row, message):

@@ -319,6 +319,17 @@ def test_years_skip_education_projects_and_undated_roles():
     assert years_of_experience(_profile(), TODAY) is None
 
 
+def test_a_stored_kind_wins_over_the_title_and_counts_in_years_of_work():
+    studies = _role(date(2018, 1, 1), date(2019, 12, 1), "Computer Science")
+    job = _role(date(2020, 1, 1), date(2020, 12, 1), "MSc thesis engineer")
+    studies = studies.model_copy(update={"kind": ExperienceKind.EDUCATION})
+    job = job.model_copy(update={"kind": ExperienceKind.WORK})
+    assert experience_kind(studies) == ExperienceKind.EDUCATION
+    assert experience_kind(job) == ExperienceKind.WORK
+    assert not counts_as_work(studies)
+    assert counts_as_work(job)
+
+
 def test_experience_kind_tells_work_education_and_projects_apart():
     assert experience_kind(_role(None, None, "MSc in Statistics", "DTU")) == (
         ExperienceKind.EDUCATION

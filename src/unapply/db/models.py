@@ -150,6 +150,8 @@ class ExperienceRow(Base):
     end_precision: Mapped[str] = mapped_column(
         String(8), default="month", server_default="month"
     )
+    # An `ExperienceKind`, or null while it is guessed from the title.
+    kind: Mapped[str | None] = mapped_column(String(16))
     summary: Mapped[str] = mapped_column(Text, default="")
     skills: Mapped[list[str]] = mapped_column(default=list)
     evidence_ids: Mapped[list[str]] = mapped_column(default=list)

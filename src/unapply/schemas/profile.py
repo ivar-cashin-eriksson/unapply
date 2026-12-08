@@ -167,6 +167,14 @@ class DatePrecision(StrEnum):
     MONTH = "month"
 
 
+class ExperienceKind(StrEnum):
+    """What kind of entry an experience is: work, education or a personal project."""
+
+    WORK = "work"
+    EDUCATION = "education"
+    PROJECT = "project"
+
+
 class Experience(BaseModel):
     """A job, project or education entry.
 
@@ -186,6 +194,10 @@ class Experience(BaseModel):
         Whether `start` is known to the month (the default) or only to the year.
     end_precision : DatePrecision
         The same for `end`.
+    kind : ExperienceKind or None
+        Work, education or a personal project, as the candidate chose it. None
+        means nobody has said, and it is guessed from the title and organisation
+        (`unapply.matching.filters.experience_kind`).
     summary : str
         What the candidate did.
     skills : list of str
@@ -210,6 +222,7 @@ class Experience(BaseModel):
     end: date | None = None
     start_precision: DatePrecision = DatePrecision.MONTH
     end_precision: DatePrecision = DatePrecision.MONTH
+    kind: ExperienceKind | None = None
     summary: str = ""
     skills: list[str] = Field(default_factory=list)
     evidence_ids: list[UUID] = Field(default_factory=list)

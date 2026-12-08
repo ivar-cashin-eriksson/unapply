@@ -590,17 +590,13 @@ def review_sheet(profile: Profile, form: ReviewForm) -> str:
         **form.model_dump(
             mode="json",
             exclude={
-                "experiences": {"__all__": {"evidence", "kind"}},
+                "experiences": {"__all__": {"evidence"}},
                 "skills": {"__all__": {"evidence", "parents"}},
                 "achievements": {"__all__": {"evidence"}},
                 "personal_notes": {"__all__": {"evidence"}},
             },
         ),
     }
-    # The kind counts only for an added entry; an existing one's is derived.
-    for row, x in zip(sheet["experiences"], form.experiences, strict=True):
-        if x.id is None and "kind" in x.model_fields_set:
-            row["kind"] = x.kind.value
     sheet["add_skills"] = sheet["add_skills"] or None
     if form.personal_notes is None:
         del sheet["personal_notes"]
