@@ -1042,4 +1042,18 @@ test('filling a job closes it', async ({ page }) => {
   await expect(page.getByText(/The position is closed/)).toBeVisible()
   await expect(page.getByText('Hired', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^(Reveal|Decline|Request application): / })).toHaveCount(0)
+
+  // Nothing is matched, searched for or edited any more.
+  await expect(page.getByRole('button', { name: 'Match again' })).toBeDisabled()
+  const steps = page.getByRole('navigation', { name: 'Job steps' })
+  await steps.getByRole('link', { name: /Find/ }).click()
+  await expect(page.getByText(/there is no one to search for/)).toBeVisible()
+  await steps.getByRole('link', { name: /Rubric/ }).click()
+  await expect(page.getByText('The rubric can be read, but not changed.')).toBeVisible()
+  await expect(page.getByLabel('Job title')).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^Save/ })).toHaveCount(0)
+  await shot(page, '20-filled-rubric', { fullPage: false })
+  await steps.getByRole('link', { name: /ad/i }).click()
+  await expect(page.getByRole('button', { name: 'Draft the rubric again' })).toBeDisabled()
+  await shot(page, '21-filled-ad', { fullPage: false })
 })

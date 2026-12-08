@@ -38,6 +38,9 @@ describe('shortlist', () => {
     await screen.findByRole('heading', { name: '3 ranked' })
     expect(screen.getByText(/The position is closed/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^(Mark as filled|Reveal:|Decline)/ })).toBeNull()
+    const match = screen.getByRole('button', { name: 'Match again' })
+    expect(match).toBeDisabled()
+    expect(match).toHaveAccessibleDescription('The position is filled')
   })
 
   it('waits for an approved rubric', async () => {

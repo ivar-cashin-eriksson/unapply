@@ -54,7 +54,7 @@ interface Asked {
 }
 
 function FindPage() {
-  const { name } = useJob()
+  const { name, summary } = useJob()
   const [asked, setAsked] = useState<Asked>({ query: {}, ranked: false })
   const loaded = useResource(
     () => api.search(name, asked.query, asked.ranked),
@@ -66,7 +66,14 @@ function FindPage() {
         Candidates who let employers find them for jobs like this one and haven't connected to it. They are anonymised
         until you reveal them, which uses one of the job's reveals. Then you can invite them to connect.
       </PageHeader>
-      <SearchForm onSearch={setAsked} />
+      {summary.filled_at ? (
+        <p role="status" className="rounded-lg border bg-accent/40 px-4 py-3 text-sm">
+          <span className="font-medium">The position is filled,</span> so there is no one to search for. Messages with
+          those you revealed stay open.
+        </p>
+      ) : (
+        <SearchForm onSearch={setAsked} />
+      )}
       {loaded.data ? (
         <Results data={loaded.data} reload={loaded.reload} />
       ) : loaded.error ? (
@@ -150,13 +157,16 @@ function SearchForm({ onSearch }: { onSearch: (asked: Asked) => void }) {
 }
 
 function Results({ data, reload }: { data: SearchResults; reload: () => Promise<void> }) {
+  const filled = Boolean(useJob().summary.filled_at)
   const left = data.reveal_quota - data.reveals_used
   const card = (c: FoundCandidate) => <FoundCard key={c.profile_id} data={data} candidate={c} reload={reload} />
   return (
     <>
-      <p className="text-sm text-muted-foreground">
-        Reveals used: {data.reveals_used} of {data.reveal_quota}
-      </p>
+      {!filled && (
+        <p className="text-sm text-muted-foreground">
+          Reveals used: {data.reveals_used} of {data.reveal_quota}
+        </p>
+      )}
       {data.revealed.length > 0 && (
         <section aria-labelledby="found-revealed" className="space-y-3">
           <h2 id="found-revealed" className="text-lg font-semibold">
@@ -165,23 +175,25 @@ function Results({ data, reload }: { data: SearchResults; reload: () => Promise<
           <ul className="space-y-3">{data.revealed.map(card)}</ul>
         </section>
       )}
-      <section aria-labelledby="found" className="space-y-3">
-        <h2 id="found" className="text-lg font-semibold">
-          {data.candidates.length} found
-        </h2>
-        {data.candidates.length ? (
-          <ul className="space-y-3">
-            {data.candidates.map((c) => (
-              <FoundCard key={c.profile_id} data={data} candidate={c} reload={reload} quotaUsed={left <= 0} />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState icon={UserSearch} title="Nobody found">
-            Only candidates who turned on "Let employers find me" for jobs like this one show up. To try it with a demo
-            candidate, turn it on in their Profile.
-          </EmptyState>
-        )}
-      </section>
+      {!filled && (
+        <section aria-labelledby="found" className="space-y-3">
+          <h2 id="found" className="text-lg font-semibold">
+            {data.candidates.length} found
+          </h2>
+          {data.candidates.length ? (
+            <ul className="space-y-3">
+              {data.candidates.map((c) => (
+                <FoundCard key={c.profile_id} data={data} candidate={c} reload={reload} quotaUsed={left <= 0} />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={UserSearch} title="Nobody found">
+              Only candidates who turned on "Let employers find me" for jobs like this one show up. To try it with a demo
+              candidate, turn it on in their Profile.
+            </EmptyState>
+          )}
+        </section>
+      )}
     </>
   )
 }
@@ -264,10 +276,8 @@ function FoundCard({
               )}
             </div>
             {!revealed && (
-              <WhyDisabled
-                reason={summary.filled_at ? 'The position is filled' : quotaUsed && 'All reveals for this job are used'}
-              >
-                <Button size="sm" disabled={busy || quotaUsed || Boolean(summary.filled_at)} aria-label={`Reveal: ${who}`} onClick={reveal}>
+              <WhyDisabled reason={quotaUsed && 'All reveals for this job are used'}>
+                <Button size="sm" disabled={busy || quotaUsed} aria-label={`Reveal: ${who}`} onClick={reveal}>
                   {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Eye aria-hidden />}
                   Reveal
                 </Button>
@@ -322,7 +332,7 @@ function FoundCard({
 
           {revealed && (
             <div className="space-y-2 border-t pt-4">
-              {!invited && (
+              {!invited && !summary.filled_at && (
                 <p className="text-sm">
                   Your first message is the invitation to connect. They can reply without connecting.
                 </p>
@@ -340,7 +350,7 @@ function FoundCard({
                   return sent
                 }}
                 onRead={() => void reload()}
-                sendLabel={invited ? 'Send' : 'Send invitation'}
+                sendLabel={invited || summary.filled_at ? 'Send' : 'Send invitation'}
               />
             </div>
           )}

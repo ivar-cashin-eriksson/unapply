@@ -831,6 +831,37 @@ def test_filling_a_job_closes_it_and_tells_the_others(client, repo):
     assert (mine["filled_at"], mine["hired"]) == (state["filled_at"], False)
 
 
+def test_a_filled_job_is_not_matched_or_edited(client, repo):
+    job = board(client)[0]
+    _, john = john_on(client, job)
+    ok(client.post(f"/jobs/{job}/candidates/{john}/reveal"), 201)
+    ad = ok(client.get(f"/jobs/{job}"))["ad"]
+    rubric = ok(client.get(f"/jobs/{job}/rubric"))
+    ok(client.post(f"/jobs/{job}/fill", json={"hired": [john]}))
+    audit = repo.audit_log(repo.job(job).id)
+
+    form = {
+        "title": "Another title",
+        "company": ad["company"],
+        "hard_filters": rubric["hard_filters"],
+        "criteria": [],
+    }
+    for response in (
+        client.post(f"/jobs/{job}/match"),
+        client.post(f"/jobs/{job}/match?scorer=llm"),
+        client.put(f"/jobs/{job}/ad", json={**ad, "vacancies": 9}),
+        client.post(f"/jobs/{job}/extract"),
+        client.put(f"/jobs/{job}/rubric", json=form),
+    ):
+        assert response.status_code == 409, response.text
+        assert "filled" in response.json()["detail"]
+    assert ok(client.get(f"/jobs/{job}"))["ad"] == ad
+    assert ok(client.get(f"/jobs/{job}/rubric")) == rubric
+    assert repo.audit_log(repo.job(job).id) == audit
+    # What was ranked can still be read.
+    assert ok(client.get(f"/jobs/{job}/shortlist"))["candidates"]
+
+
 def test_hiring_someone_found_in_a_search_tells_them(client, repo):
     job = board(client)[0]
     name, profile_id = john_on(client)

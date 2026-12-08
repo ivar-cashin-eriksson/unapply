@@ -17,6 +17,7 @@ from typing import Any, Literal
 from unapply.db.repository import NotFound, Repository
 from unapply.jobs.board import connected
 from unapply.jobs.discovery import findable
+from unapply.jobs.hiring import FILLED
 from unapply.matching.audit import AuditEntry, match_entry, ranking_entry
 from unapply.matching.scoring import MatchResult, Ranked, Scorer, match_candidate, rank
 from unapply.schemas import Job, Profile
@@ -197,11 +198,14 @@ def match_job(
     Raises
     ------
     NotFound, MatchingError
-        If the job or a named candidate isn't ready; nothing is saved.
+        If the job or a named candidate isn't ready, or the position is filled;
+        nothing is saved.
     APICallsDisabled
         If a scorer would make a paid call that isn't allowed; nothing is saved.
     """
     job = approved_job(repo, job_name)
+    if repo.filled_at(job_name) is not None:
+        raise MatchingError(FILLED)
     profiles = approved_candidates(repo, candidates, job_name, pool)
     scorers = {name: scorer_for(name, repo.settings(name)) for name in profiles}
     results = {

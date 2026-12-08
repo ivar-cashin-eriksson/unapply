@@ -58,6 +58,7 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
   const { name, summary, refresh } = useJob()
   const [form, setForm] = useState<RubricForm>(() => rubricForm(rubric, summary))
   const [saving, setSaving] = useState(false)
+  const filled = Boolean(summary.filled_at)
   // The form as last loaded or saved: anything else is lost by leaving.
   const [stored, setStored] = useState(form)
   const dirty = !saving && JSON.stringify(form) !== JSON.stringify(stored)
@@ -115,7 +116,13 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
         to 5 (essential). Candidates never see this. Any change makes a new version.
       </PageHeader>
 
-      <div className="space-y-8 pb-28">
+      {filled && (
+        <p role="status" className="mb-6 rounded-lg border bg-accent/40 px-4 py-3 text-sm">
+          <span className="font-medium">The position is filled.</span> The rubric can be read, but not changed.
+        </p>
+      )}
+
+      <fieldset disabled={filled} className={cn('min-w-0 space-y-8', !filled && 'pb-28')}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Job title">
             {(id) => <Input id={id} value={form.title} onChange={(e) => update({ title: e.target.value })} />}
@@ -207,27 +214,29 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
           </section>
         ))}
         <ErrorAlert error={error} title="Couldn't save the rubric" />
-      </div>
+      </fieldset>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <Checkbox id="approve" checked={form.approve} onCheckedChange={(v) => update({ approve: v === true })} />
-            <Label htmlFor="approve" className="leading-snug">
-              <span>
-                I approve this rubric
-                <span className="block text-xs font-normal text-muted-foreground">
-                  {form.criteria.filter((c) => c.keep).length} criteria · candidates are matched only against an approved rubric
+      {!filled && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 backdrop-blur">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+            <div className="flex items-center gap-3">
+              <Checkbox id="approve" checked={form.approve} onCheckedChange={(v) => update({ approve: v === true })} />
+              <Label htmlFor="approve" className="leading-snug">
+                <span>
+                  I approve this rubric
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {form.criteria.filter((c) => c.keep).length} criteria · candidates are matched only against an approved rubric
+                  </span>
                 </span>
-              </span>
-            </Label>
+              </Label>
+            </div>
+            <Button size="lg" onClick={save} disabled={saving}>
+              <BadgeCheck aria-hidden />
+              {saving ? 'Saving…' : form.approve ? 'Save and approve' : 'Save'}
+            </Button>
           </div>
-          <Button size="lg" onClick={save} disabled={saving}>
-            <BadgeCheck aria-hidden />
-            {saving ? 'Saving…' : form.approve ? 'Save and approve' : 'Save'}
-          </Button>
         </div>
-      </div>
+      )}
     </>
   )
 }

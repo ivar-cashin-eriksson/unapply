@@ -179,7 +179,8 @@ npm run dev                   # http://localhost:5173
   Once you have hired, **Mark as filled** names the revealed candidates you hired and
   closes the position for good: it leaves the board and searches, takes no further
   steps (messages stay open), and everyone else on it is told it has been filled, in
-  the same words for all, so a decline stays private.
+  the same words for all, so a decline stays private. It isn't matched or searched
+  for again, and its ad and rubric become read-only.
   The **overview** sums up the job's candidates in aggregate, never one of them:
   how many connected, were matched and meet every hard filter (and which filters
   fail most), histograms of the totals and of the own and estimated scores with

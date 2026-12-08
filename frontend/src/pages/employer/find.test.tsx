@@ -75,4 +75,17 @@ describe('finding candidates', () => {
     open(results({ reveal_quota: 1, reveals_used: 1 }))
     expect(await screen.findByRole('button', { name: `Reveal: ${found().alias}` })).toBeDisabled()
   })
+
+  it('says a filled job is filled instead of searching, and keeps the threads', async () => {
+    vi.spyOn(api, 'employerThread').mockResolvedValue({ messages: [], unread: 0 })
+    vi.spyOn(api, 'job').mockResolvedValue(job({ approved: true, filled_at: '2026-12-05T10:00:00' }))
+    vi.spyOn(api, 'search').mockResolvedValue(results({ candidates: [], revealed: [revealed()], reveals_used: 1 }))
+    renderApp('/jobs/fjord-grocery/find')
+    const card = await screen.findByRole('article', { name: 'John Doe' })
+    expect(screen.getByText(/there is no one to search for/)).toBeInTheDocument()
+    expect(screen.queryByRole('search')).toBeNull()
+    expect(screen.queryByRole('heading', { name: /found$/ })).toBeNull()
+    expect(within(card).queryByText(/invitation to connect/)).toBeNull()
+    expect(await within(card).findByRole('button', { name: 'Send' })).toBeInTheDocument()
+  })
 })
