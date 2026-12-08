@@ -140,8 +140,9 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   table, reveals limited to the job's `reveal_quota`. The shortlist demo stores the
   synthetic pool. Revealing shows no identity yet: that needs payment and consent.
 - Done (issue #95): the compare chart and table show an estimate for a skill the
-  candidate doesn't have, inferred from the skills it builds on and marked as such;
-  not used for ranking.
+  candidate doesn't have, inferred from the skills it builds on and marked as such.
+- Done (issue #101): both scorers count an inferred level in the ranking, for less
+  than evidence; scores on own levels alone don't.
 - Done (task 12): each card shows the scorer's total, which sets the rank, beside
   the baseline on own levels only ("Own rating") and on estimated levels only
   ("Estimated from evidence"). Candidates who fail a hard filter are scored by both

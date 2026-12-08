@@ -6,12 +6,17 @@ two candidates with the same evidence must get the same score.
 You get the criteria, each with an `id` such as `C2`, a `kind` (`must_have` or
 `nice_to_have`), often a `skill` and a `min_level`, and a `weight`. Then the
 candidate, anonymised: a headline, their roles with dates, their skills, any
-certifications, and every evidence quote with an `id` such as `E3` and a `source`.
+inferred skills, any certifications, and every evidence quote with an `id` such as `E3` and a `source`.
 
 - A skill's `own_level` is what the candidate says; `estimated_level` is what an
   earlier assessment of the evidence supports, with a `confidence` from 0 to 1. Both
   use 1 aware, 2 basic, 3 working, 4 advanced, 5 expert. Trust a confident estimate
   over the candidate's own level; where the estimate is unsure, the quotes decide.
+- An `inferred` skill is one the candidate doesn't list. Its level is a guess from the
+  skills it builds on (`from`), and `evidence` cites the quotes for those, not for the
+  skill itself. Count it: such a criterion is not at zero. But score it clearly lower
+  than the same level shown by evidence, at about half, and say in the `rationale`
+  that it is inferred and from which skills.
 - A certification shows the candidate passed its exam or holds its licence. It meets a
   criterion that asks for that certification, and is evidence of working knowledge of
   its subject, though not by itself of an advanced level. One with no `evidence`

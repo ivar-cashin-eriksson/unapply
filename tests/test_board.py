@@ -230,8 +230,10 @@ def test_each_job_ranks_the_pool_sensibly(pool, board):
     for folder in ("havnelys_logistics", "smoerblomst_dairy"):
         assert ("emil-dahl", True) in by_folder[folder]
     assert ("emil-dahl", False) in by_folder["fjord_grocery"]
-    top3 = [n for n, _ in by_folder["smoerblomst_dairy"][:3]]
-    assert "emil-dahl" in top3
+    # Mikkel is just ahead of Emil: demand forecasting, which he doesn't list, is
+    # inferred from his time series forecasting.
+    top4 = [n for n, _ in by_folder["smoerblomst_dairy"][:4]]
+    assert top4 == ["astrid-holm", "sofie-krag", "mikkel-lund", "emil-dahl"]
     # Each pool candidate who passes some job's filters fails another's.
     for name in pool.candidates:
         outcomes = {passed for r in by_folder.values() for n, passed in r if n == name}

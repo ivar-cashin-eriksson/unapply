@@ -14,8 +14,9 @@ are specific enough to identify someone. So are the candidate's notes about
 themselves as a person, which are never used to rank.
 
 For a rubric skill the candidate doesn't have, the employer sees an estimate
-inferred from the skills it builds on (`infer_level`), marked as such. It is worked
-out here, never stored, never used to rank and never shown to candidates.
+inferred from the skills it builds on (`levels.infer_level`), marked as such. The
+scorers count it too, for less than evidence. It is never stored and never shown to
+candidates.
 
 From the shortlist, the employer reveals a candidate and then asks them to apply
 (see `unapply.jobs.hiring`). Before that existed, both only recorded an `Intent`;
@@ -34,8 +35,9 @@ from pydantic import BaseModel, Field
 
 from unapply.jobs.board import skill_categories
 from unapply.matching.anonymise import redact
-from unapply.matching.baseline import held_experience, level
+from unapply.matching.baseline import held_experience
 from unapply.matching.filters import ExperienceKind, experience_kind
+from unapply.matching.levels import SkillLevels, skill_levels
 from unapply.schemas import (
     AchievementKind,
     DatePrecision,
@@ -43,16 +45,9 @@ from unapply.schemas import (
     Profile,
     Rubric,
     SkillCategory,
-    SkillLevel,
     SourceKind,
 )
 from unapply.taxonomy import Taxonomy, default_taxonomy
-
-# Levels taken off the weakest parent skill in an inferred estimate: knowing the
-# parts isn't the same as knowing the combination.
-INFERRED_STEP = 1
-# Share of the least sure parent's confidence an inferred estimate keeps.
-INFERRED_CONFIDENCE_FACTOR = 0.5
 
 
 class IntentKind(StrEnum):
@@ -88,38 +83,6 @@ class Intent(BaseModel):
     profile_id: UUID
     kind: IntentKind
     recorded_at: datetime = Field(default_factory=datetime.now)
-
-
-class SkillLevels(BaseModel):
-    """A candidate's levels in one skill the rubric asks for.
-
-    Parameters
-    ----------
-    skill : str
-        The rubric's skill, canonical.
-    own_level : SkillLevel or None
-        The candidate's own level, if they gave one.
-    estimated_level : SkillLevel or None
-        The level their evidence supports, once estimated.
-    confidence : float or None
-        How sure the estimate is, from 0 to 1; None without an estimate.
-    via : str or None
-        The candidate's skill the levels come from when it isn't `skill` itself
-        but one whose evidence counts for it through the taxonomy, such as "dbt"
-        for "sql". None when the candidate has the skill itself, or no skill
-        that counts for it (then there is no own level).
-    inferred_from : list of str or None
-        The skills this one builds on, sorted, when the estimated level and
-        confidence are inferred from them because the candidate has neither the
-        skill nor one that counts for it. None when nothing is inferred.
-    """
-
-    skill: str
-    own_level: SkillLevel | None = None
-    estimated_level: SkillLevel | None = None
-    confidence: float | None = None
-    via: str | None = None
-    inferred_from: list[str] | None = None
 
 
 class AnonymousEvidence(BaseModel):
@@ -563,96 +526,6 @@ def track_record_fits(
                 )
             )
     return fits
-
-
-def _held_levels(profile: Profile, wanted: str, taxonomy: Taxonomy) -> SkillLevels:
-    """Take the levels of a canonical skill from the candidate's own skills only."""
-    related = taxonomy.supporting(wanted)
-    direct = [s for s in profile.skills if taxonomy.canonical(s.name) == wanted]
-    others = [s for s in profile.skills if taxonomy.canonical(s.name) in related]
-    found = direct[0] if direct else max(others, key=level, default=None)
-    if found is None:
-        return SkillLevels(skill=wanted)
-    return SkillLevels(
-        skill=wanted,
-        own_level=found.self_level,
-        estimated_level=found.estimate.level if found.estimate else None,
-        confidence=found.estimate.confidence if found.estimate else None,
-        via=None if direct else taxonomy.canonical(found.name),
-    )
-
-
-def infer_level(
-    profile: Profile, skill: str, taxonomy: Taxonomy | None = None
-) -> SkillLevels:
-    """Estimate a skill from the skills it builds on, such as pyspark from spark.
-
-    Only the skill's direct parents in the taxonomy count (`Taxonomy.parents`), and
-    the candidate needs an estimated level in every one of them, from the parent
-    itself or a skill that counts for it. Inferred levels are never built upon.
-
-    Parameters
-    ----------
-    profile : Profile
-        The candidate's profile, with estimates.
-    skill : str
-        The skill asked for, canonical or a synonym.
-    taxonomy : Taxonomy or None, optional
-        For synonyms and relations, by default `default_taxonomy()`.
-
-    Returns
-    -------
-    SkillLevels
-        The weakest parent's estimated level minus `INFERRED_STEP`, at least 1, with
-        the lowest parent confidence times `INFERRED_CONFIDENCE_FACTOR` and the
-        parents in `inferred_from`; no levels if the skill has no parents or one of
-        them has no estimate. Never an own level.
-    """
-    taxonomy = taxonomy or default_taxonomy()
-    wanted = taxonomy.canonical(skill)
-    parents = taxonomy.parents(wanted)
-    held = [_held_levels(profile, p, taxonomy) for p in parents]
-    levels = [h.estimated_level for h in held if h.estimated_level is not None]
-    confidences = [h.confidence for h in held if h.confidence is not None]
-    if not parents or len(levels) < len(parents):
-        return SkillLevels(skill=wanted)
-    return SkillLevels(
-        skill=wanted,
-        estimated_level=SkillLevel(max(1, min(levels) - INFERRED_STEP)),
-        confidence=min(confidences) * INFERRED_CONFIDENCE_FACTOR,
-        inferred_from=parents,
-    )
-
-
-def skill_levels(
-    profile: Profile, skill: str, taxonomy: Taxonomy | None = None
-) -> SkillLevels:
-    """Find a candidate's own and estimated level in a skill.
-
-    Parameters
-    ----------
-    profile : Profile
-        The candidate's profile.
-    skill : str
-        The skill asked for, canonical or a synonym.
-    taxonomy : Taxonomy or None, optional
-        For synonyms and related skills, by default `default_taxonomy()`.
-
-    Returns
-    -------
-    SkillLevels
-        From the candidate's skill itself if they have it; otherwise from the skill
-        whose evidence counts for it with the highest level (as the baseline scorer
-        weighs own and estimated levels), named in `via`; otherwise an estimate
-        inferred from the skills it builds on (`infer_level`), if it can be.
-    """
-    taxonomy = taxonomy or default_taxonomy()
-    wanted = taxonomy.canonical(skill)
-    held = _held_levels(profile, wanted, taxonomy)
-    has_it = held.via is not None or any(
-        taxonomy.canonical(s.name) == wanted for s in profile.skills
-    )
-    return held if has_it else infer_level(profile, wanted, taxonomy)
 
 
 def anonymous_candidate(

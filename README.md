@@ -165,7 +165,7 @@ npm run dev                   # http://localhost:5173
   taxonomy), with estimated levels, own levels or both, and a table of every value it
   shows (each level as its number in a circle). A skill the candidate doesn't have
   gets an estimate inferred from the skills it builds on (pyspark from python and
-  spark), marked as inferred and not counted in the ranking. Below the chart, a
+  spark), marked as inferred. The ranking counts it too, for less than evidence. Below the chart, a
   **track record** table says which of them meet each experience and certification
   criterion, with years and number of roles.
   **One button** on each card steps through **Reveal** (the candidate's name,

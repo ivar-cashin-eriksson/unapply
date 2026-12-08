@@ -2,7 +2,9 @@
 
 One call per candidate and job. The model sees the rubric's criteria and the
 candidate's anonymised profile: headline, roles, skills with their own and estimated
-levels, certifications (if any), and every evidence quote with an id such as "E3". It never sees the
+levels, the levels inferred for rubric skills they don't have (if any, see
+`unapply.matching.levels.infer_level`), certifications (if any), and every evidence
+quote with an id such as "E3". It never sees the
 candidate's name or contact details (see `unapply.matching.anonymise`), nor where
 their material is stored. Cited evidence ids are checked to belong to the candidate;
 others are dropped.
@@ -19,6 +21,12 @@ from pydantic import BaseModel, Field
 from unapply.dates import format_partial_date
 from unapply.llm import StructuredLLM
 from unapply.matching.anonymise import redact
+from unapply.matching.levels import (
+    held_skill,
+    infer_level,
+    inferred_parents,
+    skill_evidence,
+)
 from unapply.matching.scoring import ScoringResult
 from unapply.schemas import (
     AchievementKind,
@@ -27,6 +35,7 @@ from unapply.schemas import (
     Rubric,
     SourceKind,
 )
+from unapply.taxonomy import default_taxonomy
 
 # The models below are the schema the model answers in. Their field descriptions are
 # sent to the model, so they are written as instructions.
@@ -186,6 +195,29 @@ def render_match_prompt(
         attributes += f" evidence={quoteattr(cited(s.evidence_ids))}"
         lines.append(f"<skill {attributes}/>")
     lines.append("</skills>")
+    taxonomy = default_taxonomy()
+    wanted = dict.fromkeys(
+        taxonomy.canonical(c.skill) for c in rubric.criteria if c.skill
+    )
+    inferred = []
+    for skill in wanted:
+        if held_skill(profile, skill, taxonomy) is not None:
+            continue
+        found = infer_level(profile, skill, taxonomy)
+        if found.inferred_from is None:
+            continue
+        parents = inferred_parents(profile, found, taxonomy)
+        ids = dict.fromkeys(i for p in parents for i in skill_evidence(p))
+        inferred.append(
+            f"<inferred skill={quoteattr(skill)} "
+            f'level="{int(found.estimated_level)}" '
+            f'confidence="{found.confidence:.2f}" '
+            f"from={quoteattr(', '.join(found.inferred_from))} "
+            f"evidence={quoteattr(cited(list(ids)))}/>"
+        )
+    # Only sent when there are any, so other candidates' prompts don't change.
+    if inferred:
+        lines += ["<inferred_skills>", *inferred, "</inferred_skills>"]
     certifications = [
         a for a in profile.achievements if a.kind == AchievementKind.CERTIFICATION
     ]
