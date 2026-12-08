@@ -214,7 +214,9 @@ def factory():
 
 @pytest.fixture
 def client(repo, tmp_path, factory):
-    app = create_app(repo=repo, uploads=tmp_path / "uploads", llm_factory=factory)
+    app = create_app(
+        repo=repo, uploads=tmp_path / "uploads", llm_factory=factory, auth=False
+    )
     return TestClient(app)
 
 

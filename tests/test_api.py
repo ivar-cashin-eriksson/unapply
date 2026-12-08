@@ -94,6 +94,7 @@ def make_client(repo, tmp_path, fake=None, internal=False) -> TestClient:
         repo=repo,
         uploads=tmp_path / "uploads",
         llm_factory=fake,
+        auth=False,
         internal_routes=internal,
     )
     return TestClient(app)

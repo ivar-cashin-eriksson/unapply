@@ -1,3 +1,4 @@
+import { signIn, signedIn } from '@/lib/account'
 import { api, ApiError, describeError, errorDetail } from '@/lib/api'
 
 function respond(status: number, body: unknown, statusText = '') {
@@ -61,15 +62,33 @@ describe('requests', () => {
 
   it('says the server is down when it can\'t be reached', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
-    const error = await api.candidates().catch((e: unknown) => e)
+    const error = await api.employers().catch((e: unknown) => e)
     expect((error as ApiError).status).toBe(0)
     expect(describeError(error)).toMatch(/Can't reach the server/)
   })
 
   it('treats a 5xx without a JSON body as the API being down (the dev proxy)', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('proxy error', { status: 502 }))
-    const error = await api.candidates().catch((e: unknown) => e)
+    const error = await api.employers().catch((e: unknown) => e)
     expect(describeError(error)).toMatch(/Can't reach the server/)
+  })
+
+  it('shows an account refusal as it is, not as a paid call', async () => {
+    const headers = { 'Content-Type': 'application/json', 'X-Unapply-Refusal': 'account' }
+    const body = JSON.stringify({ detail: 'This belongs to another account.' })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(body, { status: 403, headers }))
+    const error = await api.employers().catch((e: unknown) => e)
+    expect((error as ApiError).paidCallRefused).toBe(false)
+    expect(describeError(error)).toBe('This belongs to another account.')
+  })
+
+  it('signs a side out when the server says its session is gone', async () => {
+    signIn('candidate', 'jane-doe')
+    signIn('employer', 'Acme ApS')
+    respond(401, { detail: 'Sign in as an employer.' })
+    await api.employers().catch(() => {})
+    expect(signedIn('employer')).toBeNull()
+    expect(signedIn('candidate')).toBe('jane-doe')
   })
 
   it('returns nothing for 204', async () => {

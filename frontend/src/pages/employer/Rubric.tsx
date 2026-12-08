@@ -95,7 +95,7 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
   const groups = KINDS.map((k) => ({ kind: k.value, label: k.label }))
   return (
     <>
-      <UnsavedGuard dirty={dirty} what="Your changes" side="employer" account={summary.employer} />
+      <UnsavedGuard dirty={dirty} what="Your changes" />
       <PageHeader
         title="Rubric"
         actions={

@@ -4,7 +4,8 @@ The others are intents (employers' early reveal and application requests, kept a
 history), consents (which jobs a candidate opted in to), and each connected
 candidate's progress on a job (revealed, asked to apply, applied or declined) with
 the files of their application, the messages between a revealed candidate and the
-employer, and the candidates an employer declined.
+employer, and the candidates an employer declined. Accounts and their sessions are
+kept apart from all of these.
 
 The tables mirror the Pydantic schemas in `unapply.schemas`; `unapply.db.repository`
 converts between the two, so nothing else needs to know about the tables.
@@ -30,6 +31,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     Date,
     DateTime,
     Float,
@@ -89,6 +91,33 @@ class CandidateRow(Base):
     salary_currency: Mapped[str | None] = mapped_column(String(3))
     work_permits: Mapped[list[str]] = mapped_column(default=list)
     dealbreakers: Mapped[list[str]] = mapped_column(default=list)
+
+
+class UserRow(Base):
+    """An account (`unapply.auth.User`): a candidate's, or one person of a company."""
+
+    __tablename__ = "users"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    side: Mapped[str] = mapped_column(String(16))
+    # Both None for a demo account, which only the demo routes sign in.
+    email: Mapped[str | None] = mapped_column(String(320), unique=True)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    candidate: Mapped[str | None] = mapped_column(String(64), unique=True)
+    company: Mapped[str | None] = mapped_column(Text)
+    demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SessionRow(Base):
+    """A signed-in browser. Only the SHA-256 of its token is stored."""
+
+    __tablename__ = "sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete=CASCADE))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
 
 
 class SourceRow(Base):

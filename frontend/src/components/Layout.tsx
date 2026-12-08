@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
-import { signOut, useAccount, type Side } from '@/lib/account'
+import { useAccount, type Side } from '@/lib/account'
 import { cn } from '@/lib/utils'
 
 const NAV = [
@@ -111,8 +111,8 @@ function AccountMenu({ side }: { side: Side }) {
         variant="ghost"
         size="sm"
         onClick={() => {
-          signOut(side)
-          navigate(home)
+          // The start page signs out, once this one has been left (`SignOutFirst`).
+          navigate(home, { state: { signOut: true } })
         }}
       >
         <LogOut aria-hidden /> Sign out

@@ -22,8 +22,18 @@ from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import (
+    APIRouter,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 
+from unapply.api.access import refused, signed_in
 from unapply.api.deps import AllowAPI, Context, Ctx, download
 from unapply.api.models import (
     Connection,
@@ -69,7 +79,7 @@ router = APIRouter(tags=["hiring"])
 
 @router.post("/jobs/{job}/candidates/{profile_id}/reveal")
 def reveal_candidate(
-    job: str, profile_id: UUID, ctx: Ctx, response: Response
+    job: str, profile_id: UUID, request: Request, ctx: Ctx, response: Response
 ) -> EmployerProgress:
     """Reveal a candidate: their name, contact details and quotes.
 
@@ -77,8 +87,15 @@ def reveal_candidate(
     can a candidate a search finds, who turned on being found. No
     payment is taken; a charge intent is recorded where it would be, and the reveal
     goes in the audit log. Limited by the job's reveal quota (409 when used up).
-    Revealing again changes nothing (200 instead of 201).
+    Revealing again changes nothing (200 instead of 201). A demo account can only
+    reveal demo candidates (403), as anyone can open one.
     """
+    user = signed_in(request, "employer")
+    if user is not None and user.demo:
+        name = ctx.repo.candidate_of(profile_id)
+        settings = ctx.repo.settings(name) if name else {}
+        if name and not (settings.get("demo") or settings.get("pool")):
+            raise refused("A demo company can only reveal demo candidates.")
     try:
         progress, new = reveal(ctx.repo, job, profile_id)
     except NotOnJob as e:

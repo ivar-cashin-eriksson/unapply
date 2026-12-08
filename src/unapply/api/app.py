@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from unapply.api import (
@@ -19,6 +19,10 @@ from unapply.api import (
     messages,
     skills,
 )
+from unapply.api import (
+    auth as accounts,
+)
+from unapply.api.access import guard
 from unapply.api.deps import Context, LLMFactory, claude
 from unapply.db.engine import init_db
 from unapply.db.repository import NotFound, Repository, RubricLocked
@@ -42,6 +46,10 @@ with the quotes cited.
 server runs with `UNAPPLY_ALLOW_API_CALLS=1`). Demo candidates and jobs, created
 under `/demos`, replay recorded answers and cost nothing.
 
+Sign in with `POST /auth/login` (or sign up, or open a demo): a candidate account
+opens only its own `/candidates/<name>` routes, an employer account only its
+company's jobs. The job board is open to anyone.
+
 Candidate routes never return the assessment (estimated levels, claim support).
 """
 
@@ -63,6 +71,7 @@ def create_app(
     uploads: Path | None = None,
     llm_factory: LLMFactory | None = None,
     internal_routes: bool = False,
+    auth: bool = True,
 ) -> FastAPI:
     """Create the API.
 
@@ -81,6 +90,9 @@ def create_app(
     internal_routes : bool, optional
         Add the internal assessment routes (`/internal/...`), by default False.
         Never on for a server candidates use.
+    auth : bool, optional
+        Require accounts: each route only for the candidate or company it belongs
+        to (see `unapply.api.access`). Only tests turn it off.
 
     Returns
     -------
@@ -90,13 +102,21 @@ def create_app(
     if repo is None:
         init_db()
         repo = Repository.from_url()
-    app = FastAPI(title="unapply", description=DESCRIPTION, version="0.1.0")
+    app = FastAPI(
+        title="unapply",
+        description=DESCRIPTION,
+        version="0.1.0",
+        dependencies=[Depends(guard)],
+    )
+    app.state.auth = auth
     app.state.context = Context(
         repo=repo,
         uploads=uploads or data_dir() / "uploads",
         llm_factory=llm_factory or claude,
     )
     for router in (
+        accounts.router,
+        accounts.demos,
         candidates.router,
         candidates.demos,
         jobs.router,

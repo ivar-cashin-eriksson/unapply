@@ -48,7 +48,9 @@ class NoModel:
 
 @pytest.fixture
 def app(repo, tmp_path):
-    return create_app(repo=repo, uploads=tmp_path / "uploads", llm_factory=NoModel())
+    return create_app(
+        repo=repo, uploads=tmp_path / "uploads", llm_factory=NoModel(), auth=False
+    )
 
 
 @pytest.fixture

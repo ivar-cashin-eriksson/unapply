@@ -89,8 +89,6 @@ function DashboardPage() {
       <UnsavedGuard
         dirty={edits.changes.length > 0}
         what={changedLevels(edits.changes.length)}
-        side="candidate"
-        account={name}
       />
       <PageHeader title="Your dashboard">
         Your skills by area with your own levels and how often your material mentions each, how your levels compare

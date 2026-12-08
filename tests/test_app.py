@@ -247,7 +247,7 @@ def test_the_developer_side_shows_a_seeded_database_without_writing():
     init_db()
     repo = Repository.from_url()
     repo.save_taxonomy(default_taxonomy())
-    with TestClient(create_app(repo)) as client:
+    with TestClient(create_app(repo, auth=False)) as client:
         job = client.post("/demos/shortlist").json()["name"]
         assert client.post(f"/jobs/{job}/match").is_success
     before = devtools.table_counts(repo.engine)

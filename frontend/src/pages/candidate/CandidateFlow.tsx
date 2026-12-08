@@ -1,45 +1,46 @@
 import { PlayCircle, UserRound } from 'lucide-react'
-import { useEffect } from 'react'
 import { Navigate, Outlet, useParams } from 'react-router'
 
 import { DemoButton } from '@/components/DemoButton'
-import { StartPage } from '@/components/StartPage'
+import { SignIn } from '@/components/SignIn'
+import { SignOutFirst } from '@/components/SignOutFirst'
 import { ErrorAlert, Loading } from '@/components/states'
 import { Steps } from '@/components/Steps'
 import { Badge } from '@/components/ui/badge'
-import { signIn, useAccount } from '@/lib/account'
+import { useSignInAgain } from '@/components/useSignInAgain'
+import { useAccount } from '@/lib/account'
 import { api } from '@/lib/api'
 import { useResource } from '@/lib/useResource'
 import { interviewed, type CandidateContext } from '@/pages/candidate/context'
 
 /** The candidate side's start: your own account once signed in, else the sign-in. */
 export function CandidateHome() {
-  const account = useAccount('candidate')
-  if (account) return <Navigate to={`/candidates/${encodeURIComponent(account)}`} replace />
-  return <CandidateSignIn />
+  return (
+    <SignOutFirst side="candidate">
+      <CandidateStart />
+    </SignOutFirst>
+  )
 }
 
-/** Sign in: open your account, create one or try the demo. No passwords yet. */
-function CandidateSignIn() {
+function CandidateStart() {
+  const account = useAccount('candidate')
+  if (account === undefined) return <Loading />
+  if (account) return <Navigate to={`/candidates/${encodeURIComponent(account)}`} replace />
   return (
-    <StartPage
+    <SignIn
+      side="candidate"
       title="Sign in as a candidate"
-      intro="Upload your material once, check the profile we build from it, and answer a few questions. Employers only see profiles you approve. There are no passwords yet: pick your account to sign in."
-      listTitle="Your account"
-      newTitle="Create an account"
-      list={api.candidates}
-      create={(name) => api.createCandidate(name, null)}
-      to={(name) => `/candidates/${name}/material`}
-      icon={UserRound}
-      noun="candidate"
-      placeholder="jane-doe"
-      empty="Create one on the right, or try the John Doe demo: it replays recorded answers, so it costs nothing."
+      intro="Upload your material once, check the profile we build from it, and answer a few questions. Employers only see profiles you approve."
       demo={
         <DemoButton create={api.createDemoCandidate} to={(n) => `/candidates/${n}/material`} variant="outline">
           <PlayCircle aria-hidden /> Try the John Doe demo
         </DemoButton>
       }
-    />
+    >
+      <p className="text-sm text-muted-foreground">
+        Just looking? The John Doe demo needs no account: it replays recorded answers, so it costs nothing.
+      </p>
+    </SignIn>
   )
 }
 
@@ -47,11 +48,7 @@ function CandidateSignIn() {
 export function CandidateFlow() {
   const { name = '' } = useParams()
   const summary = useResource(() => api.candidate(name), name)
-  const found = summary.data?.name
-  // Opening an account signs this browser in as it: there are no passwords yet.
-  useEffect(() => {
-    if (found) signIn('candidate', found)
-  }, [found])
+  useSignInAgain('candidate', summary.error)
 
   if (!summary.data) {
     return summary.error ? (

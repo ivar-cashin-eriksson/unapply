@@ -5,6 +5,7 @@
 // (UNAPPLY_ALLOW_API_CALLS=1) allows them for everyone.
 
 import type {
+  Account,
   Answers,
   AskOptions,
   Board,
@@ -32,6 +33,7 @@ import type {
   JobSummary,
   Listing,
   MaterialFile,
+  Me,
   Message,
   Overview,
   Questions,
@@ -45,6 +47,7 @@ import type {
   SearchResults,
   Shortlist,
   ShortlistDemo,
+  SignUp,
   TaxonomySkill,
   Thread,
   Turn,
@@ -60,16 +63,20 @@ export class ApiError extends Error {
   status: number
   detail: string
 
-  constructor(status: number, detail: string) {
+  /** Whether the refusal is about the account, not a paid call. */
+  account: boolean
+
+  constructor(status: number, detail: string, account = false) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
+    this.account = account
   }
 
   /** Whether the server refused a paid model call. */
   get paidCallRefused(): boolean {
-    return this.status === 403
+    return this.status === 403 && !this.account
   }
 }
 
@@ -96,6 +103,13 @@ export function errorDetail(body: unknown, fallback: string): string {
   return fallback
 }
 
+let unauthorised: (side: 'candidate' | 'employer') => void = () => {}
+
+/** Hear when the server says a side's session is gone (`lib/account`). */
+export function onUnauthorised(handler: typeof unauthorised) {
+  unauthorised = handler
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
@@ -114,7 +128,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       response.status >= 500 && body === null
         ? UNREACHABLE
         : `${response.status} ${response.statusText}`
-    throw new ApiError(response.status, errorDetail(body, fallback))
+    // A wrong password is a 401 too, but ends no session.
+    if (response.status === 401 && !path.startsWith('/auth/')) {
+      unauthorised(path.startsWith('/candidates') ? 'candidate' : 'employer')
+    }
+    // A 403 about the account says so in a header; the others are paid calls.
+    const account = response.headers.has('X-Unapply-Refusal')
+    throw new ApiError(response.status, errorDetail(body, fallback), account)
   }
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
@@ -128,8 +148,6 @@ function json<T>(method: string, path: string, body?: unknown): Promise<T> {
   })
 }
 
-const forEmployer = (employer?: string) =>
-  employer === undefined ? '' : `?${new URLSearchParams({ employer })}`
 const c = (name: string) => `/candidates/${encodeURIComponent(name)}`
 const j = (name: string) => `/jobs/${encodeURIComponent(name)}`
 
@@ -144,10 +162,15 @@ function searchParams(query: SearchQuery): string {
 }
 
 export const api = {
+  // Accounts
+  me: () => json<Me>('GET', '/auth/me'),
+  signUp: (account: SignUp) => json<Account>('POST', '/auth/signup', account),
+  logIn: (email: string, password: string) => json<Account>('POST', '/auth/login', { email, password }),
+  logout: (side: 'candidate' | 'employer') => json<void>('POST', `/auth/logout?side=${side}`),
+  demoCompanies: () => json<string[]>('GET', '/demos/companies'),
+  demoSignIn: (company: string) => json<Account>('POST', '/demos/sign-in', { company }),
+
   // Candidates
-  candidates: () => json<string[]>('GET', '/candidates'),
-  createCandidate: (name: string, github: string | null) =>
-    json<CandidateSummary>('POST', '/candidates', { name, github }),
   createDemoCandidate: () => json<CandidateSummary>('POST', '/demos/candidate'),
   candidate: (name: string) => json<CandidateSummary>('GET', c(name)),
   setGithub: (name: string, github: string | null) =>
@@ -190,7 +213,7 @@ export const api = {
   createJob: (name: string, ad: string, employer: string | null = null) =>
     json<JobSummary>('POST', '/jobs', { name, ad, employer }),
   /** The Fjord Grocery demo job, for the signed-in company or else for Fjord Grocery. */
-  createDemoJob: (employer?: string) => json<JobSummary>('POST', `/demos/job${forEmployer(employer)}`),
+  createDemoJob: () => json<JobSummary>('POST', '/demos/job'),
   job: (name: string) => json<JobSummary>('GET', j(name)),
   setAd: (name: string, ad: JobAd) => json<JobSummary>('PUT', `${j(name)}/ad`, ad),
   extractRubric: (name: string) =>
@@ -200,8 +223,7 @@ export const api = {
     json<Rubric>('PUT', `${j(name)}/rubric`, form),
 
   // Matching and the shortlist
-  createShortlistDemo: (employer?: string) =>
-    json<ShortlistDemo>('POST', `/demos/shortlist${forEmployer(employer)}`),
+  createShortlistDemo: () => json<ShortlistDemo>('POST', '/demos/shortlist'),
   match: (name: string, scorer: Scorer) =>
     json<Ranking>('POST', `${j(name)}/match?scorer=${scorer}`),
   shortlist: (name: string, scorer: Scorer) =>

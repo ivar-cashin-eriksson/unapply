@@ -15,6 +15,7 @@ import { useResource } from '@/lib/useResource'
 /** Every thread on the signed-in company's jobs. */
 export function Messages() {
   const account = useAccount('employer')
+  if (account === undefined) return <Loading />
   if (!account) return <Navigate to="/jobs" replace />
   // Keyed by the account, so no thread of another company stays open.
   return <Threads key={account} company={account} />

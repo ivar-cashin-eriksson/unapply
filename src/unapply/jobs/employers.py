@@ -1,7 +1,7 @@
 """Employer accounts: which company each job belongs to.
 
-An employer signs in as a company and sees only that company's jobs. There are no
-passwords yet: the sign-in is a demo, so this module only groups jobs by company.
+An employer signs in as a company (`unapply.auth`) and sees only that company's
+jobs; this module groups the jobs by company.
 
 A job's employer is the account that created it (the `employer` setting), or else
 the company named in its ad or rubric, so jobs created before accounts, and the demo

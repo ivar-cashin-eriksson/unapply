@@ -6,7 +6,8 @@ interview questions waiting for answers. It adds what folders can't do well: rub
 versions that can't change once a match uses them, matches, an append-only audit log
 of matches, rankings and reveals, employers' early intents (kept as history),
 candidates' consents to jobs, their progress on each job with their applications
-and their messages with the employer, and a copy of the skill taxonomy.
+and their messages with the employer, a copy of the skill taxonomy, and the accounts
+with their sessions.
 
 Every method runs in its own transaction, so a failed call changes nothing.
 """
@@ -19,9 +20,10 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import Engine, delete, func, select
+from sqlalchemy import Engine, delete, func, select, update
 from sqlalchemy.orm import Session
 
+from unapply.auth import Side, User, normalise_email
 from unapply.consent import Consent, ConsentSection
 from unapply.db.engine import make_engine
 from unapply.db.models import (
@@ -48,10 +50,12 @@ from unapply.db.models import (
     PersonalNoteRow,
     ProgressRow,
     RubricVersionRow,
+    SessionRow,
     SkillRelationRow,
     SkillSynonymRow,
     SourceRow,
     TaxonomySkillRow,
+    UserRow,
     WithdrawalRow,
 )
 from unapply.jobs.discovery import Discoverability, DiscoveryCriteria
@@ -117,6 +121,208 @@ class Repository:
             yield session
 
     # Candidates
+
+    def create_user(
+        self,
+        side: Side,
+        *,
+        email: str | None = None,
+        password_hash: str | None = None,
+        candidate: str | None = None,
+        company: str | None = None,
+        demo: bool = False,
+        new_candidate: bool = False,
+    ) -> User:
+        """Add an account.
+
+        Parameters
+        ----------
+        side : {"candidate", "employer"}
+            Which side it signs in to.
+        email : str or None, optional
+            Stored in lower case; None for a demo account.
+        password_hash : str or None, optional
+            From `unapply.auth.hash_password`.
+        candidate : str or None, optional
+            The candidate, for the candidate side.
+        company : str or None, optional
+            The company, for the employer side.
+        demo : bool, optional
+            Whether a demo route makes it.
+        new_candidate : bool, optional
+            Create the candidate too, in the same transaction.
+
+        Returns
+        -------
+        User
+            The account.
+
+        Raises
+        ------
+        ValueError
+            If the email or the candidate already has an account, or the new
+            candidate's name isn't valid or is taken.
+        NotFound
+            If the candidate doesn't exist and isn't to be created.
+        """
+        email = normalise_email(email) if email else None
+        if new_candidate:
+            _check_name(candidate or "")
+        with self.transaction() as s:
+            if email and s.scalar(select(UserRow).where(UserRow.email == email)):
+                raise ValueError("There is already an account with this email.")
+            if side == "candidate":
+                found = _candidate(s, candidate or "", missing_ok=True)
+                if new_candidate:
+                    if found is not None:
+                        raise ValueError(
+                            f"a candidate called {candidate!r} already exists"
+                        )
+                    s.add(
+                        CandidateRow(
+                            id=uuid4(),
+                            name=candidate,
+                            settings={},
+                            created_at=datetime.now(),
+                        )
+                    )
+                elif found is None:
+                    raise NotFound(f"no candidate called {candidate!r}")
+                if s.scalar(select(UserRow).where(UserRow.candidate == candidate)):
+                    raise ValueError(f"{candidate!r} already has an account")
+            row = UserRow(
+                id=uuid4(),
+                side=side,
+                email=email,
+                password_hash=password_hash,
+                candidate=candidate if side == "candidate" else None,
+                company=company if side == "employer" else None,
+                demo=demo,
+                created_at=datetime.now(),
+            )
+            s.add(row)
+            return _user(row)
+
+    def users(self) -> list[User]:
+        """List the accounts.
+
+        Returns
+        -------
+        list of User
+            Oldest first.
+        """
+        with self.transaction() as s:
+            rows = s.scalars(select(UserRow).order_by(UserRow.created_at))
+            return [_user(r) for r in rows]
+
+    def user_by_email(self, email: str) -> User | None:
+        """Find the account with an email address.
+
+        Parameters
+        ----------
+        email : str
+            Compared without case.
+
+        Returns
+        -------
+        User or None
+            The account, or None.
+        """
+        with self.transaction() as s:
+            row = s.scalar(
+                select(UserRow).where(UserRow.email == normalise_email(email))
+            )
+            return None if row is None else _user(row)
+
+    def set_password_hash(self, user_id: UUID, password_hash: str) -> None:
+        """Change an account's password.
+
+        Parameters
+        ----------
+        user_id : UUID
+            The account.
+        password_hash : str
+            From `unapply.auth.hash_password`.
+        """
+        with self.transaction() as s:
+            s.execute(
+                update(UserRow)
+                .where(UserRow.id == user_id)
+                .values(password_hash=password_hash)
+            )
+
+    def delete_user(self, user_id: UUID) -> None:
+        """Delete an account and its sessions, keeping its candidate or jobs.
+
+        Parameters
+        ----------
+        user_id : UUID
+            The account.
+        """
+        with self.transaction() as s:
+            s.execute(delete(SessionRow).where(SessionRow.user_id == user_id))
+            s.execute(delete(UserRow).where(UserRow.id == user_id))
+
+    def create_session(
+        self, user_id: UUID, token_hash: str, expires_at: datetime
+    ) -> None:
+        """Sign an account in, and drop the sessions that have expired.
+
+        Parameters
+        ----------
+        user_id : UUID
+            The account.
+        token_hash : str
+            From `unapply.auth.token_hash`; the token itself is never stored.
+        expires_at : datetime
+            When the session stops working.
+        """
+        now = datetime.now()
+        with self.transaction() as s:
+            s.execute(delete(SessionRow).where(SessionRow.expires_at <= now))
+            s.add(
+                SessionRow(
+                    token_hash=token_hash,
+                    user_id=user_id,
+                    created_at=now,
+                    expires_at=expires_at,
+                )
+            )
+
+    def session_user(self, token_hash: str) -> User | None:
+        """Find who a session belongs to.
+
+        Parameters
+        ----------
+        token_hash : str
+            From `unapply.auth.token_hash`.
+
+        Returns
+        -------
+        User or None
+            The account, or None if there is no such session or it expired.
+        """
+        with self.transaction() as s:
+            row = s.scalar(
+                select(UserRow)
+                .join(SessionRow, SessionRow.user_id == UserRow.id)
+                .where(
+                    SessionRow.token_hash == token_hash,
+                    SessionRow.expires_at > datetime.now(),
+                )
+            )
+            return None if row is None else _user(row)
+
+    def delete_session(self, token_hash: str) -> None:
+        """Sign a session out. Does nothing if there is none.
+
+        Parameters
+        ----------
+        token_hash : str
+            From `unapply.auth.token_hash`.
+        """
+        with self.transaction() as s:
+            s.execute(delete(SessionRow).where(SessionRow.token_hash == token_hash))
 
     def create_candidate(self, name: str, **settings: Any) -> None:  # noqa: ANN401
         """Add a candidate without a profile.
@@ -1638,6 +1844,18 @@ def _check_name(name: str) -> None:
             "use lowercase letters, digits, '-' and '_' only, starting with a "
             "letter or digit"
         )
+
+
+def _user(row: UserRow) -> User:
+    return User(
+        id=row.id,
+        side=row.side,
+        email=row.email,
+        password_hash=row.password_hash,
+        candidate=row.candidate,
+        company=row.company,
+        demo=row.demo,
+    )
 
 
 def _candidate(s: Session, name: str, missing_ok: bool = False) -> CandidateRow:

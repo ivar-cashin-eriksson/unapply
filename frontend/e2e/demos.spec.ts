@@ -11,6 +11,13 @@ const ASSESSMENT = /estimat|confidence|claim support|overclaim/i
 // The assessment and the rubric: neither is ever shown on a candidate page.
 const HIDDEN_FROM_CANDIDATES = /estimat|confidence|claim support|overclaim|rubric|criteri|weight|min.?level/i
 
+/** Open the account of a board job's invented company, which needs no password. */
+async function asEmployer(page: Page, job: string) {
+  const { company } = await (await page.request.get(`/api/board/${job}`)).json()
+  const response = await page.request.post('/api/demos/sign-in', { data: { company } })
+  expect(response.ok()).toBe(true)
+}
+
 /** A screenshot of the whole page; of the window only where a bar is fixed at the bottom. */
 async function shot(page: Page, name: string, { fullPage = true } = {}) {
   // Let toasts and transitions settle so the pictures are stable.
@@ -389,6 +396,7 @@ test('the Review shows the quote behind an extracted certification', async ({ pa
   await page.goto('/jobs')
   await page.getByRole('button', { name: 'Try the shortlist demo' }).click()
   await expect(page).toHaveURL(/\/shortlist$/)
+  expect((await page.request.post('/api/demos/sign-in', { data: { candidate: 'pool-jonas-friis' } })).ok()).toBe(true)
   await page.goto('/candidates/pool-jonas-friis/review?tab=achievements')
   const card = page.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Keep Deep Learning Specialization' }) })
   const toggle = card.getByRole('button', { name: /From your material: 1 quote/ })
@@ -604,6 +612,7 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '18-job-listing-connected')
   const profile = await (await page.request.get(`/api/candidates/${candidate}/profile`)).json()
+  await asEmployer(page, 'board-lynfjord-power')
   type Ranked = { profile_id: string; rank: number }
   const ranked = async () => {
     const response = await page.request.post('/api/jobs/board-lynfjord-power/match')
@@ -685,6 +694,7 @@ test('reveal, request and apply: John Doe applies to one job and declines anothe
     return card.alias as string
   }
   const employer = async (job: string) => {
+    await asEmployer(page, job)
     await page.goto(`/jobs/${job}/shortlist`)
     await page.getByRole('button', { name: /^(Match candidates|Match again)$/ }).click()
     await expect(page.getByText(/^Ranked \d+ candidates\.$/)).toBeVisible()
@@ -750,6 +760,7 @@ test('reveal, request and apply: John Doe applies to one job and declines anothe
 
   // The employer sees the application, and can download its file.
   card = page.getByRole('listitem').filter({ hasText: 'John Doe' })
+  await asEmployer(page, jobs[0])
   await page.goto(`/jobs/${jobs[0]}/shortlist`)
   await expect(card.getByRole('button', { name: 'Applied: John Doe' })).toBeDisabled()
   const application = page.getByRole('region', { name: 'Application from John Doe' })
@@ -781,6 +792,7 @@ test('reveal, request and apply: John Doe applies to one job and declines anothe
   await page.goto(`/candidates/${candidate}/jobs/${dairy}`)
   await page.getByRole('button', { name: 'Connect my profile' }).click()
   await expect(page.getByRole('region', { name: 'Your connection' })).toContainText('Connected on')
+  await asEmployer(page, dairy)
   expect((await page.request.post(`/api/jobs/${dairy}/match`)).ok()).toBe(true)
   const shortlist = await (await page.request.get(`/api/jobs/${dairy}/shortlist`)).json()
   const others = shortlist.candidates
@@ -844,6 +856,7 @@ test('messages after a reveal: the employer and John Doe write to each other', a
   await expect(page.getByRole('region', { name: `Messages with ${company}` })).toHaveCount(0)
   const early = await page.request.post(`/api/candidates/${candidate}/messages/${job}`, { data: { text: 'Hi' } })
   expect(early.status()).toBe(409)
+  await asEmployer(page, job)
   expect((await page.request.post(`/api/jobs/${job}/match`)).ok()).toBe(true)
   const thread = `/api/jobs/${job}/candidates/${profile.id}/messages`
   expect((await page.request.get(thread)).status()).toBe(404)
@@ -932,6 +945,7 @@ test('finding candidates: John lets employers find him, is revealed and invited,
   await shot(page, '35-profile-find-me', { fullPage: false })
 
   // The employer finds him, anonymously, and reveals him.
+  await asEmployer(page, job)
   await page.goto(`/jobs/${job}/find`)
   await expect(page.getByRole('heading', { name: '1 found' })).toBeVisible()
   await expect(page.locator('main')).not.toContainText('John Doe')
@@ -965,8 +979,11 @@ test('finding candidates: John lets employers find him, is revealed and invited,
 
 test('a real candidate is refused paid calls, and told about the demo', async ({ page }) => {
   await page.goto('/candidates')
+  await page.getByRole('button', { name: 'Create an account' }).click()
   await page.getByLabel('Name').fill('jane-example')
-  await page.getByRole('button', { name: 'Create' }).click()
+  await page.getByLabel('Email').fill('jane@example.com')
+  await page.getByLabel('Password').fill('an example password')
+  await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page).toHaveURL(/\/candidates\/jane-example\/material$/)
   await expect(page.getByText('No files yet. Your CV is a good start.')).toBeVisible()
 
@@ -1017,18 +1034,36 @@ test('accounts: each side signs in on its own, and an employer sees only its job
   await expect(page.getByRole('link', { name: job, exact: true })).toBeVisible()
   await shot(page, '11-employer-jobs')
 
-  // Another company sees none of Fjord Grocery's jobs.
+  // A new company sees none of Fjord Grocery's jobs.
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await page.getByRole('textbox', { name: 'Company' }).fill('Example Analytics')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in as an employer' })).toBeVisible()
+  // Earlier tests added the demo jobs, so their invented companies open from here.
+  await expect(page.getByRole('region', { name: 'Demo companies' })).toBeVisible()
+  await shot(page, '40-employer-sign-in')
+  await page.getByRole('button', { name: 'Create an account' }).click()
+  await page.getByLabel('Company').fill('Example Analytics')
+  await page.getByLabel('Email').fill('hr@example.com')
+  await page.getByLabel('Password').fill('an example password')
+  await page.getByRole('button', { name: 'Create account' }).click()
   await expect(page.getByRole('heading', { name: 'Your jobs' })).toBeVisible()
   await expect(page.getByText('No jobs yet')).toBeVisible()
-  await expect(page.getByRole('link', { name: job, exact: true })).toHaveCount(0)
+  await page.goto(`/jobs/${job}/ad`)
+  await expect(page.getByText('This belongs to another account.')).toBeVisible()
 
   // The candidate side keeps its own account, apart from the employer's.
   await page.goto('/candidates')
   await expect(page.getByRole('heading', { name: 'Sign in as a candidate' })).toBeVisible()
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toHaveCount(0)
+
+  // Signed out, the same email and password open the company again.
+  await page.goto('/jobs')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByLabel('Email').fill('hr@example.com')
+  await page.getByLabel('Password').fill('an example password')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(header.getByRole('link', { name: 'Signed in as Example Analytics' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Your jobs' })).toBeVisible()
 })
 
 // Last: a filled job stays closed for the rest of the run.
