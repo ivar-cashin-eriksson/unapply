@@ -146,14 +146,26 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   const confirm = page.getByRole('alertdialog', { name: 'Save this level?' })
   await expect(confirm.getByRole('list', { name: 'Changed levels' })).toContainText('looker')
   await shot(page, '06b-candidate-profile-confirm-levels', { fullPage: false })
+  // A slow save, so that leaving before it is done would fail every time (issue #150).
+  await page.route(
+    '**/review',
+    async (route) => {
+      if (route.request().method() === 'PUT') await new Promise((done) => setTimeout(done, 1000))
+      await route.continue()
+    },
+    { times: 2 }, // The save reads the review, then writes it.
+  )
+  // The dialog closes only once saved. Wait for it, not for the bar: while it is open
+  // the rest of the page is hidden from `getByRole`, so the bar seems gone at once.
   await confirm.getByRole('button', { name: 'Save 1 level' }).click()
-  await expect(page.getByRole('region', { name: 'Unsaved levels' })).toHaveCount(0)
+  await expect(confirm).toHaveCount(0)
   await page.reload()
   await expect(looker).toHaveText(/4 Advanced/)
   await expect(page.getByText(/Approved on/)).toBeVisible()
   // Back as John rated it, so the rest of the demo is as before.
   await setLooker(/^3 Working/)
   await page.getByRole('button', { name: 'Save 1 level' }).click()
+  await expect(confirm).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Unsaved levels' })).toHaveCount(0)
   await expect(looker).toHaveText(/3 Working/)
 
