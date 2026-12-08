@@ -494,8 +494,12 @@ def test_the_baseline_on_own_or_estimated_levels_only(john, fjord):
     assert scores["own"].score == 1.0
     assert scores["estimated"].score == 0.25  # (2 / 4) ** 2
     assert scores["estimated"].score < scores["blend"].score < scores["own"].score
-    assert "(own only)" in scores["own"].rationale
-    assert "only" not in scores["blend"].rationale
+    assert scores["blend"].rationale == (
+        "Rates themselves 4 out of 5 in python; their material supports 2. "
+        "The job asks for 4. Backed by 2 quotes from their documents."
+    )
+    assert scores["own"].rationale.endswith("Scored on their own rating only.")
+    assert scores["estimated"].rationale.endswith("on the estimated level only.")
     with pytest.raises(ValueError, match="unknown levels"):
         BaselineScorer(levels="guessed")
 
@@ -522,6 +526,21 @@ def test_baseline_level_fit_and_evidence():
     assert "No kafka" in missing.rationale
 
 
+@pytest.mark.parametrize(
+    ("own", "estimated", "start"),
+    [
+        (4, None, "Rates themselves 4 out of 5 in go; no level has been estimated"),
+        (None, 4, "Their material supports 4 out of 5 in go; they haven't rated"),
+        (None, None, "Lists go without a level, so it counts as 1 out of 5."),
+    ],
+)
+def test_baseline_reasons_say_which_levels_are_missing(own, estimated, start):
+    profile = _with_skills(("go", own, estimated, 0.5), quotes=())
+    score = BaselineScorer().score_criterion(profile, _criterion("go", 3))
+    assert score.rationale.startswith(start)
+    assert score.rationale.endswith("No quotes from their documents back this.")
+
+
 def test_baseline_discounts_own_statements():
     profile = _with_skills(("kubernetes", 3, None, 0))
     statement = Source(kind=SourceKind.INTERVIEW, uri="interview")
@@ -543,7 +562,8 @@ def test_baseline_counts_related_skills_through_the_taxonomy():
     profile = _with_skills(("dbt", 4, 4, 1.0))
     sql = scorer.score_criterion(profile, _criterion("sql", 4))
     assert sql.score == RELATED_FACTOR
-    assert "dbt (counts for sql, discounted)" in sql.rationale
+    assert "5 in dbt" in sql.rationale
+    assert "asks for 4 in sql, so a related skill counts for less" in sql.rationale
     # Not the other way round: SQL isn't evidence of dbt.
     reverse = _with_skills(("sql", 4, 4, 1.0))
     assert scorer.score_criterion(reverse, _criterion("dbt", 4)).score == 0.0
@@ -586,7 +606,10 @@ def test_baseline_counts_a_certification_for_its_skill():
     # A certification counts as working (3), with one quote: 1 x 0.9.
     assert score.score == 0.9
     assert score.evidence_ids == profile.achievements[0].evidence_ids
-    assert score.rationale.startswith("A prince2 certification: counts as level 3")
+    assert score.rationale == (
+        "Holds a certification in prince2, which counts as level 3 out of 5. "
+        "The job asks for 3. Backed by 1 quote from their documents."
+    )
     # Employers see reasons before a reveal: no certification name or issuer.
     assert "Axelos" not in score.rationale
     # Not by itself advanced: (3/4) ** 2 x 0.9.
@@ -611,7 +634,8 @@ def test_baseline_counts_certifications_through_the_taxonomy():
     profile = _certified((CERT, "Amazon S3", ["Amazon S3 certificate."]))
     score = BaselineScorer().score_criterion(profile, _criterion("aws", 3))
     assert score.score == round(0.9 * RELATED_FACTOR, 2)
-    assert "(counts for aws, discounted)" in score.rationale
+    assert score.rationale.startswith("Holds a certification in a related skill")
+    assert "in aws, so a related skill counts for less" in score.rationale
     assert "S3" not in score.rationale
 
 
@@ -636,7 +660,7 @@ def test_baseline_takes_the_better_of_skill_and_certification():
     strong = _with_skills(("prince2", 5, 5, 1.0))
     weak = _with_skills(("prince2", 1, None, 0.0))
     entry = _certified((CERT, "PRINCE2", ["PRINCE2 Practitioner, 2023."]))
-    for skills, expected, kind in ((strong, 1.0, "prince2:"), (weak, 0.9, "A prince2")):
+    for skills, expected, kind in ((strong, 1.0, "Rates"), (weak, 0.9, "Holds")):
         profile = entry.model_copy(
             update={
                 "skills": skills.skills,
@@ -955,7 +979,7 @@ def test_match_command_with_the_baseline(db, fjord, capsys):
     assert "#1  john  total 0.76" in out
     assert "[pass] min_years_experience: 8.9 years of work; job requires 4." in out
     assert "1.00  must_have w5  Strong Python skills" in out
-    assert "retail: no roles show it." in out
+    assert "No role in their profile shows retail experience." in out
     (stored,) = db.matches(fjord.id)
     assert (stored.model, stored.profile_id) == (BASELINE_MODEL, db.profile("john").id)
     # Matching locked the rubric version.

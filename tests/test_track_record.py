@@ -117,7 +117,11 @@ def test_the_baseline_scores_presence_and_years(min_years, score):
     found = scorer.score(profile, Rubric(criteria=[_criterion("retail", min_years)]))
     (result,) = found.scores
     assert result.score == pytest.approx(score, abs=0.005)
-    assert result.rationale.startswith("retail: about 2 years over 1 role")
+    assert result.rationale.startswith(
+        "Has about 2 years of retail experience, across 1 role."
+    )
+    asked = f" The job asks for {min_years} years." if min_years else " Backed by"
+    assert asked in result.rationale
     assert "Zanzibar" not in result.rationale
     assert result.evidence_ids == [profile.evidence[0].id]
 
@@ -126,9 +130,17 @@ def test_the_baseline_scores_nothing_without_a_role_and_halves_statements():
     scorer = BaselineScorer(today=TODAY)
     criterion = _criterion("banking")
     none = scorer.score_experience(_profile(), criterion)
-    assert (none.score, none.rationale) == (0.0, "banking: no roles show it.")
+    assert (none.score, none.rationale) == (
+        0.0,
+        "No role in their profile shows banking experience.",
+    )
     said = _profile(_role(None, None, "banking"), kind=SourceKind.INTERVIEW)
-    assert scorer.score_experience(said, criterion).score == 0.5
+    halved = scorer.score_experience(said, criterion)
+    assert halved.score == 0.5
+    assert halved.rationale == (
+        "Has banking experience in 1 role, with no dates given. "
+        "No quotes from their documents back this."
+    )
 
 
 def test_a_criterion_with_neither_is_reported():
