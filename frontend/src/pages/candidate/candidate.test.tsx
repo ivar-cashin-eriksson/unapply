@@ -206,6 +206,18 @@ describe('review', () => {
     expect(within(underPython).getByText('pytorch')).toBeInTheDocument()
     const underDl = screen.getByRole('list', { name: 'Skills that build on deep learning' })
     expect(within(underDl).getByText('pytorch')).toBeInTheDocument()
+    // Each row's edge has its own category's colour; in another category's group
+    // it also has that category's dot.
+    const row = (name: string) => screen.getByRole('checkbox', { name: `Keep ${name}` }).closest<HTMLElement>('.border-l-2')!
+    const underMethod = row('pytorch, under deep learning')
+    expect(underMethod).toHaveClass('border-l-blue-500')
+    expect(underMethod).not.toHaveClass('border-l-violet-500')
+    expect(underMethod.querySelector('[data-category="technology"]')).not.toBeNull()
+    expect(within(underMethod).getByTitle('Technology')).toHaveTextContent('pytorch')
+    expect(row('deep learning')).toHaveClass('border-l-violet-500')
+    expect(row('deep learning').querySelector('[data-category]')).toBeNull()
+    expect(row('pytorch, under python')).toHaveClass('border-l-blue-500')
+    expect(row('pytorch, under python').querySelector('[data-category]')).toBeNull()
     // Not at the top of its own category as well; counted once there.
     expect(screen.queryByRole('checkbox', { name: 'Keep pytorch' })).toBeNull()
     expect(screen.getByRole('button', { name: /^Method 0 of 2 rated/ })).toBeInTheDocument()
