@@ -101,9 +101,9 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(page.getByText('Tableau Desktop Specialist')).toBeVisible()
   await expect(page.getByText('Curious, and the first to laugh in a meeting.')).toBeVisible()
   await expect(steps.getByRole('link', { name: /Questions/ })).toContainText('(done)')
-  // The profile in numbers, with a chart of the skills by area (issue #43).
+  // The profile in numbers, with a chart of the level by area (issues #43, #163).
   await expect(page.getByLabel('Your profile in numbers')).toContainText(/Years of work\d+(\.\d)? years/)
-  await expect(page.getByRole('img', { name: /^Skills by area: Technology [1-9]/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: /^Average own level by area: Technology [1-5]/ })).toBeVisible()
   expect(await page.locator('main').textContent()).not.toMatch(ASSESSMENT)
   // Work, education and projects each have their own timeline (issue #40), and
   // each experience's dot sits centred on its timeline's line (issue #47).

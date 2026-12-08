@@ -239,7 +239,7 @@ function ExperienceGroup({ kind, experiences }: { kind: ExperienceKind; experien
 
 /**
  * The profile in numbers: counts of what the candidate entered, and a spider chart
- * of their skills by area. Counts only, never the assessment.
+ * of their average own level in each skill area. Never the assessment.
  */
 function Statistics({ profile }: { profile: CandidateProfile }) {
   const rated = profile.skills.filter((s) => s.self_level !== null).length
@@ -275,10 +275,10 @@ function Statistics({ profile }: { profile: CandidateProfile }) {
             }
           />
         </dl>
-        <section aria-label="Skills by area">
+        <section aria-label="Your level by area">
           {/* Not a heading: it would read as a second "Skills" heading next to the section's. */}
           <p className="mb-2 text-sm font-medium text-muted-foreground" aria-hidden>
-            Skills by area
+            Your level by area
           </p>
           <AreaSpider areas={skillsByArea(profile.skills)} />
         </section>
