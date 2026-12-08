@@ -54,6 +54,7 @@ from unapply.interview.questions import (
 from unapply.interview.sheet import (
     InterviewError,
     apply_interview_sheet,
+    find_answer,
     replace_answer,
 )
 from unapply.llm import LLMError, StructuredLLM
@@ -245,7 +246,7 @@ def save_review(name: str, body: ReviewForm, ctx: Ctx) -> CandidateProfile:
 
 @router.get("/{name}/questions")
 def get_questions(name: str, ctx: Ctx) -> Questions:
-    """List the questions waiting for answers and those answered before."""
+    """List the questions waiting for answers and the answers in the profile."""
     return questions(ctx, name)
 
 
@@ -485,6 +486,7 @@ def questions(ctx: Context, name: str) -> Questions:
     Questions
         Waiting questions say why they are asked as the candidate is told
         (`unapply.interview.questions.WHY`), never the finding behind it.
+        Answered ones are only those whose answer the profile still holds.
     """
     profile = ctx.repo.profile(name)
     taxonomy = default_taxonomy()
@@ -501,6 +503,15 @@ def questions(ctx: Context, name: str) -> Questions:
             for s in sorted(skills, key=lambda s: s.name)
             if parent in taxonomy.parents(s.name)
         ]
+
+    # Extracting again drops the answers from the profile; their rows are kept but
+    # not listed. Keyed by evidence, so an answer given again is listed once.
+    held = {}
+    for q in ctx.repo.answered_questions(name) if profile else []:
+        found = find_answer(profile, q["skill"], q["text"], q["answer"])
+        if found:
+            held.pop(found.id, None)  # The newer row goes last.
+            held[found.id] = q
 
     return Questions(
         waiting=[
@@ -525,7 +536,7 @@ def questions(ctx: Context, name: str) -> Questions:
                 category=category.get(q["skill"]),
                 level=level.get(q["skill"]),
             )
-            for q in ctx.repo.answered_questions(name)
+            for q in held.values()
         ],
     )
 
