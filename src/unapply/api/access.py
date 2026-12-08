@@ -50,6 +50,28 @@ PUBLIC = frozenset(
 """The routes anyone may call."""
 
 
+REFUSAL_HEADER = "X-Unapply-Refusal"
+"""On a 403 about the account, so the web app doesn't take it for a paid call."""
+
+
+def refused(message: str) -> HTTPException:
+    """Make the 403 for something this account may not do.
+
+    Parameters
+    ----------
+    message : str
+        What to tell the user.
+
+    Returns
+    -------
+    HTTPException
+        Marked with `REFUSAL_HEADER`.
+    """
+    return HTTPException(
+        status.HTTP_403_FORBIDDEN, message, headers={REFUSAL_HEADER: "account"}
+    )
+
+
 def signed_in(request: Request, side: Side) -> User | None:
     """Find who the browser is signed in as on a side.
 
@@ -153,9 +175,7 @@ def guard(request: Request) -> None:
         else:
             allowed = False
     if not allowed:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "This belongs to another account."
-        )
+        raise refused("This belongs to another account.")
 
 
 def demo_employer(

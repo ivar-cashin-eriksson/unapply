@@ -129,7 +129,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
 
   return (
     <>
-      <UnsavedGuard dirty={dirty} what="Your changes" side="candidate" account={name} />
+      <UnsavedGuard dirty={dirty} what="Your changes" />
       <PageHeader
         title="Review your profile"
         actions={

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 
+import { signIn } from '@/lib/account'
 import { api } from '@/lib/api'
 import { candidate, candidateJobs, dashboard, job, profile, questions, reviewForm, rubric } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
@@ -60,11 +61,19 @@ describe('leaving changed levels on the profile', () => {
   })
 
   it('keeps the account signed in when staying after Sign out', async () => {
+    signIn('candidate', 'john-doe')
+    const logout = vi.spyOn(api, 'logout').mockResolvedValue()
     const { user } = open()
     await changePython(user)
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
     await user.click(screen.getByRole('button', { name: 'Stay' }))
     expect(screen.getByRole('link', { name: 'Signed in as john-doe' })).toBeInTheDocument()
+    expect(logout).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    await user.click(screen.getByRole('button', { name: 'Leave' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in as a candidate' })).toBeInTheDocument()
+    expect(logout).toHaveBeenCalledWith('candidate')
   })
 
   it('lets a page without changes be left', async () => {

@@ -65,8 +65,6 @@ export function Profile() {
       <UnsavedGuard
         dirty={edits.changes.length > 0 || findMeChanged}
         what={unsaved(edits.changes.length, findMeChanged)}
-        side="candidate"
-        account={name}
       />
       <PageHeader
         title={profile.headline || 'Your profile'}

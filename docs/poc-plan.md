@@ -300,7 +300,8 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
 ## Out of scope for the POC
 
 Payments, a separate MCP server per person (one multi-tenant server with consent-scoped tools
-instead), production auth, multi-company tenancy, and verification (references, certificates).
+instead), email (so no address verification or self-service password reset), multi-company
+tenancy beyond the company's name, and verification (references, certificates).
 
 ## Stack
 
@@ -364,9 +365,11 @@ TypeScript, Tailwind CSS, shadcn/ui), and Streamlit as the internal developer to
 - Accounts (issue #28): candidates and employers each get their own app, with
   their own header naming the account signed in and no link to the other side. A
   candidate signs in as their candidate, an employer as a company, which sees only
-  its jobs (`GET /employers`, `GET /jobs?employer=`). The sign-in is a demo with no
-  passwords, kept in the browser; real login is production auth, out of scope for
-  now.
+  its jobs.
+- Real login (issue #93): email and password (argon2), a session cookie per side,
+  and a guard before every route (`unapply/api/access.py`). Existing data gets
+  accounts from the command line (`unapply account`). Sign in with Google and
+  LinkedIn is next (#221).
 - Both demos run free in the browser; for anything else the frontend never asks for
   paid calls and says to try the demo when the API refuses one.
 - Component tests (Vitest) and both demos end to end in Chromium (Playwright, which

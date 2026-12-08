@@ -1026,3 +1026,24 @@ export interface Invitation {
   answer: InvitationAnswer | null
   unread_messages: number
 }
+
+/** A signed-in account; `name` is the candidate's name, or the company. */
+export interface Account {
+  side: 'candidate' | 'employer'
+  email: string | null
+  name: string
+  demo: boolean
+}
+
+export interface Me {
+  candidate: Account | null
+  employer: Account | null
+}
+
+export interface SignUp {
+  side: 'candidate' | 'employer'
+  email: string
+  password: string
+  candidate_name?: string
+  company?: string
+}

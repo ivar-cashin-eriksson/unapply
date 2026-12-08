@@ -2,14 +2,18 @@
 // after each test, and the browser APIs jsdom lacks that Radix UI uses.
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+
+import { resetAccounts } from '@/lib/account'
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
-  // Who is signed in is kept in local storage; each test starts signed out.
   window.localStorage.clear()
 })
+
+// Each test starts signed out, without asking a server.
+beforeEach(() => resetAccounts(null))
 
 class ResizeObserverStub {
   observe() {}

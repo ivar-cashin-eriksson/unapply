@@ -50,6 +50,8 @@ export default defineConfig({
         // Set explicitly, so a database URL in the shell can't point the run elsewhere.
         UNAPPLY_DATABASE_URL: `sqlite:///${DATA_DIR.replaceAll('\\', '/')}/unapply.db`,
         UNAPPLY_ALLOW_API_CALLS: '0',
+        // The run is over plain HTTP.
+        UNAPPLY_INSECURE_COOKIES: '1',
       },
       reuseExistingServer: false,
       timeout: 120_000,

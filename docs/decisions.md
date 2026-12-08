@@ -147,3 +147,7 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   employers see it, and certification criteria, beside the spider chart as yes/no,
   years and number of roles, without organisations, names or quotes. Industries are
   track record items (`config/track_record.yaml`); domain skills stay skills.
+- **Real login** (issue #93): accounts with passwords, with Google and LinkedIn
+  sign-in to follow (#221). Every API route is refused unless it is public or belongs
+  to the signed-in account. Demos stay one click, without a password, and a demo
+  account only holds and reveals demo data.

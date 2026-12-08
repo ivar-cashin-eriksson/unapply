@@ -1,16 +1,15 @@
-import { ArrowRight, Briefcase, Building2, LogIn, PlayCircle, Users } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, Outlet, useParams } from 'react-router'
+import { ArrowRight, Briefcase, Building2, PlayCircle, Users } from 'lucide-react'
+import { useState } from 'react'
+import { Outlet, useParams } from 'react-router'
 
 import { DemoButton } from '@/components/DemoButton'
+import { SignIn } from '@/components/SignIn'
+import { SignOutFirst } from '@/components/SignOutFirst'
 import { StartPage, type StartItem } from '@/components/StartPage'
-import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
+import { ErrorAlert, Loading } from '@/components/states'
 import { Steps } from '@/components/Steps'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useSignInAgain } from '@/components/useSignInAgain'
 import { signIn, useAccount } from '@/lib/account'
 import { api } from '@/lib/api'
 import { useResource } from '@/lib/useResource'
@@ -18,7 +17,16 @@ import type { JobContext } from '@/pages/employer/context'
 
 /** The employer side's start: your company's jobs once signed in, else the sign-in. */
 export function EmployerHome() {
+  return (
+    <SignOutFirst side="employer">
+      <EmployerStart />
+    </SignOutFirst>
+  )
+}
+
+function EmployerStart() {
   const account = useAccount('employer')
+  if (account === undefined) return <Loading />
   // Keyed by the account, so the list and form start afresh for another company.
   return account ? <EmployerJobs key={account} company={account} /> : <EmployerSignIn />
 }
@@ -47,148 +55,80 @@ function EmployerJobs({ company }: { company: string }) {
       noun="job"
       placeholder="senior-data-scientist"
       empty="Create one on the right, or try the Fjord Grocery demo: it replays a recorded rubric, so it costs nothing."
-      demo={<JobDemos company={company} />}
+      demo={<JobDemos />}
     />
   )
 }
 
-/** The demos, for the signed-in company or, before signing in, for Fjord Grocery. */
-function JobDemos({ company }: { company?: string }) {
+/** The demos, for the signed-in company or, before signing in, for a demo company. */
+function JobDemos() {
   return (
     <>
-      <DemoButton create={() => api.createDemoJob(company)} to={(n) => `/jobs/${n}/ad`} variant="outline">
+      <DemoButton create={api.createDemoJob} to={(n) => `/jobs/${n}/ad`} variant="outline">
         <PlayCircle aria-hidden /> Try the Fjord Grocery demo
       </DemoButton>
-      <DemoButton
-        create={() => api.createShortlistDemo(company)}
-        to={(n) => `/jobs/${n}/shortlist`}
-        variant="outline"
-      >
+      <DemoButton create={api.createShortlistDemo} to={(n) => `/jobs/${n}/shortlist`} variant="outline">
         <Users aria-hidden /> Try the shortlist demo
       </DemoButton>
     </>
   )
 }
 
-/**
- * Sign in as a company: one with jobs here, or a new one by its name.
- *
- * There are no passwords yet; the company only chooses which jobs this browser
- * sees. Jobs made before accounts with no company named are listed too, so they can
- * still be opened.
- */
 function EmployerSignIn() {
-  const employers = useResource(api.employers, 'employers')
-  const all = useResource(() => api.jobs(), 'jobs')
-  const [company, setCompany] = useState('')
-  const name = company.trim().replace(/\s+/g, ' ')
-  const owned = new Set(employers.data?.flatMap((e) => e.jobs))
-  const unassigned = all.data && employers.data ? all.data.filter((j) => !owned.has(j)) : []
+  return (
+    <SignIn
+      side="employer"
+      title="Sign in as an employer"
+      intro="Post your jobs, draft a rubric from each ad and see an anonymised, explained shortlist."
+      demo={<JobDemos />}
+    >
+      <DemoCompanies />
+    </SignIn>
+  )
+}
 
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (name) signIn('employer', name)
+/** The invented companies of the demo jobs, which open without an account. */
+function DemoCompanies() {
+  const companies = useResource(api.demoCompanies, 'demo-companies')
+  const [error, setError] = useState<unknown>(null)
+
+  async function open(company: string) {
+    setError(null)
+    try {
+      signIn('employer', (await api.demoSignIn(company)).name)
+    } catch (e) {
+      setError(e)
+    }
   }
 
+  if (!companies.data?.length) return null
   return (
-    <>
-      <PageHeader title="Sign in as an employer" actions={<JobDemos />}>
-        Post your jobs, draft a rubric from each ad and see an anonymised, explained shortlist. There are no
-        passwords yet: pick your company to sign in.
-      </PageHeader>
-      <div className="grid gap-8 md:grid-cols-[1fr_20rem]">
-        <div className="space-y-8">
-          <section aria-labelledby="companies" className="space-y-3">
-            <h2 id="companies" className="text-sm font-medium text-muted-foreground">
-              Your company
-            </h2>
-            {employers.loading && !employers.data ? (
-              <Loading />
-            ) : employers.error ? (
-              <ErrorAlert error={employers.error} title="Couldn't load the companies" />
-            ) : employers.data?.length ? (
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {employers.data.map((e) => (
-                  <li key={e.name}>
-                    <button
-                      type="button"
-                      onClick={() => signIn('employer', e.name)}
-                      className="group flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left outline-none transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-                        <Building2 className="size-4" aria-hidden />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{e.name}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {e.jobs.length === 1 ? '1 job' : `${e.jobs.length} jobs`}
-                        </span>
-                      </span>
-                      <ArrowRight
-                        className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                        aria-hidden
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState icon={Building2} title="No companies yet">
-                Sign in with your company's name on the right, or try the Fjord Grocery demo: it replays a recorded
-                rubric, so it costs nothing.
-              </EmptyState>
-            )}
-          </section>
-          {unassigned.length > 0 && (
-            <section aria-labelledby="unassigned" className="space-y-3">
-              <h2 id="unassigned" className="text-sm font-medium text-muted-foreground">
-                Jobs without a company
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Made before accounts, with no company named. Name the company in the job ad's form to move a job into
-                that company's account.
-              </p>
-              <ul className="flex flex-wrap gap-2">
-                {unassigned.map((j) => (
-                  <li key={j}>
-                    <Link
-                      to={`/jobs/${j}/ad`}
-                      className="block rounded-lg border px-3 py-1.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      {j}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="text-base">New company</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={submit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="company">Company</Label>
-                <Input
-                  id="company"
-                  value={company}
-                  placeholder="Acme ApS"
-                  autoComplete="organization"
-                  maxLength={200}
-                  onChange={(e) => setCompany(e.target.value)}
-                />
-              </div>
-              <Button type="submit" disabled={!name} className="w-full">
-                <LogIn aria-hidden /> Sign in
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
-    </>
+    <section aria-labelledby="companies" className="space-y-3">
+      <h2 id="companies" className="text-sm font-medium text-muted-foreground">
+        Demo companies
+      </h2>
+      <ErrorAlert error={error} title="Couldn't open the demo company" />
+      <ul className="grid gap-2 sm:grid-cols-2">
+        {companies.data.map((company) => (
+          <li key={company}>
+            <button
+              type="button"
+              onClick={() => open(company)}
+              className="group flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left outline-none transition-colors hover:border-primary/40 hover:bg-accent/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                <Building2 className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1 truncate font-medium">{company}</span>
+              <ArrowRight
+                className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                aria-hidden
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -196,11 +136,7 @@ function EmployerSignIn() {
 export function JobFlow() {
   const { name = '' } = useParams()
   const summary = useResource(() => api.job(name), name)
-  const employer = summary.data?.employer
-  // Opening a job signs this browser in as its company: there are no passwords yet.
-  useEffect(() => {
-    if (employer) signIn('employer', employer)
-  }, [employer])
+  useSignInAgain('employer', summary.error)
   if (!summary.data) {
     return summary.error ? <ErrorAlert error={summary.error} title={`Couldn't open ${name}`} /> : <Loading />
   }

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { refreshAccounts } from '@/lib/account'
 import { describeError } from '@/lib/api'
 
 interface Props extends Omit<ComponentProps<typeof Button>, 'onClick'> {
@@ -25,6 +26,8 @@ export function DemoButton({ create, to, children, ...props }: Props) {
         setBusy(true)
         try {
           const created = await create()
+          // A demo signs the browser in to its new account.
+          await refreshAccounts()
           navigate(to(created.name))
         } catch (e) {
           toast.error(describeError(e))

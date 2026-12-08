@@ -12,6 +12,7 @@ from unapply.api.access import (
     demo_only,
     end_session,
     has_account,
+    refused,
     signed_in,
     start_session,
 )
@@ -25,7 +26,7 @@ from unapply.auth import (
     needs_rehash,
     verify_password,
 )
-from unapply.jobs.employers import employer_jobs, employers
+from unapply.jobs.employers import employer_jobs, employer_key, employers
 
 router = APIRouter(prefix="/auth", tags=["accounts"])
 demos = APIRouter(prefix="/demos", tags=["demos"])
@@ -151,7 +152,16 @@ def me(request: Request) -> Me:
 @demos.get("/companies")
 def demo_companies(ctx: Ctx) -> list[str]:
     """List the companies a demo can sign in as: those with only demo jobs."""
-    return [e.name for e in employers(ctx.repo) if demo_only(ctx.repo, e.name)]
+    # One pass over the jobs and accounts: `demo_only` would read them all per company.
+    real = {
+        employer_key(u.company) for u in ctx.repo.users() if u.company and not u.demo
+    }
+    return [
+        e.name
+        for e in employers(ctx.repo)
+        if employer_key(e.name) not in real
+        and all(ctx.repo.job_settings(j).get("demo") for j in e.jobs)
+    ]
 
 
 @demos.post("/sign-in")
@@ -167,17 +177,17 @@ def demo_sign_in(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Give a candidate or a company, not both.",
         )
-    refused = HTTPException(status.HTTP_403_FORBIDDEN, "That isn't a demo account.")
+    not_demo = refused("That isn't a demo account.")
     if body.candidate is not None:
         if body.candidate not in ctx.repo.candidate_names() or not ctx.repo.settings(
             body.candidate
         ).get("pool"):
-            raise refused
+            raise not_demo
         user = demo_account(ctx.repo, "candidate", candidate=body.candidate)
     else:
         jobs = employer_jobs(ctx.repo, body.company)
         if not jobs or not demo_only(ctx.repo, body.company):
-            raise refused
+            raise not_demo
         user = demo_account(ctx.repo, "employer", company=body.company)
     start_session(request, response, user)
     return _account(user)

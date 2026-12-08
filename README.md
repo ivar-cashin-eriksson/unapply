@@ -83,7 +83,7 @@ The web app for candidates and employers lives in `frontend/` (Vite, React,
 TypeScript, Tailwind CSS and shadcn/ui) and talks to the API (below). Run both:
 
 ```bash
-uv run unapply api            # in one terminal
+UNAPPLY_INSECURE_COOKIES=1 uv run unapply api   # in one terminal (see Accounts)
 cd frontend
 npm install                   # once
 npm run dev                   # http://localhost:5173
@@ -91,12 +91,13 @@ npm run dev                   # http://localhost:5173
 
 - **Accounts:** each side is its own app with its own header, candidates under
   `/candidates` and employers under `/jobs`, with no way across but the start page.
-  You sign in by picking your account (a candidate, or a company) or creating one;
-  there are no passwords yet. The browser remembers who is signed in on each side,
-  and opening a candidate's or a job's page signs it in as that account. An
-  employer sees only their company's jobs: a job belongs to the account that
-  created it, or else to the company in its ad. The demos sign in as Fjord Grocery
-  ApS, or make the demo job for the company signed in.
+  You sign up with an email and a password (hashed with argon2) and sign in with
+  them; a session cookie lasts 30 days, one per side. A candidate account opens
+  only its own candidate, an employer account only its company's jobs: a job
+  belongs to the account that created it, or else to the company in its ad. A
+  company can be signed up once, and not if it already has jobs. The demos need no
+  account: they sign you in to a demo one, which holds invented data only and can
+  reveal only demo candidates. See [Accounts](#accounts).
 - **Candidates:** upload and download material (drag and drop), review the draft
   profile (edit experience and add a missing job, degree or project, rate skills with level chips and add missing ones with a
   level and where they were used, in the same Skills tab, list awards and
@@ -280,8 +281,8 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   earlier answer (`PUT /candidates/<name>/answers/<id>`), and read the profile. Candidate routes never return the assessment.
 - **Jobs** (`/jobs`): create with the ad, extract a rubric, read any version and
   save the recruiter's edit (any change raises the version). `/jobs?employer=<company>`
-  lists one company's jobs, and `/employers` the companies with their jobs (the
-  employer accounts, `jobs/employers.py`).
+  lists one company's jobs, and `/employers` the companies with their jobs
+  (`jobs/employers.py`); a signed-in company only sees its own.
 - **Job board** (`/board`, `/board/<job>`, `/candidates/<name>/connections`):
   search the listings (jobs with an approved rubric) by words, location, work mode
   and seniority, by work permit (`work_permit=`, jobs asking for none or only for
@@ -385,6 +386,24 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
 adds `/internal/candidates/<name>/assessment` and `.../estimate`, for developers and
 data access requests; never run a server candidates use with it. Uploaded material
 goes in `data/uploads/<name>/`.
+
+## Accounts
+
+The API refuses every route without a session for it, except the job board, the
+skill lists, the demos and `/auth`. The session cookie is `Secure`, so browsers only
+send it over HTTPS: set `UNAPPLY_INSECURE_COOKIES=1` for a server you reach over
+plain HTTP on your own computer, as for development (PowerShell:
+`$env:UNAPPLY_INSECURE_COOKIES = "1"`). Never set it on a server others use.
+
+Candidates and companies made before accounts, colleagues joining a company, and
+forgotten passwords are handled on the command line, as unapply sends no email.
+Both commands ask for the password:
+
+```bash
+uv run unapply account create --email jane@example.com --candidate jane-doe
+uv run unapply account create --email hr@example.com --company "Acme ApS"
+uv run unapply account password --email jane@example.com
+```
 
 ## The skill taxonomy
 
@@ -556,6 +575,7 @@ didn't opt in get the same answer. The server's instructions to the agent are in
 | `uv run unapply job export data/jobs/acme.json --sheet data/jobs/acme.yaml` | Write a rubric sheet to edit and approve |
 | `uv run unapply job apply data/jobs/acme.json data/jobs/acme.yaml --out data/jobs/acme.json` | Apply the edited rubric sheet |
 | `uv run unapply api` | Start the HTTP API over the database (docs at http://127.0.0.1:8000/docs) |
+| `uv run unapply account create --email E --company NAME` | Add an account for a company or an existing candidate (`--candidate`); `account password` resets one. Both ask for the password |
 | `uv run unapply db init` | Create the database's tables, or migrate them to the newest version, and load the skill taxonomy |
 | `uv run unapply db import data/me data/jobs/acme` | Import candidate and job workspace folders into the database |
 | `uv run unapply taxonomy unknown` | List the skills in profiles and rubrics that the skill taxonomy doesn't know, with how many use each and the categories profiles give them (read-only; `--url` for another database) |

@@ -1,45 +1,48 @@
 import { screen } from '@testing-library/react'
 
+import { signIn } from '@/lib/account'
 import { api } from '@/lib/api'
-import { candidate, job } from '@/test/fixtures'
+import { job } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 
-describe('the candidates start page', () => {
-  it('lists the candidates to open', async () => {
-    vi.spyOn(api, 'candidates').mockResolvedValue(['jane-doe', 'john-doe'])
-    renderApp('/candidates')
-    expect(await screen.findByRole('link', { name: 'jane-doe' })).toHaveAttribute(
-      'href',
-      '/candidates/jane-doe/material',
-    )
+describe("the employer's start page", () => {
+  beforeEach(() => {
+    signIn('employer', 'Acme ApS')
+    vi.spyOn(api, 'employers').mockResolvedValue([])
+  })
+
+  it('lists the jobs to open', async () => {
+    vi.spyOn(api, 'jobs').mockResolvedValue(['analyst', 'designer'])
+    renderApp('/jobs')
+    expect(await screen.findByRole('link', { name: 'analyst' })).toHaveAttribute('href', '/jobs/analyst/ad')
   })
 
   it('has a friendly empty state pointing to the demo', async () => {
-    vi.spyOn(api, 'candidates').mockResolvedValue([])
-    renderApp('/candidates')
-    expect(await screen.findByText('No candidates yet')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /John Doe demo/ })).toBeInTheDocument()
+    vi.spyOn(api, 'jobs').mockResolvedValue([])
+    renderApp('/jobs')
+    expect(await screen.findByText('No jobs yet')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Fjord Grocery demo/ })).toBeInTheDocument()
   })
 
-  it('makes a typed name valid and creates the candidate', async () => {
-    vi.spyOn(api, 'candidates').mockResolvedValue([])
-    const jane = candidate({ name: 'jane-doe', demo: false, github: null, material: [] })
-    const create = vi.spyOn(api, 'createCandidate').mockResolvedValue(jane)
-    vi.spyOn(api, 'candidate').mockResolvedValue(jane)
-    const { user, location } = renderApp('/candidates')
+  it('makes a typed name valid and creates the job', async () => {
+    vi.spyOn(api, 'jobs').mockResolvedValue([])
+    const created = job({ name: 'data-analyst', employer: 'Acme ApS', has_rubric: false, history: [] })
+    const create = vi.spyOn(api, 'createJob').mockResolvedValue(created)
+    vi.spyOn(api, 'job').mockResolvedValue(created)
+    const { user, location } = renderApp('/jobs')
     const button = screen.getByRole('button', { name: 'Create' })
     expect(button).toBeDisabled()
-    await user.type(screen.getByLabelText('Name'), 'Jane Doe')
-    expect(screen.getByLabelText('Name')).toHaveValue('jane-doe')
+    await user.type(screen.getByLabelText('Name'), 'Data Analyst')
+    expect(screen.getByLabelText('Name')).toHaveValue('data-analyst')
     await user.click(button)
-    expect(create).toHaveBeenCalledWith('jane-doe', null)
-    expect(await screen.findByRole('heading', { name: 'Your material' })).toBeInTheDocument()
-    expect(location()).toBe('/candidates/jane-doe/material')
+    expect(create).toHaveBeenCalledWith('data-analyst', '', 'Acme ApS')
+    expect(await screen.findByRole('heading', { name: 'The job ad' })).toBeInTheDocument()
+    expect(location()).toBe('/jobs/data-analyst/ad')
   })
 
   it('shows why the list could not load', async () => {
-    vi.spyOn(api, 'candidates').mockRejectedValue(new Error('Database is locked'))
-    renderApp('/candidates')
+    vi.spyOn(api, 'jobs').mockRejectedValue(new Error('Database is locked'))
+    renderApp('/jobs')
     expect(await screen.findByText('Database is locked')).toBeInTheDocument()
   })
 })

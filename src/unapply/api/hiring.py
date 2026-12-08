@@ -33,7 +33,7 @@ from fastapi import (
     status,
 )
 
-from unapply.api.access import signed_in
+from unapply.api.access import refused, signed_in
 from unapply.api.deps import AllowAPI, Context, Ctx, download
 from unapply.api.models import (
     Connection,
@@ -95,10 +95,7 @@ def reveal_candidate(
         name = ctx.repo.candidate_of(profile_id)
         settings = ctx.repo.settings(name) if name else {}
         if name and not (settings.get("demo") or settings.get("pool")):
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "A demo company can only reveal demo candidates.",
-            )
+            raise refused("A demo company can only reveal demo candidates.")
     try:
         progress, new = reveal(ctx.repo, job, profile_id)
     except NotOnJob as e:

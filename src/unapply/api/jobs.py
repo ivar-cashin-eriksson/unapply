@@ -8,7 +8,7 @@ from __future__ import annotations
 import yaml
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
-from unapply.api.access import demo_employer, signed_in
+from unapply.api.access import demo_employer, refused, signed_in
 from unapply.api.candidates import demos, free_name
 from unapply.api.deps import AllowAPI, Context, Ctx
 from unapply.api.models import JobAd, JobSummary, NewJob, RubricExtraction, RubricForm
@@ -46,9 +46,8 @@ def create_job(body: NewJob, request: Request, ctx: Ctx) -> JobSummary:
     """
     user = signed_in(request, "employer")
     if user is not None and user.demo:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN,
-            "A demo company only has demo jobs. Create an account to add your own.",
+        raise refused(
+            "A demo company only has demo jobs. Create an account to add your own."
         )
     if body.name in RESERVED_NAMES:
         raise HTTPException(

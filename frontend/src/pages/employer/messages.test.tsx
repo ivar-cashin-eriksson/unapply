@@ -93,8 +93,7 @@ describe("the employer's messages", () => {
     expect(screen.getByRole('link', { name: 'Messages' })).toHaveAttribute('href', '/jobs/messages')
     unmount()
 
-    vi.spyOn(api, 'candidates').mockResolvedValue([])
-    renderApp('/candidates')
+    renderApp('/candidates/john-doe/jobs')
     await screen.findByRole('link', { name: 'Signed in as john-doe' })
     expect(screen.queryByRole('link', { name: 'Messages' })).toBeNull()
   })

@@ -261,6 +261,8 @@ def test_accounts_see_only_their_own(app):
     # No one lists the candidates, or adds one besides signing up.
     assert alice.get("/candidates").status_code == 403
     assert alice.post("/candidates", json={"name": "eve"}).status_code == 403
+    # Marked, so the web app doesn't take it for a refused paid call.
+    assert beta.get("/jobs/analyst").headers["x-unapply-refusal"] == "account"
     # The board is open to anyone.
     assert browser(app).get("/board").is_success
 
