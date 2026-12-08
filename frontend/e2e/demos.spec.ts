@@ -291,6 +291,20 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   await page.getByRole('radio', { name: 'Estimated' }).click()
   await expect(page.getByTestId('shape-own-0')).toHaveCount(0)
   await expect(page.getByTestId('shape-estimated-0')).toBeVisible()
+  // One of the three has no deep learning in their profile: its estimate is inferred
+  // from their machine learning, marked on the chart and in the table.
+  const levels = page.getByRole('table').filter({ hasText: 'Levels (estimated)' })
+  const inferred = levels.getByRole('cell', { name: /^estimated \d, inferred from machine learning$/ })
+  await expect(inferred).toHaveCount(1)
+  await expect(levels).toContainText('A dashed circle is inferred from related skills')
+  await expect(page.locator('circle[data-inferred]')).toHaveCount(1)
+  await inferred.scrollIntoViewIfNeeded()
+  await shot(page, '13c-shortlist-inferred', { fullPage: false })
+  // Own levels are never inferred.
+  await page.getByRole('radio', { name: 'Own' }).click()
+  await expect(page.getByRole('table').filter({ hasText: 'Levels (own)' })).toBeVisible()
+  await expect(page.getByText('inferred from machine learning')).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Estimated' }).click()
 
   // No one is named before a reveal, and asking to apply comes only after one.
   expect(await page.locator('main').textContent()).not.toMatch(POOL_NAMES)
