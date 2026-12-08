@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { SkillBadge } from '@/components/CategoryColour'
 import { LevelChip } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader, Working } from '@/components/states'
+import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -17,11 +18,20 @@ import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { interviewed, TRANSPARENCY, useCandidate } from '@/pages/candidate/context'
 
+/** An earlier answer being rewritten. */
+interface Draft {
+  text: string
+  saving: boolean
+}
+
 /** Step 3: answer questions about skills the documents don't show enough of. */
 export function Questions() {
   const { name, summary, refresh } = useCandidate()
   const loaded = useResource(() => api.questions(name), `${name}:${summary.history.length}`)
   const [answers, setAnswers] = useState<Record<string, string>>({})
+  // Earlier answers being rewritten, by question id. Kept here rather than in their
+  // cards, which are taken down while the questions load again after a save.
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({})
   const [busy, setBusy] = useState<'prepare' | 'send' | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [none, setNone] = useState(false)
@@ -58,6 +68,31 @@ export function Questions() {
   }
   const data: QuestionsData = loaded.data
   const filled = Object.values(answers).filter((a) => a.trim()).length
+
+  // What leaving would lose: answers typed and not sent, and rewrites not saved.
+  const unsent = busy === 'send' ? 0 : data.waiting.filter((q) => answers[q.skill]?.trim()).length
+  const rewritten = data.answered.filter((q) => {
+    const draft = drafts[q.id]
+    return draft && !draft.saving && draft.text.trim() !== q.answer
+  }).length
+  const unsaved = unsent + rewritten
+  const guard = (
+    <UnsavedGuard
+      dirty={unsaved > 0}
+      what={unsaved === 1 ? 'Your unsaved answer' : `Your ${unsaved} unsaved answers`}
+      side="candidate"
+      account={name}
+    />
+  )
+
+  function setDraft(id: number, draft: Draft | null) {
+    setDrafts((all) => {
+      const next = { ...all }
+      if (draft) next[id] = draft
+      else delete next[id]
+      return next
+    })
+  }
 
   async function prepare() {
     setBusy('prepare')
@@ -115,6 +150,7 @@ export function Questions() {
   if (data.waiting.length) {
     return (
       <>
+        {guard}
         <PageHeader
           title="A few questions"
           actions={
@@ -192,6 +228,7 @@ export function Questions() {
 
   return (
     <>
+      {guard}
       <PageHeader title="A few questions">
         We ask about skills your documents say little about, and about skills yours
         build on that your profile doesn't list. Specific answers help most: what you did, at roughly what scale, in which role and when. Answers
@@ -218,6 +255,8 @@ export function Questions() {
         {data.answered.length > 0 && (
           <Answered
             data={data}
+            drafts={drafts}
+            setDraft={setDraft}
             onEdited={async (result) => {
               loaded.set(result)
               await refresh()
@@ -229,14 +268,30 @@ export function Questions() {
   )
 }
 
-function Answered({ data, onEdited }: { data: QuestionsData; onEdited: (result: QuestionsData) => Promise<void> }) {
+function Answered({
+  data,
+  drafts,
+  setDraft,
+  onEdited,
+}: {
+  data: QuestionsData
+  drafts: Record<number, Draft>
+  setDraft: (id: number, draft: Draft | null) => void
+  onEdited: (result: QuestionsData) => Promise<void>
+}) {
   return (
     <section aria-labelledby="answered-title" className="space-y-3">
       <h2 id="answered-title" className="text-lg font-semibold">
         Your answers
       </h2>
       {data.answered.map((q) => (
-        <AnswerCard key={q.id} question={q} onEdited={onEdited} />
+        <AnswerCard
+          key={q.id}
+          question={q}
+          draft={drafts[q.id] ?? null}
+          setDraft={(draft) => setDraft(q.id, draft)}
+          onEdited={onEdited}
+        />
       ))}
     </section>
   )
@@ -245,17 +300,20 @@ function Answered({ data, onEdited }: { data: QuestionsData; onEdited: (result: 
 /** One earlier answer, which the candidate can rewrite. */
 function AnswerCard({
   question: q,
+  draft,
+  setDraft,
   onEdited,
 }: {
   question: AnsweredQuestion
+  /** The text being edited; null while the answer is only shown. */
+  draft: Draft | null
+  setDraft: (draft: Draft | null) => void
   onEdited: (result: QuestionsData) => Promise<void>
 }) {
   const { name } = useCandidate()
-  // The text being edited; null while the answer is only shown.
-  const [draft, setDraft] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const unchanged = draft?.trim() === q.answer
+  const saving = draft?.saving ?? false
+  const unchanged = draft?.text.trim() === q.answer
 
   function close() {
     setDraft(null)
@@ -263,7 +321,7 @@ function AnswerCard({
   }
 
   async function save(answer: string) {
-    setSaving(true)
+    setDraft({ text: answer, saving: true })
     setError(null)
     try {
       const result = await api.editAnswer(name, q.id, answer)
@@ -271,9 +329,8 @@ function AnswerCard({
       toast.success('Answer updated.')
       await onEdited(result)
     } catch (e) {
+      setDraft({ text: answer, saving: false })
       setError(e)
-    } finally {
-      setSaving(false)
     }
   }
 
@@ -286,7 +343,7 @@ function AnswerCard({
             <LevelChip level={q.level} />
           </div>
           {draft === null && (
-            <Button variant="ghost" size="sm" aria-label={`Edit your answer about ${q.skill}`} onClick={() => setDraft(q.answer)}>
+            <Button variant="ghost" size="sm" aria-label={`Edit your answer about ${q.skill}`} onClick={() => setDraft({ text: q.answer, saving: false })}>
               <Pencil aria-hidden /> Edit
             </Button>
           )}
@@ -301,22 +358,22 @@ function AnswerCard({
             className="space-y-2"
             onSubmit={(e) => {
               e.preventDefault()
-              save(draft)
+              save(draft.text)
             }}
           >
             <Textarea
               aria-labelledby={`question-${q.id}`}
               rows={4}
               autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              value={draft.text}
+              onChange={(e) => setDraft({ text: e.target.value, saving })}
             />
             <ErrorAlert error={error} title="Couldn't save your answer" />
             <div className="flex flex-wrap items-center gap-3">
               <WhyDisabled
-                reason={(!draft.trim() && "An answer can't be empty") || (unchanged && 'Change the answer first')}
+                reason={(!draft.text.trim() && "An answer can't be empty") || (unchanged && 'Change the answer first')}
               >
-                <Button type="submit" disabled={saving || unchanged || !draft.trim()}>
+                <Button type="submit" disabled={saving || unchanged || !draft.text.trim()}>
                   Save
                 </Button>
               </WhyDisabled>

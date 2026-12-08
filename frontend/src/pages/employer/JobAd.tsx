@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import { Field } from '@/components/fields'
 import { ErrorAlert, PageHeader, Working } from '@/components/states'
+import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -60,15 +61,19 @@ export function JobAd() {
   const newLinks = filledLinks(links)
   const validLinks = newLinks.every(validLink)
   const linksChanged = JSON.stringify(newLinks) !== JSON.stringify(filledLinks(savedLinks))
-  const boardChanged =
-    validCount &&
-    validSalary &&
-    validLinks &&
-    (linksChanged ||
-      count !== summary.ad.vacancies ||
-      closesOn !== (summary.ad.closes_on ?? '') ||
-      salaryMax !== (summary.ad.salary_max ?? null) ||
-      currency.trim() !== (summary.ad.salary_currency ?? ''))
+  const boardEdited =
+    linksChanged ||
+    count !== summary.ad.vacancies ||
+    closesOn !== (summary.ad.closes_on ?? '') ||
+    salaryMax !== (summary.ad.salary_max ?? null) ||
+    currency.trim() !== (summary.ad.salary_currency ?? '')
+  const boardChanged = validCount && validSalary && validLinks && boardEdited
+  // Anything typed that isn't stored, valid or not.
+  const edited =
+    boardEdited ||
+    ad !== summary.ad.ad ||
+    company.trim() !== (summary.ad.company ?? '').trim() ||
+    title.trim() !== (summary.ad.title ?? '').trim()
   const boardFields = {
     vacancies: count,
     closes_on: closesOn || null,
@@ -105,6 +110,8 @@ export function JobAd() {
     } catch (e) {
       setError(e)
       setBusy(false)
+      // The ad may have been saved before drafting failed.
+      await refresh()
     }
   }
 
@@ -132,6 +139,13 @@ export function JobAd() {
 
   return (
     <>
+      {/* Not while saving or drafting, which stores the fields and goes on. */}
+      <UnsavedGuard
+        dirty={edited && !busy && !saving}
+        what="Your changes"
+        side="employer"
+        account={summary.employer}
+      />
       <PageHeader title="The job ad">
         Paste the ad as you would post it. We draft hard filters and weighted
         criteria from it, each quoting the ad; you edit and approve them next.
