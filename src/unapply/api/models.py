@@ -12,6 +12,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from unapply.ingest.rebuild import LossReason
 from unapply.jobs.ask import MAX_HISTORY, MAX_QUESTION_CHARS, Turn
 from unapply.jobs.board import Listing, ListingCounts
 from unapply.jobs.hiring import (
@@ -132,6 +133,8 @@ class CandidateSummary(BaseModel):
         Interview questions waiting for answers.
     history : list of str
         Steps taken so far, oldest first, such as ["extracted", "reviewed"].
+    rebuild_waiting : bool
+        Whether a draft built again waits for the candidate's decision.
     """
 
     name: str
@@ -142,6 +145,7 @@ class CandidateSummary(BaseModel):
     approved: bool
     questions_waiting: int
     history: list[str]
+    rebuild_waiting: bool = False
 
 
 class CandidateSkill(BaseModel):
@@ -257,11 +261,64 @@ class Extraction(BaseModel):
         Quotes the model gave that aren't in the material, and were discarded.
     unsupported : list of str
         Items dropped because no quote backed them.
+    rebuild_waiting : bool
+        True if the draft lacks skills the current profile has, so it isn't the
+        profile yet: the candidate decides first (see `Rebuild`).
     """
 
     profile: CandidateProfile
     rejected_quotes: int
     unsupported: list[str]
+    rebuild_waiting: bool = False
+
+
+class LostSkillView(BaseModel):
+    """A skill the current profile has and the new draft doesn't.
+
+    Parameters
+    ----------
+    name : str
+        The skill.
+    category : SkillCategory or None
+        What kind of skill it is.
+    level : SkillLevel or None
+        The candidate's own level.
+    reason : LossReason
+        "own" (they added it, it never came from the material), "still_quoted"
+        (their files still have a quote for it) or "unsupported".
+    evidence : list of str
+        What backs it now, as "source: quote" lines.
+    """
+
+    name: str
+    category: SkillCategory | None
+    level: SkillLevel | None
+    reason: LossReason
+    evidence: list[str]
+
+
+class Rebuild(BaseModel):
+    """What changes if the waiting draft becomes the profile.
+
+    Parameters
+    ----------
+    lost : list of LostSkillView
+        Skills that would be dropped unless kept.
+    """
+
+    lost: list[LostSkillView]
+
+
+class RebuildChoice(BaseModel):
+    """The candidate's decision on a waiting draft.
+
+    Parameters
+    ----------
+    keep : list of str
+        Names of lost skills to keep; the others are dropped.
+    """
+
+    keep: list[str] = Field(default_factory=list)
 
 
 class ExperienceEdit(BaseModel):

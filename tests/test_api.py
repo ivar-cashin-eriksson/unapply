@@ -188,6 +188,7 @@ def test_create_list_and_get_candidates(client):
         "approved": False,
         "questions_waiting": 0,
         "history": [],
+        "rebuild_waiting": False,
     }
     ok(client.post("/candidates", json={"name": "ann", "github": " ann-gh "}), 201)
     assert ok(client.get("/candidates")) == ["ann", "jane"]
@@ -436,6 +437,7 @@ def test_editing_an_answer(client, repo, fake):
     assert client.put(missing, json={"answer": "x"}).status_code == 404
     # A profile extracted again no longer holds the answer.
     ok(client.post("/candidates/jane/extract?allow_api=true"))
+    ok(client.post("/candidates/jane/rebuild", json={"keep": []}))
     response = client.put(url, json={"answer": "Hourly."})
     assert response.status_code == 409
     [kept] = ok(client.get("/candidates/jane/questions"))["answered"]
@@ -1204,3 +1206,74 @@ def test_review_adds_experience(client):
     corrected = ok(client.put(f"/candidates/{name}/review", json=form))
     assert "work" not in {x["kind"] for x in corrected["experiences"]}
     assert years and corrected["years_of_experience"] is None
+
+
+def test_building_again_keeps_own_notes(client):
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    ok(upload_john(client), 201)
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    review = ok(client.get("/candidates/jane/review"))
+    note = {"kind": "family", "text": "Two kids.", "keep": True}
+    review["personal_notes"] = [*review["personal_notes"], note]
+    ok(client.put("/candidates/jane/review", json=review))
+
+    extraction = ok(client.post("/candidates/jane/extract?allow_api=true"))
+    assert not extraction["rebuild_waiting"]  # No skill lost: replaced at once.
+    notes = ok(client.get("/candidates/jane/profile"))["personal_notes"]
+    assert [n["text"] for n in notes].count("Two kids.") == 1
+    assert client.get("/candidates/jane/rebuild").status_code == 404
+
+
+def test_building_again_waits_when_skills_would_be_dropped(client):
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    ok(upload_john(client), 201)
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    review = ok(client.get("/candidates/jane/review"))
+    review["add_skills"] = [{"name": "sailing", "level": 3, "note": "Every summer."}]
+    review["approve"] = True
+    ok(client.put("/candidates/jane/review", json=review))
+    before = ok(client.get("/candidates/jane/profile"))
+
+    extraction = ok(client.post("/candidates/jane/extract?allow_api=true"))
+    assert extraction["rebuild_waiting"]
+    assert ok(client.get("/candidates/jane"))["rebuild_waiting"]
+    # Nothing changes, approval included, until the candidate decides.
+    assert ok(client.get("/candidates/jane/profile")) == before
+    rebuild = ok(client.get("/candidates/jane/rebuild"))
+    assert rebuild["lost"] == [
+        {
+            "name": "sailing",
+            "category": None,
+            "level": 3,
+            "reason": "own",
+            "evidence": ["your statement: Every summer."],
+        }
+    ]
+    assert_no_assessment(rebuild)
+
+    refused = client.post("/candidates/jane/rebuild", json={"keep": ["fishing"]})
+    assert refused.status_code == 422
+    profile = ok(client.post("/candidates/jane/rebuild", json={"keep": ["sailing"]}))
+    assert "sailing" in [s["name"] for s in profile["skills"]]
+    assert profile["approved_by_candidate_at"] is None
+    assert not ok(client.get("/candidates/jane"))["rebuild_waiting"]
+    assert client.post("/candidates/jane/rebuild", json={}).status_code == 404
+
+
+def test_a_waiting_draft_can_be_applied_without_or_discarded(client):
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    ok(upload_john(client), 201)
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    review = ok(client.get("/candidates/jane/review"))
+    review["add_skills"] = [{"name": "sailing", "note": "Every summer."}]
+    ok(client.put("/candidates/jane/review", json=review))
+    before = ok(client.get("/candidates/jane/profile"))
+
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    ok(client.delete("/candidates/jane/rebuild"), 204)
+    assert not ok(client.get("/candidates/jane"))["rebuild_waiting"]
+    assert ok(client.get("/candidates/jane/profile")) == before
+
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    profile = ok(client.post("/candidates/jane/rebuild", json={"keep": []}))
+    assert "sailing" not in [s["name"] for s in profile["skills"]]

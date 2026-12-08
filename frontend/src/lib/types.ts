@@ -28,6 +28,8 @@ export interface CandidateSummary {
   approved: boolean
   questions_waiting: number
   history: string[]
+  /** A draft built again waits for the candidate's decision. */
+  rebuild_waiting: boolean
 }
 
 export interface Source {
@@ -127,6 +129,18 @@ export interface Extraction {
   profile: CandidateProfile
   rejected_quotes: number
   unsupported: string[]
+  /** True if the draft drops skills, so it isn't the profile yet. */
+  rebuild_waiting: boolean
+}
+
+/** A skill the current profile has and the new draft doesn't. */
+export interface LostSkill {
+  name: string
+  category: SkillCategory | null
+  level: SkillLevel | null
+  reason: 'own' | 'still_quoted' | 'unsupported'
+  /** "source: quote" lines. */
+  evidence: string[]
 }
 
 export interface ExperienceEdit {

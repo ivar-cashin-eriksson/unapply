@@ -315,6 +315,47 @@ class Repository:
                 )
             )
 
+    def pending_draft(self, name: str) -> Profile | None:
+        """Read the draft the candidate hasn't decided on, if any.
+
+        Parameters
+        ----------
+        name : str
+            The candidate.
+
+        Returns
+        -------
+        Profile or None
+            A profile built again that isn't their profile yet.
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate.
+        """
+        with self.transaction() as s:
+            draft = _candidate(s, name).pending_draft
+            return Profile.model_validate(draft) if draft else None
+
+    def save_pending_draft(self, name: str, draft: Profile | None) -> None:
+        """Hold a draft for the candidate to decide on, or drop the one held.
+
+        Parameters
+        ----------
+        name : str
+            The candidate.
+        draft : Profile or None
+            The new draft; None drops it.
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate.
+        """
+        with self.transaction() as s:
+            row = _candidate(s, name)
+            row.pending_draft = draft.model_dump(mode="json") if draft else None
+
     def history(self, name: str) -> list[str]:
         """List the steps a candidate's profile went through, oldest first.
 

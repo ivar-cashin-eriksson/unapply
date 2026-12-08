@@ -147,3 +147,9 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   employers see it, and certification criteria, beside the spider chart as yes/no,
   years and number of roles, without organisations, names or quotes. Industries are
   track record items (`config/track_record.yaml`); domain skills stay skills.
+- **Building a profile again drops no skill silently** (issue #147): candidates add,
+  replace and remove material. If the new draft lacks skills they have, their profile
+  stays as it is until they choose, skill by skill, what to keep: unsupported skills
+  start as dropped, those they added or their files still quote as kept. A kept skill
+  keeps no quote that has left their material. Notes they wrote about themselves
+  always stay.

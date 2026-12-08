@@ -26,6 +26,7 @@ import type {
   EmployerProgress,
   FillState,
   Extraction,
+  LostSkill,
   Fit,
   Invitation,
   JobAd,
@@ -161,6 +162,10 @@ export const api = {
   removeFile: (name: string, file: string) =>
     json<void>('DELETE', `${c(name)}/material/${encodeURIComponent(file)}`),
   extract: (name: string) => json<Extraction>('POST', `${c(name)}/extract`),
+  rebuild: (name: string) => json<{ lost: LostSkill[] }>('GET', `${c(name)}/rebuild`),
+  applyRebuild: (name: string, keep: string[]) =>
+    json<CandidateProfile>('POST', `${c(name)}/rebuild`, { keep }),
+  discardRebuild: (name: string) => json<void>('DELETE', `${c(name)}/rebuild`),
   review: (name: string) => json<ReviewForm>('GET', `${c(name)}/review`),
   saveReview: (name: string, form: ReviewForm) =>
     json<CandidateProfile>('PUT', `${c(name)}/review`, form),

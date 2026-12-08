@@ -27,11 +27,14 @@ from unapply.api.models import (
     EditedAnswer,
     ExperienceEdit,
     Extraction,
+    LostSkillView,
     MaterialFile,
     NewCandidate,
     PersonalNoteEdit,
     Question,
     Questions,
+    Rebuild,
+    RebuildChoice,
     ReviewForm,
     SkillEdit,
 )
@@ -39,9 +42,10 @@ from unapply.app import demo, forms
 from unapply.dashboard import Dashboard, dashboard
 from unapply.estimation.claims import claim_support
 from unapply.estimation.skills import estimate_skills, skills_without_estimate
-from unapply.ingest.documents import load_path
+from unapply.ingest.documents import SourceDocument, load_path
 from unapply.ingest.extract import extract_profile
 from unapply.ingest.github import cached_fetcher, fetch_github
+from unapply.ingest.rebuild import carry_over, lost_skills
 from unapply.interview.questions import (
     MAX_QUESTIONS,
     WHY,
@@ -176,29 +180,82 @@ def extract(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Extraction:
     """Extract a draft profile from the material (a model call).
 
     Replaces the current profile, including the review and answers; earlier
-    versions stay in the history. Every claim is backed by a quote found in the
-    material.
+    versions stay in the history, and notes the candidate wrote about themselves
+    are kept. If the draft lacks skills the current profile has, nothing is
+    replaced yet: it waits for the candidate to say which to keep (`/rebuild`).
+    Every claim is backed by a quote found in the material.
     """
     settings = ctx.repo.settings(name)
     llm = ctx.model(settings, "extract", allow_api)  # Refuses before any work.
-    folder = ctx.material(name)
-    # Each upload is the candidate's choice, so each is read, even a README; they
-    # leave a file out by removing it.
-    files = sorted(folder.iterdir()) if folder.exists() else []
-    documents = [d for f in files if f.is_file() for d in load_path(f)]
-    if github := settings.get("github"):
-        fetch = cached_fetcher(data_dir() / ".cache" / "github")
-        documents.append(fetch_github(github, fetch=fetch))
+    documents = _documents(ctx, name, settings)
     if not documents:
         raise HTTPException(status.HTTP_409_CONFLICT, "Add some material first.")
     result = extract_profile(documents, llm)
-    ctx.repo.save_profile(name, result.profile, "extracted")
-    ctx.repo.save_pending_questions(name, None)
+    current = ctx.repo.profile(name)
+    draft = result.profile
+    waiting = bool(current and lost_skills(current, draft, documents))
+    if waiting:
+        ctx.repo.save_pending_draft(name, draft)
+    else:
+        draft = carry_over(current, draft) if current else draft
+        _replace_profile(ctx, name, draft)
     return Extraction(
-        profile=CandidateProfile.of(result.profile),
+        profile=CandidateProfile.of(draft),
         rejected_quotes=len(result.rejected_quotes),
         unsupported=result.unsupported,
+        rebuild_waiting=waiting,
     )
+
+
+@router.get("/{name}/rebuild")
+def get_rebuild(name: str, ctx: Ctx) -> Rebuild:
+    """Say which skills the waiting draft would drop, and why (404 if none waits)."""
+    current, draft = _waiting(ctx, name)
+    documents = _documents(ctx, name, ctx.repo.settings(name))
+    return Rebuild(
+        lost=[
+            LostSkillView(
+                name=x.skill.name,
+                category=x.skill.category,
+                level=x.skill.self_level,
+                reason=x.reason,
+                evidence=forms.evidence_lines(current, x.skill.evidence_ids),
+            )
+            for x in lost_skills(current, draft, documents)
+        ]
+    )
+
+
+@router.post("/{name}/rebuild")
+def apply_rebuild(name: str, body: RebuildChoice, ctx: Ctx) -> CandidateProfile:
+    """Make the waiting draft the profile, keeping the lost skills chosen.
+
+    The draft is unapproved, to be reviewed. A name in `keep` that isn't one of
+    the lost skills is refused (422), and nothing changes.
+    """
+    current, draft = _waiting(ctx, name)
+    documents = _documents(ctx, name, ctx.repo.settings(name))
+    lost = {x.skill.name for x in lost_skills(current, draft, documents)}
+    if unknown := sorted(set(body.keep) - lost):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"not skills the new draft drops: {', '.join(unknown)}",
+        )
+    profile = carry_over(
+        current,
+        draft,
+        documents,
+        keep=body.keep,
+        files=[f.name for f in _files(ctx.material(name))],
+    )
+    _replace_profile(ctx, name, profile)
+    return CandidateProfile.of(profile)
+
+
+@router.delete("/{name}/rebuild", status_code=status.HTTP_204_NO_CONTENT)
+def discard_rebuild(name: str, ctx: Ctx) -> None:
+    """Drop the waiting draft and keep the current profile as it is."""
+    ctx.repo.save_pending_draft(name, None)
 
 
 @router.get("/{name}/review")
@@ -466,6 +523,7 @@ def summary(ctx: Context, name: str) -> CandidateSummary:
         approved=bool(profile and profile.approved_by_candidate_at),
         questions_waiting=len(ctx.repo.pending_questions(name) or []),
         history=ctx.repo.history(name),
+        rebuild_waiting=ctx.repo.pending_draft(name) is not None,
     )
 
 
@@ -704,6 +762,34 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
             for n in sheet.get("personal_notes") or []
         ],
     )
+
+
+def _documents(ctx: Context, name: str, settings: dict) -> list[SourceDocument]:
+    """Load the candidate's material: their files and, if set, their GitHub."""
+    folder = ctx.material(name)
+    # Each upload is the candidate's choice, so each is read, even a README; they
+    # leave a file out by removing it.
+    files = sorted(folder.iterdir()) if folder.exists() else []
+    documents = [d for f in files if f.is_file() for d in load_path(f)]
+    if github := settings.get("github"):
+        fetch = cached_fetcher(data_dir() / ".cache" / "github")
+        documents.append(fetch_github(github, fetch=fetch))
+    return documents
+
+
+def _replace_profile(ctx: Context, name: str, draft: Profile) -> None:
+    """Make a freshly built draft the profile, dropping what belonged to the old."""
+    ctx.repo.save_profile(name, draft, "extracted")
+    ctx.repo.save_pending_questions(name, None)
+    ctx.repo.save_pending_draft(name, None)
+
+
+def _waiting(ctx: Context, name: str) -> tuple[Profile, Profile]:
+    """Find the current profile and the draft waiting to replace it, or 404."""
+    current, draft = ctx.repo.profile(name), ctx.repo.pending_draft(name)
+    if current is None or draft is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No new draft is waiting.")
+    return current, draft
 
 
 def _date(value: int | str | None) -> str | None:

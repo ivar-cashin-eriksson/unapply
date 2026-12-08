@@ -1043,3 +1043,25 @@ test('filling a job closes it', async ({ page }) => {
   await expect(page.getByText('Hired', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /^(Reveal|Decline|Request application): / })).toHaveCount(0)
 })
+
+test('building a profile again asks before dropping skills', async ({ page }) => {
+  // John's filled-in review adds skills his material doesn't have (issue #147).
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Try the John Doe demo' }).click()
+  await page.getByRole('button', { name: 'Build my profile' }).click()
+  await page.getByRole('button', { name: "Fill in John's review" }).click()
+  await expect(page.getByLabel(/I approve this profile/)).toBeChecked()
+  await page.getByRole('button', { name: 'Save and approve' }).click()
+  await expect(page).toHaveURL(/\/questions$/)
+
+  await page.getByRole('navigation', { name: 'Your steps' }).getByRole('link', { name: /Material/ }).click()
+  await page.getByRole('button', { name: 'Build it again' }).click()
+  const changes = page.getByRole('region', { name: 'Changes to your profile' })
+  await expect(changes.getByRole('checkbox', { name: 'Keep looker' })).toBeChecked()
+  await expect(changes).toContainText('You added it yourself')
+  await shot(page, '34-candidate-rebuild-changes')
+
+  await changes.getByRole('button', { name: /^Use the new draft/ }).click()
+  await expect(page).toHaveURL(/\/review$/)
+  await expect(page.getByRole('radiogroup', { name: 'Your level in looker' })).toBeVisible()
+})
