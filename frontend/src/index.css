@@ -93,6 +93,7 @@
     cursor: pointer;
     }
   html {
-    @apply font-sans;
+    /* Scrolled-to and focused elements stay clear of the sticky header. */
+    @apply font-sans scroll-pt-16;
     }
 }
