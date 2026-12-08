@@ -157,14 +157,40 @@ describe('rubric editor', () => {
     vi.spyOn(api, 'skills').mockResolvedValue([{ name: 'pytorch', category: 'technology', synonyms: ['torch'] }])
     const { user } = openRubric()
     await screen.findByRole('heading', { name: 'Rubric' })
-    const input = (await screen.findAllByRole('textbox', { name: 'Skill' }))[0]
-    const dot = () => input.parentElement?.querySelector('[data-category]')
+    const input = (await screen.findAllByRole('combobox', { name: 'Skill' }))[0]
+    // The line under the field, not the suggestions' dots.
+    const dot = () => input.closest('fieldset')?.querySelector('p [data-category]')
     await user.clear(input)
     expect(dot()).toBeNull()
     await user.type(input, 'Torch')
     expect(dot()).toHaveAttribute('data-category', 'technology')
     await user.type(input, ' lightning')
     expect(dot()).toHaveAttribute('data-category', 'other')
+  })
+
+  it('suggests known skills by synonym, keeps other text, and can be left empty', async () => {
+    vi.spyOn(api, 'skills').mockResolvedValue([{ name: 'pytorch', category: 'technology', synonyms: ['torch'] }])
+    const save = vi.spyOn(api, 'saveRubric').mockResolvedValue(rubric({ version: 2 }))
+    const { user } = openRubric()
+    const input = (await screen.findAllByRole('combobox', { name: 'Skill' }))[0]
+    const saved = async () => {
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+      return (save.mock.lastCall![1] as RubricForm).criteria[0].skill
+    }
+    await user.clear(input)
+    await user.type(input, 'torch')
+    await user.click(screen.getByRole('option', { name: /^pytorch/ }))
+    expect(input).toHaveValue('pytorch')
+    expect(screen.queryByRole('option')).toBeNull()
+    expect(await saved()).toBe('pytorch')
+
+    await user.clear(input)
+    await user.type(input, 'Welding')
+    expect(screen.getByRole('status')).toHaveTextContent('“Welding” is kept as typed.')
+    expect(await saved()).toBe('Welding')
+
+    await user.clear(input)
+    expect(await saved()).toBeNull()
   })
 
   it("edges a skill criterion in its category's colour and names it, leaving experience plain", async () => {

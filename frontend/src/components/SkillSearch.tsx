@@ -15,6 +15,10 @@ import { cn } from '@/lib/utils'
  * pattern, so screen readers hear the matches as they change. With `allowNew`, what
  * was typed can also be picked as it is, and when nothing matches it, the closest
  * skills are suggested first.
+ *
+ * With `value`, the field instead holds that one skill: what is typed is the value as it
+ * stands, known or not, and the matches are only suggestions to replace it with. Both
+ * typing and picking call `onPick`.
  */
 export function SkillSearch({
   label,
@@ -22,6 +26,7 @@ export function SkillSearch({
   categories,
   aliases,
   onPick,
+  value,
   allowNew = false,
   unavailable,
   placeholder = 'Type a skill',
@@ -33,6 +38,8 @@ export function SkillSearch({
   /** Other names by skill, which also find it. */
   aliases?: Partial<Record<string, string[]>>
   onPick: (skill: string) => void
+  /** The skill the field holds, empty for none. Not to be combined with `allowNew`. */
+  value?: string
   /** Offer what was typed as a last choice, unless it is exactly one of the matches. */
   allowNew?: boolean
   /** Why the typed text can't be added as it is, shown instead of that choice. */
@@ -41,7 +48,9 @@ export function SkillSearch({
 }) {
   const id = useId()
   const listId = `${id}-list`
-  const [text, setText] = useState('')
+  const holds = value !== undefined
+  const [search, setText] = useState('')
+  const text = value ?? search
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const typed = text.trim()
@@ -49,20 +58,25 @@ export function SkillSearch({
   const why = typed ? (unavailable?.(typed) ?? null) : null
   const asTyped = allowNew && !why && typed !== '' && !matches.some((s) => s.toLowerCase() === typed.toLowerCase())
   // Only where the text could otherwise be added as it is: a likely typo.
-  const guessed = asTyped && matches.length === 0
+  const guessed = (asTyped || (holds && typed !== '')) && matches.length === 0
   const found = guessed ? closeSkills(skills, typed, aliases) : matches
   const options = [
     ...found.map((skill) => ({ skill, isNew: false })),
     ...(asTyped ? [{ skill: typed, isNew: true }] : []),
   ]
-  const shown = open && typed !== ''
+  // A held value that is already the one match leaves nothing to suggest. Without any
+  // skills (loading, or failed), a held value is plain text.
+  const settled = holds && (skills.length === 0 || (options.length === 1 && options[0].skill === typed))
+  const shown = open && typed !== '' && !settled
   const current = Math.min(active, options.length - 1)
-  const note = why ?? (options.length === 0 ? `No skill matches “${typed}”.` : null)
+  const unmatched = holds ? `Not a known skill: “${typed}” is kept as typed.` : `No skill matches “${typed}”.`
+  const note = why ?? (options.length === 0 ? unmatched : null)
 
   function pick(skill: string) {
     onPick(skill)
     setText('')
     setActive(0)
+    if (holds) setOpen(false)
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -83,6 +97,7 @@ export function SkillSearch({
         e.preventDefault()
         setOpen(false)
       } else {
+        // Only a search is cleared: a held value is not thrown away by a key press.
         setText('')
       }
     }
@@ -108,18 +123,20 @@ export function SkillSearch({
           placeholder={placeholder}
           className="pl-8"
           onChange={(e) => {
-            setText(e.target.value)
+            if (holds) onPick(e.target.value)
+            else setText(e.target.value)
             setActive(0)
             setOpen(true)
           }}
-          onFocus={() => setOpen(true)}
+          // A held value gets suggestions once it is edited, not on passing through.
+          onFocus={() => setOpen(!holds)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
         />
         {/* One popover: the choices, and below them why something can't be chosen. */}
         <div
           hidden={!shown}
-          className="absolute z-20 mt-1 w-full rounded-lg border bg-popover text-sm text-popover-foreground shadow-md"
+          className="absolute z-20 mt-1 w-max max-w-80 min-w-full rounded-lg border bg-popover text-sm text-popover-foreground shadow-md"
         >
           <ul
             id={listId}
@@ -128,7 +145,7 @@ export function SkillSearch({
             hidden={!shown}
             className={cn('max-h-72 overflow-auto p-1', options.length === 0 && 'sr-only')}
           >
-            {options.map(({ skill, isNew }, i) => (
+            {shown && options.map(({ skill, isNew }, i) => (
               <li
                 key={isNew ? 'as-typed' : `skill-${skill}`}
                 id={`${listId}-${i}`}
@@ -144,7 +161,7 @@ export function SkillSearch({
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(skill)}
               >
-                <Plus className="size-3.5 text-muted-foreground" aria-hidden />
+                {!holds && <Plus className="size-3.5 text-muted-foreground" aria-hidden />}
                 {isNew ? (
                   `Add “${skill}” as typed`
                 ) : (
