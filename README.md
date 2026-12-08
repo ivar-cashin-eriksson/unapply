@@ -114,7 +114,9 @@ npm run dev                   # http://localhost:5173
   connected or most vacancies first, or the other way round; the filters and
   order stay in the address), read a
   listing in full (the ad, its vacancies and closing date, never the rubric), and **connect my
-  profile** to a job with one click, from its card on the board or the listing. The
+  profile** to a job with one click, from its card on the board or the listing. After
+  its closing date a job leaves the board (**Show closed jobs** lists it again) and
+  takes no new connections, until the employer moves the date. The
   listing helps them **prepare for an interview**: the employer's links to read, and
   once connected the questions they might be asked, written without a model from
   the skills the ad names and their own profile. Connecting is the candidate's consent for that

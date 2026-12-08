@@ -529,6 +529,55 @@ def test_the_demo_board_has_closing_dates_ahead(client):
     ok(client.get("/board", params={"sort": "applicants", "q": "data"}))
 
 
+def test_search_leaves_out_closed_jobs_unless_asked(found):
+    yesterday = date.today() - timedelta(1)
+    dated = [
+        found[0].model_copy(update={"closes_on": yesterday}),
+        found[1].model_copy(update={"closes_on": date.today()}),
+        *found[2:],
+    ]
+    assert dated[0].closed and not dated[1].closed  # The closing day is open.
+    open_jobs = search(dated)
+    assert names(open_jobs.listings) == names(dated[1:])
+    assert (open_jobs.total, open_jobs.closed) == (len(found) - 1, 1)
+    everything = search(dated, closed=True)
+    assert names(everything.listings) == names(dated)
+    assert (everything.total, everything.closed) == (len(found), 1)
+
+
+def test_a_closed_job_takes_no_new_connections_until_reopened(client, repo):
+    job = board_demo(client)[0]
+    connected = approved_demo(client)
+    ok(client.put(f"/candidates/{connected}/connections/{job}"))
+    late = approved_demo(client)
+    ad = ok(client.get(f"/jobs/{job}"))["ad"]
+
+    def close_on(day: date) -> None:
+        ok(client.put(f"/jobs/{job}/ad", json={**ad, "closes_on": day.isoformat()}))
+
+    close_on(date.today() - timedelta(1))
+    listed = ok(client.get("/board"))
+    assert job not in {x["name"] for x in listed["listings"]}
+    assert listed["closed"] == 1
+    everything = ok(client.get("/board", params={"closed": True}))["listings"]
+    assert [x["closed"] for x in everything if x["name"] == job] == [True]
+    assert ok(client.get(f"/board/{job}"))["closed"] is True
+
+    response = client.put(f"/candidates/{late}/connections/{job}")
+    assert response.status_code == 409
+    assert "closed" in response.json()["detail"]
+    assert repo.consent(late, job) is None
+    # Those already connected stay, and are still ranked.
+    ok(client.put(f"/candidates/{connected}/connections/{job}"))
+    profile_id = ok(client.get(f"/candidates/{connected}/profile"))["id"]
+    ranking = ok(client.post(f"/jobs/{job}/match"))["candidates"]
+    assert profile_id in {c["profile_id"] for c in ranking}
+
+    close_on(date.today() + timedelta(7))
+    assert job in {x["name"] for x in ok(client.get("/board"))["listings"]}
+    ok(client.put(f"/candidates/{late}/connections/{job}"))
+
+
 def test_only_jobs_with_an_approved_rubric_are_listed(repo, board):
     _, jobs = board
     repo.create_job("empty")  # No rubric yet.

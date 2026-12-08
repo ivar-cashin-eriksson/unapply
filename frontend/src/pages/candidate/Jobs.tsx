@@ -69,7 +69,9 @@ import {
   boardSort,
   filterLabel,
   filterQuery,
-  sortParams,
+  showsClosed,
+  viewParams,
+  withClosed,
   withFilter,
   withoutFilter,
   withSort,
@@ -128,6 +130,7 @@ export function JobBoard() {
   const active = activeFilters(params)
   const fitFilter = (params.get('fit') as FitFilter | null) ?? ''
   const { sort, reverse } = boardSort(params)
+  const showClosed = showsClosed(params)
   const [advanced, setAdvanced] = useState(() => active.some((f) => ADVANCED.includes(f.key)))
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -150,6 +153,7 @@ export function JobBoard() {
     ...filterQuery(params),
     sort: order === 'newest' ? undefined : order,
     reverse: reverse || undefined,
+    closed: showClosed || undefined,
     // The server works out the fit for these from the candidate's own levels.
     ...(fitFilter || order === 'fit' ? { candidate: name, fit: fitFilter || undefined } : {}),
   }
@@ -208,7 +212,7 @@ export function JobBoard() {
   function clear() {
     setText('')
     setQ('')
-    setParams(sortParams(latest.current))
+    setParams(viewParams(latest.current))
   }
 
   async function addDemoJobs() {
@@ -253,7 +257,7 @@ export function JobBoard() {
   }
   const b = board.data
 
-  if (b.total === 0) {
+  if (b.total === 0 && !b.closed && !showClosed) {
     return (
       <>
         {header}
@@ -410,16 +414,27 @@ export function JobBoard() {
         />
       )}
 
-      <div className="mb-3 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
         <p role="status" aria-live="polite">
           {filtered ? `${b.listings.length} of ${b.total} jobs` : `${b.total} jobs`}
           {board.loading && ' · searching…'}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {filtered && (
             <Button variant="ghost" size="sm" onClick={clear}>
               Clear filters
             </Button>
+          )}
+          {(b.closed > 0 || showClosed) && (
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={showClosed}
+                onChange={(e) => setParams(withClosed(latest.current, e.target.checked))}
+              />
+              Show closed jobs ({b.closed})
+            </label>
           )}
           <SortBy
             value={order}
@@ -431,7 +446,11 @@ export function JobBoard() {
         </div>
       </div>
 
-      {b.listings.length === 0 ? (
+      {b.total === 0 ? (
+        <EmptyState icon={Briefcase} title="No open jobs">
+          Every job on the board has closed. Show closed jobs to read them.
+        </EmptyState>
+      ) : b.listings.length === 0 ? (
         <EmptyState
           icon={Search}
           title="No jobs match"
@@ -459,6 +478,7 @@ export function JobBoard() {
                       listing={x}
                       connection={connectionOf.get(x.name)}
                       approved={summary.approved}
+                      invited={Boolean(invitations.data?.some((i) => i.job === x.name))}
                       busy={changing === x.name}
                       error={changeError?.job === x.name ? changeError.error : null}
                       onChange={(connect) => change(x, connect)}
@@ -814,6 +834,11 @@ function SkillsVia({ listing }: { listing: Listing }) {
   )
 }
 
+/** In place of connecting, once the closing date has passed. */
+function closedLine(x: Listing): string {
+  return `Closed on ${day(x.closes_on!)}; no longer taking connections.`
+}
+
 /**
  * Connect or withdraw from a card on the board, by the listing's rules: approved
  * profiles only, and no withdrawing once revealed.
@@ -822,6 +847,7 @@ function CardConnect({
   listing: x,
   connection,
   approved,
+  invited,
   busy,
   error,
   onChange,
@@ -829,6 +855,8 @@ function CardConnect({
   listing: Listing
   connection?: Connection
   approved: boolean
+  /** The employer found you and invited you, so you can connect after the closing date. */
+  invited: boolean
   busy: boolean
   error: unknown
   onChange: (connect: boolean) => void
@@ -846,6 +874,8 @@ function CardConnect({
         {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Link2Off aria-hidden />} Withdraw
       </Button>
     )
+  } else if (x.closed && !invited) {
+    action = <p className="text-xs text-muted-foreground">{closedLine(x)}</p>
   } else {
     action = (
       <WhyDisabled reason={!approved && 'Approve your profile first'}>
@@ -996,7 +1026,7 @@ export function JobListing() {
                 <dd>{day(x.posted_at)}</dd>
                 {x.closes_on && (
                   <>
-                    <dt className="text-muted-foreground">Closes</dt>
+                    <dt className="text-muted-foreground">{x.closed ? 'Closed' : 'Closes'}</dt>
                     <dd>{day(x.closes_on)}</dd>
                   </>
                 )}
@@ -1065,8 +1095,10 @@ export function JobListing() {
               company={x.company}
               approved={summary.approved}
               revealed={Boolean(invitation)}
+              closed={x.closed ? closedLine(x) : null}
               connection={connection}
-              loading={!connections.data && !connections.error}
+              // Whether a closed job can be connected to depends on the invitations.
+              loading={(!connections.data && !connections.error) || (x.closed && !invitations.data && !invitations.error)}
               busy={busy}
               onChange={change}
             />
@@ -1198,6 +1230,7 @@ function ConnectCard({
   company,
   approved,
   revealed,
+  closed,
   connection,
   loading,
   busy,
@@ -1207,6 +1240,8 @@ function ConnectCard({
   approved: boolean
   /** The employer found and revealed you already, without a connection. */
   revealed: boolean
+  /** What to say if the job has closed; null while it is open. */
+  closed: string | null
   connection: Connection | null
   loading: boolean
   busy: boolean
@@ -1240,6 +1275,17 @@ function ConnectCard({
           <Button variant="outline" size="sm" disabled={busy} onClick={() => onChange(false)}>
             <Link2Off aria-hidden /> Withdraw
           </Button>
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  if (closed && !revealed) {
+    return (
+      <Alert role="region" aria-label="Job closed">
+        <CalendarClock aria-hidden />
+        <AlertTitle>Closed</AlertTitle>
+        <AlertDescription>
+          <p>{closed}</p>
         </AlertDescription>
       </Alert>
     )

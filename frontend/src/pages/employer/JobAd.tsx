@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
-import { day } from '@/lib/format'
+import { day, today } from '@/lib/format'
 import type { JobLink } from '@/lib/types'
 import { useJob } from '@/pages/employer/context'
 
@@ -178,7 +178,11 @@ export function JobAd() {
           </Field>
           <Field
             label="Closing date"
-            hint="Optional. Candidates see it on the job board and can sort by it; they can still connect after it."
+            hint={
+              !filled && summary.ad.closes_on && summary.ad.closes_on < today()
+                ? 'The closing date has passed, so the job is off the board. Move or clear the date to reopen it.'
+                : 'Optional. Candidates see it on the job board; after it, the job leaves the board and no one new can connect. Move it to reopen.'
+            }
           >
             {(id) => (
               <Input

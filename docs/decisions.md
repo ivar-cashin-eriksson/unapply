@@ -147,3 +147,8 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   employers see it, and certification criteria, beside the spider chart as yes/no,
   years and number of roles, without organisations, names or quotes. Industries are
   track record items (`config/track_record.yaml`); domain skills stay skills.
+- **Closing dates close the job** (2026-12-08, issue #70): after its closing date (the
+  day itself is still open) a job leaves the board, behind a "Show closed jobs"
+  toggle that is off by default, and candidates can't newly connect. Those already
+  connected stay, and the employer can still rank, reveal and message. The employer
+  reopens it by moving or clearing the date.

@@ -78,6 +78,7 @@ describe('job ad', () => {
 
     const closes = screen.getByLabelText('Closing date')
     expect(closes).toHaveValue('')
+    expect(screen.getByText(/no one new can connect/)).toBeInTheDocument()
     fireEvent.change(closes, { target: { value: '2026-12-24' } })
     await user.click(screen.getByRole('button', save))
     expect(setAd).toHaveBeenLastCalledWith('fjord-grocery', { ...job().ad, vacancies: 3, closes_on: '2026-12-24' })
