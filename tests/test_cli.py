@@ -9,7 +9,10 @@ from pathlib import Path
 
 import pytest
 
+from unapply.auth import verify_password
 from unapply.cli import main
+from unapply.db.engine import init_db
+from unapply.db.repository import Repository
 from unapply.evaluation import load_pool
 from unapply.interview.questions import parent_questions
 from unapply.schemas import Profile, Skill
@@ -189,3 +192,57 @@ def test_ingest_needs_something_to_ingest(tmp_path, capsys):
 def test_ask_about_an_unknown_candidate(capsys):
     assert run("ask", "nobody-at-all", "team", "--replay", EXTRACTION) == 2
     assert "No candidate 'nobody-at-all' in the pool." in capsys.readouterr().err
+
+
+def test_account_create_and_password(tmp_path, monkeypatch, capsys):
+    url = f"sqlite:///{(tmp_path / 'accounts.db').as_posix()}"
+    init_db(url)
+    repo = Repository.from_url(url)
+    repo.create_candidate("alice")
+    # A demo's account for the company gives way to the real one.
+    repo.create_user("employer", company="Acme ApS", demo=True)
+    typed: list[str] = []
+    monkeypatch.setattr("getpass.getpass", lambda _prompt: typed.pop(0))
+
+    def run(*argv: str, passwords: tuple[str, ...] = ()) -> int:
+        typed[:] = passwords
+        return main(["account", *argv, "--url", url])
+
+    pw = ("first password", "first password")
+    assert (
+        run("create", "--email", "A@x.example", "--candidate", "alice", passwords=pw)
+        == 0
+    )
+    assert (
+        run("create", "--email", "hr@x.example", "--company", "acme aps", passwords=pw)
+        == 0
+    )
+    assert (
+        run("create", "--email", "hr2@x.example", "--company", "Acme ApS", passwords=pw)
+        == 0
+    )
+    assert [(u.email, u.demo) for u in repo.users()] == [
+        ("a@x.example", False),
+        ("hr@x.example", False),
+        ("hr2@x.example", False),
+    ]
+
+    new = ("second password", "second password")
+    assert run("password", "--email", "a@x.example", passwords=new) == 0
+    stored = repo.user_by_email("a@x.example").password_hash
+    assert verify_password(stored, "second password")
+
+    assert run("password", "--email", "no@x.example") == 2
+    assert run("password", "--email", "a@x.example", passwords=("short", "short")) == 2
+    assert (
+        run("password", "--email", "a@x.example", passwords=("a" * 12, "b" * 12)) == 2
+    )
+    assert (
+        run("create", "--email", "b@x.example", "--candidate", "bob", passwords=pw) == 2
+    )
+    assert (
+        run("create", "--email", "c@x.example", "--candidate", "alice", passwords=pw)
+        == 2
+    )
+    assert "second password" not in capsys.readouterr().out
+    repo.engine.dispose()

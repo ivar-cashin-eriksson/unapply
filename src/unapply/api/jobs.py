@@ -6,14 +6,21 @@ These are the employer's routes. The rubric is never shown to candidates.
 from __future__ import annotations
 
 import yaml
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 
+from unapply.api.access import demo_employer, signed_in
 from unapply.api.candidates import demos, free_name
 from unapply.api.deps import AllowAPI, Context, Ctx
 from unapply.api.models import JobAd, JobSummary, NewJob, RubricExtraction, RubricForm
 from unapply.app import demo
 from unapply.jobs.board import closing_date, job_links
-from unapply.jobs.employers import Employer, employer_jobs, employers, job_employer
+from unapply.jobs.employers import (
+    Employer,
+    employer_jobs,
+    employer_key,
+    employers,
+    job_employer,
+)
 from unapply.jobs.extract import extract_job
 from unapply.jobs.sheet import apply_rubric_sheet
 from unapply.schemas import Job, Rubric
@@ -30,11 +37,19 @@ RESERVED_NAMES = {"messages"}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_job(body: NewJob, ctx: Ctx) -> JobSummary:
+def create_job(body: NewJob, request: Request, ctx: Ctx) -> JobSummary:
     """Create a job with its ad, before the rubric is extracted.
 
-    "messages" is refused (409): it is the address of the employer's messages page.
+    The job belongs to the signed-in company. A demo account only holds demo jobs
+    (403). "messages" is refused (409): it is the address of the employer's messages
+    page.
     """
+    user = signed_in(request, "employer")
+    if user is not None and user.demo:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "A demo company only has demo jobs. Create an account to add your own.",
+        )
     if body.name in RESERVED_NAMES:
         raise HTTPException(
             status.HTTP_409_CONFLICT, f"The name {body.name!r} is reserved."
@@ -45,7 +60,7 @@ def create_job(body: NewJob, ctx: Ctx) -> JobSummary:
             ad=body.ad,
             company=body.company,
             title=body.title,
-            employer=body.employer,
+            employer=user.company if user else body.employer,
         )
     except ValueError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
@@ -53,21 +68,33 @@ def create_job(body: NewJob, ctx: Ctx) -> JobSummary:
 
 
 @router.get("")
-def list_jobs(ctx: Ctx, employer: str | None = None) -> list[str]:
+def list_jobs(request: Request, ctx: Ctx, employer: str | None = None) -> list[str]:
     """List the jobs' names, all or one employer's.
 
     `employer` is a company, compared without case; a job belongs to the account
-    that created it, or else to the company in its ad.
+    that created it, or else to the company in its ad. A signed-in company only
+    sees its own.
     """
+    user = signed_in(request, "employer")
+    if user is not None:
+        employer = user.company
     if employer is None:
         return ctx.repo.job_names()
     return employer_jobs(ctx.repo, employer)
 
 
 @accounts.get("")
-def list_employers(ctx: Ctx) -> list[Employer]:
-    """List the employer accounts: each company with a job, its jobs and those filled."""
-    return employers(ctx.repo)
+def list_employers(request: Request, ctx: Ctx) -> list[Employer]:
+    """List the employer accounts: each company with a job, its jobs and those filled.
+
+    A signed-in company only sees itself.
+    """
+    found = employers(ctx.repo)
+    user = signed_in(request, "employer")
+    if user is None:
+        return found
+    own = employer_key(user.company or "")
+    return [e for e in found if employer_key(e.name) == own]
 
 
 @router.get("/{name}")
@@ -169,15 +196,19 @@ def save_rubric(name: str, body: RubricForm, ctx: Ctx) -> Rubric:
 
 
 @demos.post("/job", status_code=status.HTTP_201_CREATED, tags=["demos"])
-def create_demo_job(ctx: Ctx, employer: str | None = None) -> JobSummary:
+def create_demo_job(
+    request: Request, response: Response, ctx: Ctx, employer: str | None = None
+) -> JobSummary:
     """Create a Fjord Grocery demo job, which replays a recorded rubric for free.
 
     Named "fjord-grocery-demo", or with a number if taken. Its ad is fixed, so the
-    recording fits it. It belongs to `employer`, the signed-in company, or else
-    to Fjord Grocery ApS.
+    recording fits it. It belongs to the signed-in company; signed out, the browser
+    is signed in to a demo account of Fjord Grocery ApS. Without accounts it belongs
+    to `employer`, if given.
     """
     if not demo.available():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't installed.")
+    company = demo_employer(request, response, DEMO_EMPLOYER, employer)
     name = free_name(ctx.repo.job_names(), "fjord-grocery-demo")
     ad = (demo.JOB_FIXTURE / "ad.md").read_text(encoding="utf-8")
     ctx.repo.create_job(
@@ -186,7 +217,7 @@ def create_demo_job(ctx: Ctx, employer: str | None = None) -> JobSummary:
         ad=ad,
         company=None,
         title=None,
-        employer=employer or DEMO_EMPLOYER,
+        employer=company,
     )
     return summary(ctx, name)
 

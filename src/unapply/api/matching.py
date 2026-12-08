@@ -15,11 +15,13 @@ from datetime import date
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 
+from unapply.api.access import demo_employer
 from unapply.api.candidates import demos, free_name
 from unapply.api.deps import AllowAPI, Context, Ctx
 from unapply.api.hiring import contact, employer_progress
+from unapply.api.jobs import DEMO_EMPLOYER
 from unapply.api.models import (
     HardFilterCheck,
     RankedCandidate,
@@ -231,22 +233,26 @@ def list_intents(name: str, ctx: Ctx) -> list[Intent]:
 
 
 @demos.post("/shortlist", status_code=status.HTTP_201_CREATED, tags=["demos"])
-def create_shortlist_demo(ctx: Ctx, employer: str | None = None) -> ShortlistDemo:
+def create_shortlist_demo(
+    request: Request, response: Response, ctx: Ctx, employer: str | None = None
+) -> ShortlistDemo:
     """Create a Fjord Grocery demo job with its rubric approved, and its pool.
 
     The job is named "fjord-grocery-shortlist", or with a number if taken. The 12
     synthetic candidates of `tests/fixtures/pool` are stored once, as demo
     candidates with approved profiles, so the job can be matched right away; both
-    scorers replay recordings and cost nothing. It belongs to `employer`, the
-    signed-in company, or else to the company in its rubric (Fjord Grocery ApS).
+    scorers replay recordings and cost nothing. It belongs to the signed-in company;
+    signed out, the browser is signed in to a demo account of the company in its
+    rubric (Fjord Grocery ApS). Without accounts it belongs to `employer`, if given.
     """
     if not demo.available():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't installed.")
+    company = demo_employer(request, response, DEMO_EMPLOYER, employer)
     name = free_name(ctx.repo.job_names(), "fjord-grocery-shortlist")
     candidates = store_pool(ctx.repo, load_pool(), name)
-    if employer:
+    if request.app.state.auth or employer:
         settings = ctx.repo.job_settings(name)
-        ctx.repo.save_job_settings(name, {**settings, "employer": employer})
+        ctx.repo.save_job_settings(name, {**settings, "employer": company})
     return ShortlistDemo(name=name, candidates=len(candidates))
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import logging
 import sys
 from datetime import date
@@ -375,6 +376,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Add the internal assessment routes. Never for a server candidates use.",
     )
 
+    account = commands.add_parser("account", help="Add an account or set its password.")
+    account_steps = account.add_subparsers(dest="step", required=True)
+    add = account_steps.add_parser(
+        "create",
+        help="Add an account for a candidate or company, such as one from before "
+        "accounts. Asks for the password.",
+    )
+    add.add_argument("--email", required=True)
+    owner = add.add_mutually_exclusive_group(required=True)
+    owner.add_argument("--candidate", help="The existing candidate's name.")
+    owner.add_argument("--company", help="The company; add one account per person.")
+    add.add_argument("--url", help="Database URL, as for `db`.")
+    reset = account_steps.add_parser(
+        "password", help="Set an account's password. Asks for it."
+    )
+    reset.add_argument("--email", required=True)
+    reset.add_argument("--url", help="Database URL, as for `db`.")
+
     review = commands.add_parser("review", help="Review and approve a profile.")
     steps = review.add_subparsers(dest="step", required=True)
     export = steps.add_parser("export", help="Write a review sheet to edit.")
@@ -401,6 +420,8 @@ def _run(args: argparse.Namespace) -> int:
         return _app(args)
     if args.command == "api":
         return _api(args)
+    if args.command == "account":
+        return _account(args)
     if args.command == "db":
         return _db(args)
     if args.command == "taxonomy":
@@ -1100,6 +1121,59 @@ def _api(args: argparse.Namespace) -> int:
         create_app(internal_routes=args.internal), host=args.host, port=args.port
     )
     return 0
+
+
+def _account(args: argparse.Namespace) -> int:
+    # Imported here, so other commands don't load SQLAlchemy.
+    from unapply.auth import check_password, hash_password
+    from unapply.db.engine import init_db
+    from unapply.db.repository import NotFound, Repository
+    from unapply.jobs.employers import employer_key
+
+    init_db(args.url)
+    repo = Repository.from_url(args.url)
+    try:
+        user = repo.user_by_email(args.email)
+        if args.step == "password" and user is None:
+            raise ValueError("there is no account with this email")
+        # Asked for, never an argument: arguments end up in the shell's history.
+        password = getpass.getpass("Password: ")
+        if getpass.getpass("Repeat it: ") != password:
+            raise ValueError("the passwords differ")
+        check_password(password)
+        if args.step == "password":
+            repo.set_password_hash(user.id, hash_password(password))
+            print("Password set.")
+            return 0
+        side = "candidate" if args.candidate else "employer"
+        company = " ".join((args.company or "").split())
+        if side == "employer" and not company:
+            raise ValueError("give the company's name")
+        # A real account takes over from the demo one, whose sessions end.
+        for other in repo.users():
+            if other.demo and (
+                (args.candidate and other.candidate == args.candidate)
+                or (
+                    company
+                    and other.company
+                    and employer_key(other.company) == employer_key(company)
+                )
+            ):
+                repo.delete_user(other.id)
+        repo.create_user(
+            side,
+            email=args.email,
+            password_hash=hash_password(password),
+            candidate=args.candidate,
+            company=company,
+        )
+        print(f"Account created for the {side} {args.candidate or company!r}.")
+        return 0
+    except (ValueError, NotFound) as e:
+        print(f"Stopped: {e}", file=sys.stderr)
+        return 2
+    finally:
+        repo.engine.dispose()
 
 
 def _add_model_options(

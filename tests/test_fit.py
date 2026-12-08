@@ -92,7 +92,9 @@ class NoModel:
 @pytest.fixture
 def client(repo, tmp_path: Path):
     return TestClient(
-        create_app(repo=repo, uploads=tmp_path / "uploads", llm_factory=NoModel())
+        create_app(
+            repo=repo, uploads=tmp_path / "uploads", llm_factory=NoModel(), auth=False
+        )
     )
 
 

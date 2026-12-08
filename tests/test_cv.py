@@ -174,7 +174,9 @@ def ok(response, code=200):
 def test_drafting_through_the_api(tmp_path):
     init_db()
     repo = Repository.from_url(database_url())
-    app = create_app(repo=repo, uploads=tmp_path / "uploads", llm_factory=NoModel())
+    app = create_app(
+        repo=repo, uploads=tmp_path / "uploads", llm_factory=NoModel(), auth=False
+    )
     client = TestClient(app)
     jobs = ["board-fjord-grocery", "board-lynfjord-power", "board-havnelys-logistics"]
     ok(client.post("/demos/board"), 201)

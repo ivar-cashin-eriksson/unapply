@@ -6,7 +6,7 @@ field the schemas have is filled in somewhere.
 
 import io
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -454,3 +454,41 @@ def test_track_record_and_experience_criteria_round_trip(repo):
     repo.create_job("bank")
     repo.save_job("bank", job, "extracted")
     assert repo.job("bank").rubric == job.rubric
+
+
+def test_accounts_and_their_sessions(repo):
+    user = repo.create_user(
+        "candidate",
+        email=" Eve@Example.com ",
+        password_hash="hash",
+        candidate="eve",
+        new_candidate=True,
+    )
+    assert (user.email, user.candidate, user.company) == (
+        "eve@example.com",
+        "eve",
+        None,
+    )
+    assert repo.user_by_email("EVE@example.com") == user
+    with pytest.raises(ValueError, match="email"):
+        repo.create_user("employer", email="eve@example.com", company="Acme")
+    with pytest.raises(ValueError, match="already has an account"):
+        repo.create_user("candidate", candidate="eve")
+    with pytest.raises(NotFound):
+        repo.create_user("candidate", candidate="nobody")
+    repo.set_password_hash(user.id, "better")
+    assert repo.user_by_email("eve@example.com").password_hash == "better"
+
+    later = datetime.now() + timedelta(days=1)
+    repo.create_session(user.id, "a" * 64, later)
+    repo.create_session(user.id, "b" * 64, datetime.now() - timedelta(seconds=1))
+    assert repo.session_user("a" * 64).id == user.id
+    assert repo.session_user("b" * 64) is None
+    repo.delete_session("a" * 64)
+    assert repo.session_user("a" * 64) is None
+
+    repo.create_session(user.id, "c" * 64, later)
+    repo.delete_user(user.id)
+    assert repo.session_user("c" * 64) is None
+    assert repo.users() == []
+    assert "eve" in repo.candidate_names()

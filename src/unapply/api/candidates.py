@@ -13,8 +13,9 @@ import shutil
 from pathlib import Path
 
 import yaml
-from fastapi import APIRouter, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, HTTPException, Request, Response, UploadFile, status
 
+from unapply.api.access import demo_account, start_session
 from unapply.api.deps import AllowAPI, Context, Ctx, download, may_call
 from unapply.api.models import (
     AchievementEdit,
@@ -419,11 +420,14 @@ def demo_answers(name: str, ctx: Ctx) -> Answers:
 
 
 @demos.post("/candidate", status_code=status.HTTP_201_CREATED)
-def create_demo_candidate(ctx: Ctx) -> CandidateSummary:
+def create_demo_candidate(
+    request: Request, response: Response, ctx: Ctx
+) -> CandidateSummary:
     """Create a John Doe demo candidate, which replays recorded answers for free.
 
     Named "john-doe-demo", or "john-doe-demo-2" and so on if taken. Its material is
-    John's and can't change, so the recordings fit it.
+    John's and can't change, so the recordings fit it. The browser is signed in as
+    the new candidate.
     """
     if not demo.available():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't installed.")
@@ -433,6 +437,9 @@ def create_demo_candidate(ctx: Ctx) -> CandidateSummary:
     folder.mkdir(parents=True, exist_ok=True)
     for f in (demo.FIXTURE / "material").iterdir():
         shutil.copy(f, folder / f.name)
+    if request.app.state.auth:
+        user = demo_account(ctx.repo, "candidate", candidate=name)
+        start_session(request, response, user)
     return summary(ctx, name)
 
 
