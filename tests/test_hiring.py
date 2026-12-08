@@ -783,6 +783,8 @@ def test_filling_a_job_closes_it_and_tells_the_others(client, repo):
     summary = ok(client.get(f"/jobs/{job}"))
     assert summary["filled_at"] == state["filled_at"] and summary["hired"] == [hire]
     assert fill(hire).status_code == 409
+    accounts = ok(client.get("/employers"))
+    assert [name for a in accounts for name in a["filled"]] == [job]
 
     job_id = repo.job(job).id
     hires = repo.audit_log(job_id, AuditKind.HIRE)

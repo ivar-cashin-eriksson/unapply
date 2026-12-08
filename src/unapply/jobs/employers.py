@@ -30,10 +30,13 @@ class Employer(BaseModel):
         The company, as first written on one of its jobs.
     jobs : list of str
         The names of its jobs, sorted.
+    filled : list of str
+        Those of `jobs` that are filled, and so closed for good.
     """
 
     name: str
     jobs: list[str]
+    filled: list[str]
 
 
 def employer_key(name: str) -> str:
@@ -98,7 +101,10 @@ def employers(repo: Repository) -> list[Employer]:
         if employer is None:
             continue
         key = employer_key(employer)
-        found.setdefault(key, Employer(name=employer, jobs=[])).jobs.append(name)
+        account = found.setdefault(key, Employer(name=employer, jobs=[], filled=[]))
+        account.jobs.append(name)
+        if repo.filled_at(name) is not None:
+            account.filled.append(name)
     return [found[k] for k in sorted(found)]
 
 
