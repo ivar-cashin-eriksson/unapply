@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { SkillBadge } from '@/components/CategoryColour'
+import { LevelChip } from '@/components/LevelChips'
 import { EmptyState, ErrorAlert, Loading, PageHeader, Working } from '@/components/states'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { Button } from '@/components/ui/button'
@@ -137,11 +138,23 @@ export function Questions() {
           {data.waiting.map((q, i) => (
             <Card key={q.skill} className={cn(i === index && 'ring-2 ring-primary/60')}>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
+                <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                   <span className="text-muted-foreground">{i + 1}.</span>
                   <SkillBadge skill={q.skill} category={q.category} />
+                  {/* A skill theirs build on isn't rated itself: theirs are shown below. */}
+                  <LevelChip level={q.level} none={q.builds_on.length ? undefined : 'Not rated'} />
                 </CardTitle>
                 <CardDescription>{q.why}</CardDescription>
+                {q.builds_on.length > 0 && (
+                  <ul aria-label={`Your skills that build on ${q.skill}`} className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
+                    {q.builds_on.map((s) => (
+                      <li key={s.name} className="flex items-center gap-1.5">
+                        <SkillBadge skill={s.name} category={s.category} />
+                        <LevelChip level={s.level} none="Not rated" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </CardHeader>
               <CardContent className="space-y-2">
                 <Label htmlFor={`answer-${i}`} className="text-base leading-relaxed font-normal">
@@ -268,7 +281,10 @@ function AnswerCard({
     <Card className="py-0">
       <CardContent className="space-y-2 p-5">
         <div className="flex items-center justify-between gap-2">
-          <SkillBadge skill={q.skill} category={q.category} />
+          <div className="flex flex-wrap items-center gap-2">
+            <SkillBadge skill={q.skill} category={q.category} />
+            <LevelChip level={q.level} />
+          </div>
           {draft === null && (
             <Button variant="ghost" size="sm" aria-label={`Edit your answer about ${q.skill}`} onClick={() => setDraft(q.answer)}>
               <Pencil aria-hidden /> Edit

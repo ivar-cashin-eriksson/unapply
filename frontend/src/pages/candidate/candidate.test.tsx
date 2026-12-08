@@ -650,6 +650,32 @@ describe('questions', () => {
     expect(location()).toBe('/candidates/john-doe/profile')
   })
 
+  it("shows the candidate's own level in each skill asked about", async () => {
+    openQuestions()
+    expect(await screen.findByText('4 Advanced')).toBeInTheDocument()
+    expect(screen.getByText('Not rated')).toBeInTheDocument()
+  })
+
+  it('shows the levels of the skills that build on one not in the profile', async () => {
+    openQuestions(
+      questions({
+        waiting: [
+          {
+            skill: 'deep learning',
+            why: 'Some of your skills build on it, but your profile does not list it.',
+            text: 'How have you used deep learning?',
+            category: 'method',
+            level: null,
+            builds_on: [{ name: 'pytorch', category: 'technology', level: 3 }],
+          },
+        ],
+      }),
+    )
+    const list = await screen.findByRole('list', { name: 'Your skills that build on deep learning' })
+    expect(list).toHaveTextContent(/pytorch.*3 Working/)
+    expect(screen.queryByText('Not rated')).not.toBeInTheDocument()
+  })
+
   it("fills in John's answers in the demo", async () => {
     vi.spyOn(api, 'demoAnswers').mockResolvedValue({ answers: { sql: 'S', spark: 'P' } })
     const { user } = openQuestions()
@@ -674,7 +700,7 @@ describe('questions', () => {
     openQuestions(
       questions({
         waiting: [],
-        answered: [{ id: 1, skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' }],
+        answered: [{ id: 1, skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology', level: 4 }],
       }),
       ['extracted', 'approved', 'interviewed'],
     )
@@ -684,7 +710,7 @@ describe('questions', () => {
   })
 
   it('edits an earlier answer', async () => {
-    const answered = { id: 4, skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' as const }
+    const answered = { id: 4, skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' as const, level: null }
     const edit = vi
       .spyOn(api, 'editAnswer')
       .mockResolvedValue(questions({ waiting: [], answered: [{ ...answered, answer: 'Daily, in BigQuery.' }] }))
@@ -768,12 +794,14 @@ describe('profile', () => {
     vi.spyOn(api, 'questions').mockResolvedValue(
       questions({
         waiting: [
-          { skill: 'sql', why: 'Not on the profile.', text: 'About SQL?', category: 'technology' },
+          { skill: 'sql', why: 'Not on the profile.', text: 'About SQL?', category: 'technology', level: null, builds_on: [] },
           {
             skill: 'python',
             why: 'Your documents say little about how you have used this.',
             text: 'About Python?',
             category: 'technology',
+            level: null,
+            builds_on: [],
           },
         ],
       }),

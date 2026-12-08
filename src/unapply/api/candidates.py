@@ -32,6 +32,7 @@ from unapply.api.models import (
     PersonalNoteEdit,
     Question,
     Questions,
+    QuestionSkill,
     ReviewForm,
     SkillEdit,
 )
@@ -489,7 +490,18 @@ def questions(ctx: Context, name: str) -> Questions:
     taxonomy = default_taxonomy()
     # A question can be about a skill not in the profile yet (`parent_questions`).
     category = {s.name: s.category for s in taxonomy.skills if s.category}
-    category |= {s.name: s.category for s in profile.skills} if profile else {}
+    skills = profile.skills if profile else []
+    category |= {s.name: s.category for s in skills}
+    # Only the candidate's own ratings: estimates are never shown to them.
+    level = {s.name: s.self_level for s in skills}
+
+    def builds_on(parent: str) -> list[QuestionSkill]:
+        return [
+            QuestionSkill(name=s.name, category=s.category, level=s.self_level)
+            for s in sorted(skills, key=lambda s: s.name)
+            if parent in taxonomy.parents(s.name)
+        ]
+
     return Questions(
         waiting=[
             Question(
@@ -497,6 +509,10 @@ def questions(ctx: Context, name: str) -> Questions:
                 why=WHY[Reason(q["reason"])],
                 text=q["text"],
                 category=category.get(q["skill"]),
+                level=level.get(q["skill"]),
+                builds_on=builds_on(q["skill"])
+                if Reason(q["reason"]) is Reason.PARENT
+                else [],
             )
             for q in ctx.repo.pending_questions(name) or []
         ],
@@ -507,6 +523,7 @@ def questions(ctx: Context, name: str) -> Questions:
                 text=q["text"],
                 answer=q["answer"],
                 category=category.get(q["skill"]),
+                level=level.get(q["skill"]),
             )
             for q in ctx.repo.answered_questions(name)
         ],
