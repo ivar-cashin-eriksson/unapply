@@ -2,10 +2,10 @@ import { FIT_FILTERS, minVacancies, seniorityLabel, workModeLabel } from '@/lib/
 import type { BoardQuery, BoardSort, FitFilter, Seniority, WorkMode } from '@/lib/types'
 
 /**
- * The job board's filters and sort, kept in the address
- * (`?seniority=junior&skill=python&sort=closing&reverse=1`), so a pill on a listing can
- * link to the board filtered by it, and the back button, a reload or a shared link
- * give the same board. Free-text search stays on the page.
+ * The job board's search words, filters and sort, kept in the address
+ * (`?q=energy&seniority=junior&skill=python&sort=closing&reverse=1`), so a pill on a
+ * listing can link to the board filtered by it, and the back button, a reload or a
+ * shared link give the same board. A listing's "All jobs" link returns there too.
  *
  * Every filter is something a listing shows candidates; none is from the rubric, and
  * there is no filter by skill level.
@@ -45,6 +45,19 @@ export function withFilter(params: URLSearchParams, key: FilterKey, value: strin
 /** The params without one filter. */
 export function withoutFilter(params: URLSearchParams, key: FilterKey, value: string): URLSearchParams {
   return new URLSearchParams([...params].filter(([k, v]) => !(k === key && v === value)))
+}
+
+/** The search words in an address. */
+export function searchWords(params: URLSearchParams): string {
+  return params.get('q')?.trim() ?? ''
+}
+
+/** The params with the search words set; no words stay out of the address. */
+export function withSearch(params: URLSearchParams, words: string): URLSearchParams {
+  const next = new URLSearchParams(params)
+  if (words.trim()) next.set('q', words.trim())
+  else next.delete('q')
+  return next
 }
 
 /** The board's API query for the filters in the address (without the search words). */
@@ -103,4 +116,18 @@ export function withSort(params: URLSearchParams, sort: BoardSort, reverse: bool
 export function sortParams(params: URLSearchParams): URLSearchParams {
   const { sort, reverse } = boardSort(params)
   return withSort(new URLSearchParams(), sort, reverse)
+}
+
+/** What a link from the board to a listing remembers, so the listing can lead back. */
+export interface FromBoard {
+  board: string
+}
+
+/**
+ * Where a listing's "All jobs" link leads: the board as the candidate left it, or the
+ * whole board for a listing opened from elsewhere. `state` is the router's, so unchecked.
+ */
+export function backToBoard(state: unknown): string {
+  const board = (state as Partial<FromBoard> | null)?.board
+  return typeof board === 'string' && board.startsWith('?') ? `..${board}` : '..'
 }

@@ -25,8 +25,8 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { AdText } from '@/components/AdText'
@@ -66,15 +66,19 @@ import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import {
   activeFilters,
+  backToBoard,
   boardSort,
   filterLabel,
   filterQuery,
+  searchWords,
   sortParams,
   withFilter,
   withoutFilter,
+  withSearch,
   withSort,
   type ActiveFilter,
   type FilterKey,
+  type FromBoard,
 } from '@/pages/candidate/boardFilters'
 import { useCandidate } from '@/pages/candidate/context'
 
@@ -109,10 +113,8 @@ async function changeConnection(name: string, job: string, company: string, conn
 /** The job board: browse and search the listings, and see which you connected to. */
 export function JobBoard() {
   const { name, summary } = useCandidate()
-  const [text, setText] = useState('')
-  const [q, setQ] = useState('')
-  // The filters and sort live in the address, so pills can link to the board filtered
-  // by them, and going back to the board keeps its order.
+  // The search words, filters and sort live in the address, so pills can link to the
+  // board filtered by them, and going back to the board keeps what you were looking at.
   const [params, setSearchParams] = useSearchParams()
   // The router applies a change to the address in a transition, so a filter set
   // right after another (such as just after "Clear filters") would start from the
@@ -125,6 +127,20 @@ export function JobBoard() {
     latest.current = new URLSearchParams(next)
     setSearchParams(latest.current, { replace: true })
   }
+  // The search field is ahead of the address while you type. `written` is what the
+  // page last put there, so only a change from elsewhere (back, a link to the board)
+  // replaces what is in the field.
+  const q = searchWords(params)
+  const [text, setText] = useState(q)
+  const [written, setWritten] = useState(q)
+  const [seen, setSeen] = useState(q)
+  if (q !== seen) {
+    setSeen(q)
+    if (q !== written) {
+      setText(q)
+      setWritten(q)
+    }
+  }
   const active = activeFilters(params)
   const fitFilter = (params.get('fit') as FitFilter | null) ?? ''
   const { sort, reverse } = boardSort(params)
@@ -133,9 +149,15 @@ export function JobBoard() {
   const [error, setError] = useState<unknown>(null)
 
   useEffect(() => {
-    const timer = setTimeout(() => setQ(text.trim()), SEARCH_DELAY)
+    const words = text.trim()
+    const timer = setTimeout(() => {
+      if (words === searchWords(latest.current)) return
+      setWritten(words)
+      latest.current = withSearch(latest.current, words)
+      setSearchParams(latest.current, { replace: true })
+    }, SEARCH_DELAY)
     return () => clearTimeout(timer)
-  }, [text])
+  }, [text, setSearchParams])
 
   // Keep showing the last board while the next search loads, so the filters stay put
   // (and keep focus) instead of making way for a loading state on every change.
@@ -207,7 +229,7 @@ export function JobBoard() {
 
   function clear() {
     setText('')
-    setQ('')
+    setWritten('')
     setParams(sortParams(latest.current))
   }
 
@@ -718,7 +740,7 @@ function Requests({ requests }: { requests: Connection[] }) {
               {c.progress?.requested_at && <span className="text-muted-foreground"> · {day(c.progress.requested_at)}</span>}
             </span>
             <Button size="sm" asChild>
-              <Link to={c.job}>Answer</Link>
+              <JobLink to={c.job}>Answer</JobLink>
             </Button>
           </li>
         ))}
@@ -738,9 +760,9 @@ function Filled({ jobs }: { jobs: (Connection | Invitation)[] }) {
         {jobs.map((c) => (
           <li key={c.job} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>
-              <Link to={c.job} className="font-medium underline-offset-4 hover:underline">
+              <JobLink to={c.job} className="font-medium underline-offset-4 hover:underline">
                 {c.listing?.title ?? c.job}
-              </Link>
+              </JobLink>
               {c.listing && <span className="text-muted-foreground"> · {c.listing.company}</span>}
               <span className="block">{c.hired ? HIRED_LINE : FILLED_LINE}</span>
             </span>
@@ -753,6 +775,12 @@ function Filled({ jobs }: { jobs: (Connection | Invitation)[] }) {
       </ul>
     </section>
   )
+}
+
+/** A link from the board to a listing, which remembers the board for the way back. */
+function JobLink(props: ComponentProps<typeof Link>) {
+  const { search } = useLocation()
+  return <Link {...props} state={{ board: search } satisfies FromBoard} />
 }
 
 function ListingCard({
@@ -775,9 +803,9 @@ function ListingCard({
       <CardHeader className="gap-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <CardTitle className="text-base">
-            <Link to={x.name} className="outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/50 rounded-sm">
+            <JobLink to={x.name} className="outline-none hover:underline focus-visible:underline focus-visible:ring-3 focus-visible:ring-ring/50 rounded-sm">
               {x.title}
-            </Link>
+            </JobLink>
           </CardTitle>
           {stage && (
             <span className="flex flex-wrap items-center gap-1.5">
@@ -903,6 +931,7 @@ const boardFilteredBy: FilterTo = (key, value) => `..?${new URLSearchParams({ [k
 export function JobListing() {
   const { name, summary } = useCandidate()
   const { job = '' } = useParams()
+  const { state } = useLocation()
   const listing = useResource(() => api.listing(job), job)
   const connections = useResource(() => api.connections(name), `${name}:${job}`)
   const invitations = useResource(() => api.invitations(name), `${name}:${job}`)
@@ -914,7 +943,7 @@ export function JobListing() {
 
   const back = (
     <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2">
-      <Link to="..">
+      <Link to={backToBoard(state)}>
         <ArrowLeft aria-hidden /> All jobs
       </Link>
     </Button>
@@ -1184,7 +1213,7 @@ function Invitations({ invitations }: { invitations: Invitation[] }) {
             <span className="flex items-center gap-2">
               <UnreadBadge count={i.unread_messages} />
               <Button size="sm" asChild>
-                <Link to={i.job}>Open</Link>
+                <JobLink to={i.job}>Open</JobLink>
               </Button>
             </span>
           </li>
