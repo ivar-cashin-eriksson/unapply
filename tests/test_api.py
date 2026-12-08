@@ -434,12 +434,24 @@ def test_editing_an_answer(client, repo, fake):
     assert client.put(url, json={"answer": "  "}).status_code == 422
     missing = "/candidates/jane/answers/10000"
     assert client.put(missing, json={"answer": "x"}).status_code == 404
-    # A profile extracted again no longer holds the answer.
+    # A profile extracted again no longer holds the answer: it isn't listed or
+    # editable, but it is kept.
     ok(client.post("/candidates/jane/extract?allow_api=true"))
+    assert ok(client.get("/candidates/jane/questions"))["answered"] == []
     response = client.put(url, json={"answer": "Hourly."})
     assert response.status_code == 409
-    [kept] = ok(client.get("/candidates/jane/questions"))["answered"]
+    [kept] = repo.answered_questions("jane")
     assert kept["answer"] == "Daily."
+
+    # The same question answered the same way again is listed once.
+    review = ok(client.get("/candidates/jane/review"))
+    ok(client.put("/candidates/jane/review", json=with_john_edits(review)))
+    again = ok(client.post("/candidates/jane/questions?allow_api=true"))["waiting"]
+    assert skill in [q["skill"] for q in again]
+    ok(client.post("/candidates/jane/answers", json={"answers": {skill: "Daily."}}))
+    [listed] = ok(client.get("/candidates/jane/questions"))["answered"]
+    assert listed["id"] != answered["id"] and listed["answer"] == "Daily."
+    assert len(repo.answered_questions("jane")) == 2
 
 
 def test_questions_ask_about_skills_theirs_build_on(client, repo, fake):

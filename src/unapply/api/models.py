@@ -552,7 +552,7 @@ class Questions(BaseModel):
     waiting : list of Question
         Questions waiting for answers.
     answered : list of AnsweredQuestion
-        Questions answered before, oldest first.
+        Answered questions whose answer is in the profile, oldest first.
     """
 
     waiting: list[Question]
