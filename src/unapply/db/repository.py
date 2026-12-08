@@ -373,7 +373,7 @@ class Repository:
     ) -> None:
         """Replace the questions waiting for answers, or clear them with None.
 
-        Answered questions are kept.
+        Answered and skipped questions are kept.
 
         Parameters
         ----------
@@ -408,15 +408,16 @@ class Repository:
         """Store the candidate's answers to waiting questions.
 
         The answers become part of the profile through the interview sheet
-        (`unapply.interview.sheet`); this keeps each with its question. Questions
-        without an answer stay waiting.
+        (`unapply.interview.sheet`); this keeps each with its question. If any was
+        answered, the waiting questions left without an answer are marked as skipped
+        and no longer wait; otherwise nothing changes.
 
         Parameters
         ----------
         name : str
             The candidate.
         answers : dict of str to str
-            Skill name to answer. Empty answers are skipped.
+            Skill name to answer. An empty answer counts as none.
 
         Returns
         -------
@@ -430,13 +431,46 @@ class Repository:
         """
         with self.transaction() as s:
             n = 0
-            answered = datetime.now()
+            now = datetime.now()
+            unanswered = []
             for q in _pending(s, _candidate(s, name)):
                 answer = answers.get(q.skill, "").strip()
                 if answer:
-                    q.answer, q.answered_at = answer, answered
+                    q.answer, q.answered_at = answer, now
                     n += 1
+                else:
+                    unanswered.append(q)
+            if n:
+                for q in unanswered:
+                    q.skipped_at = now
             return n
+
+    def skipped_parents(self, name: str) -> set[str]:
+        """Read the parent skills the candidate was asked about and left empty.
+
+        Parameters
+        ----------
+        name : str
+            The candidate.
+
+        Returns
+        -------
+        set of str
+            Skill names of skipped questions with reason "parent".
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate.
+        """
+        with self.transaction() as s:
+            row = _candidate(s, name)
+            query = (
+                select(InterviewQuestionRow.skill)
+                .filter_by(candidate_id=row.id, reason="parent")
+                .where(InterviewQuestionRow.skipped_at.is_not(None))
+            )
+            return set(s.scalars(query))
 
     def answered_questions(self, name: str) -> list[dict[str, Any]]:
         """Read the questions the candidate answered, oldest first.
@@ -1658,7 +1692,10 @@ def _pending(s: Session, row: CandidateRow) -> list[InterviewQuestionRow]:
     query = (
         select(InterviewQuestionRow)
         .filter_by(candidate_id=row.id)
-        .where(InterviewQuestionRow.answer.is_(None))
+        .where(
+            InterviewQuestionRow.answer.is_(None),
+            InterviewQuestionRow.skipped_at.is_(None),
+        )
         .order_by(InterviewQuestionRow.position)
     )
     return list(s.scalars(query))

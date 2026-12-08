@@ -489,6 +489,10 @@ def test_questions_ask_about_skills_theirs_build_on(client, repo, fake):
     [answered] = ok(client.get("/candidates/jane/questions"))["answered"]
     assert answered["level"] is None
 
+    # Deep learning was left empty: it isn't asked about again.
+    again = ok(client.post("/candidates/jane/questions?allow_api=true"))["waiting"]
+    assert "deep learning" not in {q["skill"] for q in again}
+
 
 def test_demos_never_need_allow(client, fake):
     name = demo_candidate(client)

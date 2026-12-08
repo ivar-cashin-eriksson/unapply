@@ -403,7 +403,8 @@ umbrella entry ("aws certification"). Evidence for a specific
 skill also counts for the general one, in matching and when a skill's level is
 estimated. The same relations arrange the skills elsewhere: the Review lists a
 subskill under every skill it builds on that the candidate has; the questions ask
-about skills theirs build on that they don't list (an answer adds the skill); a job
+about skills theirs build on that they don't list (an answer adds the skill; one left
+empty while others are answered isn't asked about again); a job
 board filter by a skill also finds ads naming only a subskill ("machine learning via
 lightgbm"); and the dashboard names each skill's subskills. To use another file, set
 `UNAPPLY_SKILLS` to its path.

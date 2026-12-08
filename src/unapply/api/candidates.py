@@ -256,7 +256,8 @@ def prepare_questions(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Quest
     Needs an approved profile. Up to 8 questions, never about a skill asked
     about before; none if the documents cover what the candidate rated. Then,
     up to 8 in all, questions about skills the candidate's skills build on but
-    that aren't in their profile (templates, no model call).
+    that aren't in their profile (templates, no model call), except ones left
+    unanswered before.
     """
     profile = _need_profile(ctx, name)
     if profile.approved_by_candidate_at is None:
@@ -277,7 +278,11 @@ def prepare_questions(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Quest
     topics = select_topics(profile, MAX_QUESTIONS)
     written = write_questions(profile, topics, writer) if topics else []
     # Then skills theirs build on but that they don't list, from the taxonomy.
-    written += parent_questions(profile, MAX_QUESTIONS - len(written))
+    written += parent_questions(
+        profile,
+        MAX_QUESTIONS - len(written),
+        skip=ctx.repo.skipped_parents(name),
+    )
     if written:
         ctx.repo.save_pending_questions(
             name,
@@ -302,8 +307,9 @@ def answer_questions(
     """Answer the waiting questions.
 
     Answers become the candidate's own statements in the profile, each next to its
-    question. Questions left unanswered are discarded, unless nothing was
-    answered: then nothing changes. The assessment of the answered skills is updated
+    question. Questions left unanswered are kept as skipped (a skill theirs build on
+    isn't asked about again), unless nothing was answered: then nothing changes.
+    The assessment of the answered skills is updated
     in the background when model calls are allowed (always in a demo); otherwise
     the answers are saved and it is updated the next time questions are prepared.
     """
@@ -323,7 +329,6 @@ def answer_questions(
     if not n:
         return AnswerResult(answered=0)
     ctx.repo.record_answers(name, body.answers)
-    ctx.repo.save_pending_questions(name, None)
     ctx.repo.save_profile(name, updated, "interviewed")
     _assess_answers(ctx, name, updated, allow_api)
     return AnswerResult(answered=n)

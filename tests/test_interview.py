@@ -243,6 +243,8 @@ def test_skills_theirs_build_on_are_asked_about_and_added_when_answered(profile)
     assert "scikit-learn, which builds on machine learning" in questions[2].text
     assert parent_questions(profile, limit=1) == questions[:1]
     assert parent_questions(profile, limit=0) == []
+    # A skipped parent is left out, and the limit goes to the next one.
+    assert parent_questions(profile, limit=1, skip={"Deep Learning"}) == [questions[1]]
 
     sheet = yaml.safe_load(export_interview_sheet(profile, questions))
     sheet["questions"][0]["answer"] = "Trained image classifiers in PyTorch."
@@ -253,7 +255,7 @@ def test_skills_theirs_build_on_are_asked_about_and_added_when_answered(profile)
     [answer] = [e for e in updated.evidence if e.id in added.evidence_ids]
     assert answer.quote == "Trained image classifiers in PyTorch."
     assert answer.source_id not in {cv.id}
-    # Unanswered: not added, and asked again next round. Machine learning comes
+    # Unanswered: not added, and asked again unless skipped. Machine learning comes
     # first now: deep learning, just added, builds on it too.
     assert updated.skill("machine learning") is None
     assert [q.skill for q in parent_questions(updated)] == [

@@ -14,6 +14,7 @@ adds the skill to the profile (see `unapply.interview.sheet`).
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
 from importlib import resources
@@ -138,7 +139,10 @@ def select_topics(
 
 
 def parent_questions(
-    profile: Profile, limit: int = MAX_QUESTIONS, taxonomy: Taxonomy | None = None
+    profile: Profile,
+    limit: int = MAX_QUESTIONS,
+    taxonomy: Taxonomy | None = None,
+    skip: Collection[str] = (),
 ) -> list[Question]:
     """Ask about skills the candidate's skills build on that aren't in the profile.
 
@@ -155,6 +159,8 @@ def parent_questions(
         The most questions, by default `MAX_QUESTIONS`.
     taxonomy : Taxonomy or None, optional
         The taxonomy, by default `default_taxonomy()`.
+    skip : collection of str, optional
+        Parents not to ask about, such as ones left unanswered before.
 
     Returns
     -------
@@ -163,10 +169,11 @@ def parent_questions(
     """
     tax = taxonomy or default_taxonomy()
     held = {tax.canonical(s.name) for s in profile.skills}
+    left_out = held | {tax.canonical(name) for name in skip}
     subskills: dict[str, list[str]] = {}
     for s in profile.skills:
         for parent in tax.parents(s.name):
-            if parent not in held:
+            if parent not in left_out:
                 subskills.setdefault(parent, []).append(s.name)
     order = sorted(subskills, key=lambda p: (-len(subskills[p]), p))
     return [
