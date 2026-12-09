@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { SkillName } from '@/components/CategoryColour'
+import { CategoryKey, SkillName } from '@/components/CategoryColour'
 import { LevelBadge, LevelChip } from '@/components/LevelChips'
 import { SpiderFrame, WrappedLabel } from '@/components/SpiderFrame'
 import { categoryColour } from '@/lib/categoryColour'
@@ -62,6 +62,7 @@ export function SpiderChart({ skills, series, view, categories = {} }: Props) {
   return (
     <figure className="space-y-4">
       <Legend series={series} view={view} />
+      <CategoryKey categories={skills.map((s) => categories[s] ?? null)} />
       <div className="relative mx-auto w-full max-w-[580px]">
         <svg
           viewBox={`${-PAD} 0 ${WIDTH} ${SPIDER_SIZE}`}

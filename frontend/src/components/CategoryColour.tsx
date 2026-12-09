@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge'
 import { categoryColour } from '@/lib/categoryColour'
-import { categoryLabel } from '@/lib/format'
+import { CATEGORIES, categoryLabel } from '@/lib/format'
 import type { SkillCategory } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -45,5 +45,29 @@ export function CategoryHeading({ category }: { category: SkillCategory | null }
       <CategoryDot category={category} />
       {categoryLabel(category)}
     </h3>
+  )
+}
+
+/**
+ * A key to the category dots: each category in `categories` once, in the fixed order
+ * of the category list with "Other" (no category) last. Renders nothing for an empty list.
+ */
+export function CategoryKey({ categories, className }: { categories: (SkillCategory | null)[]; className?: string }) {
+  const present = new Set(categories)
+  const ordered: (SkillCategory | null)[] = [...CATEGORIES.map((c) => c.value).filter((c) => present.has(c))]
+  if (present.has(null)) ordered.push(null)
+  if (ordered.length === 0) return null
+  return (
+    <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground', className)}>
+      <span className="font-medium">Skill types</span>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1" aria-label="Skill types">
+        {ordered.map((c) => (
+          <li key={c ?? 'other'} className="flex items-center gap-1.5">
+            <CategoryDot category={c} />
+            {categoryLabel(c)}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
