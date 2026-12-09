@@ -266,6 +266,8 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
   (`GET /candidates/<name>/messages`).
 - Done (issue #92): **the employer's messages** in one place: every thread on the
   company's jobs, unread first, then newest (`/jobs/messages`).
+- Done (issue #164): **the candidate's messages** in one place: every thread, unread
+  first, then newest (`/candidates/<name>/messages`), linked from the header.
 - Done (issue #88): **filled jobs**: the employer marks a job as filled, naming who
   they hired. It leaves the board and searches, takes no further steps, and everyone
   else on it sees that the position has been filled.

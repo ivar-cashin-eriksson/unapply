@@ -84,7 +84,7 @@ describe("the employer's messages", () => {
     expect(row).not.toHaveTextContent('invitation to connect')
   })
 
-  it('says when there are none, and is linked from the employer header only', async () => {
+  it('says when there are none, and is linked from the employer header', async () => {
     signIn('employer', COMPANY)
     signIn('candidate', 'john-doe')
     vi.spyOn(api, 'employerThreads').mockResolvedValue([])
@@ -96,7 +96,7 @@ describe("the employer's messages", () => {
     vi.spyOn(api, 'candidates').mockResolvedValue([])
     renderApp('/candidates')
     await screen.findByRole('link', { name: 'Signed in as john-doe' })
-    expect(screen.queryByRole('link', { name: 'Messages' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Messages' })).toHaveAttribute('href', '/candidates/john-doe/messages')
   })
 
   it('asks to sign in first', async () => {

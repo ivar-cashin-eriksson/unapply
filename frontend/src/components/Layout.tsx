@@ -91,9 +91,9 @@ function AccountMenu({ side }: { side: Side }) {
   if (!account) return null
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {side === 'employer' && (
+      {(side === 'employer' || side === 'candidate') && (
         <Button asChild variant="ghost" size="sm">
-          <NavLink to="/jobs/messages">
+          <NavLink to={side === 'employer' ? '/jobs/messages' : `/candidates/${encodeURIComponent(account)}/messages`}>
             <MessagesSquare aria-hidden />
             <span className="sr-only sm:not-sr-only">Messages</span>
           </NavLink>

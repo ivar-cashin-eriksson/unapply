@@ -868,7 +868,16 @@ test('messages after a reveal: the employer and John Doe write to each other', a
   await messages.scrollIntoViewIfNeeded()
   await shot(page, '27-shortlist-messages', { fullPage: false })
 
-  // John sees one new message on the board, reads it on the listing, and answers.
+  // John finds the thread on his Messages page, unread, linked to the listing.
+  await page.goto(`/candidates/${candidate}/jobs`)
+  await page.getByRole('link', { name: 'Messages' }).click()
+  await expect(page).toHaveURL(new RegExp(`/candidates/${candidate}/messages$`))
+  const row = page.getByRole('article').filter({ hasText: company })
+  await expect(row.getByText('1 new message')).toBeVisible()
+  await expect(row.getByRole('link')).toHaveAttribute('href', new RegExp(`/jobs/${job}$`))
+  expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
+
+  // He also sees one new message on the board, reads it on the listing, and answers.
   await page.goto(`/candidates/${candidate}/jobs`)
   const board = page.getByRole('list', { name: 'Jobs' })
   const listing = board.getByRole('listitem').filter({ hasText: company })
