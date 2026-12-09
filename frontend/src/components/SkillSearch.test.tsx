@@ -111,11 +111,13 @@ describe('SkillSearch', () => {
     expect(screen.queryByText('Did you mean')).toBeNull()
   })
 
-  it('suggests nothing where the text cannot be added as it is', async () => {
-    const { user, field } = setup()
+  it('suggests the closest skill for a near miss where nothing can be added as typed', async () => {
+    const { onPick, user, field } = setup()
     await user.type(field, 'pytroch')
-    expect(screen.queryByRole('option')).toBeNull()
-    expect(screen.getByText('No skill matches “pytroch”.')).toBeInTheDocument()
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Did you meanpytorch'])
+    expect(screen.queryByText(/No skill matches/)).toBeNull()
+    await user.keyboard('{Enter}')
+    expect(onPick).toHaveBeenLastCalledWith('pytorch')
   })
 
   it('says why something typed cannot be added', async () => {
