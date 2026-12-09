@@ -785,9 +785,22 @@ describe('a listing', () => {
 
     await user.click(within(asked).getByRole('button', { name: 'Draft a CV' }))
     expect(draft).toHaveBeenLastCalledWith('john-doe', 'board-fjord-grocery', false)
-    const text = await within(asked).findByLabelText('Your CV draft')
+    // The draft opens in a dialog, with a preview next to the editor.
+    const dialog = await screen.findByRole('dialog', { name: 'Your CV draft' })
+    const text = within(dialog).getByLabelText('Your CV draft')
     expect(text).toHaveValue('# John Doe\n')
     await user.type(text, 'Edited by me.')
+    await user.click(within(dialog).getByRole('tab', { name: 'Preview' }))
+    expect(within(dialog).getByRole('heading', { name: 'John Doe' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // The edits stay in the card, which says what will be sent.
+    expect(within(asked).getByText('CV.md will be sent')).toBeInTheDocument()
+    await user.click(within(asked).getByRole('button', { name: 'Edit CV' }))
+    expect(within(await screen.findByRole('dialog')).getByLabelText('Your CV draft')).toHaveValue(
+      '# John Doe\nEdited by me.',
+    )
+    await user.keyboard('{Escape}')
     // The draft alone is enough to apply with.
     await user.click(within(asked).getByRole('button', { name: 'Apply' }))
     const [, , letter, files] = apply.mock.calls[0]

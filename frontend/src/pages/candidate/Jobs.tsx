@@ -16,6 +16,7 @@ import {
   Mail,
   MapPin,
   MessagesSquare,
+  Pencil,
   PlayCircle,
   Search,
   Send,
@@ -30,6 +31,8 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { AdText } from '@/components/AdText'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CategoryDot } from '@/components/CategoryColour'
 import { Counts } from '@/components/Counts'
 import { FitBadge, FitSummary, MissedFilters } from '@/components/FitBadge'
@@ -1389,6 +1392,16 @@ function FitCard({ fit }: { fit: Fit }) {
 }
 
 /** The employer asked you to apply: write or upload your application, or decline. */
+/** Save the CV draft as a CV.md file, made in the browser. */
+function downloadCv(markdown: string) {
+  const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'CV.md'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 function ApplicationCard({
   candidate,
   connection,
@@ -1406,11 +1419,11 @@ function ApplicationCard({
   const [error, setError] = useState<unknown>(null)
   // The drafted CV being edited, sent as CV.md; null while there is none.
   const [cv, setCv] = useState<string | null>(null)
+  const [cvOpen, setCvOpen] = useState(false)
   const [drafting, setDrafting] = useState<'plain' | 'tailored' | null>(null)
   const [draftError, setDraftError] = useState<unknown>(null)
   const letterId = useId()
   const filesId = useId()
-  const cvId = useId()
   const p = connection.progress
   if (!p) return null
 
@@ -1422,6 +1435,7 @@ function ApplicationCard({
     setDraftError(null)
     try {
       setCv((await api.cvDraft(candidate, connection.job, kind === 'tailored')).markdown)
+      setCvOpen(true)
     } catch (e) {
       setDraftError(e)
     } finally {
@@ -1548,21 +1562,55 @@ function ApplicationCard({
             </>
           ) : (
             <>
-              <Label htmlFor={cvId}>Your CV draft</Label>
-              <Textarea
-                id={cvId}
-                value={cv}
-                rows={14}
-                className="max-h-96 font-mono text-xs"
-                onChange={(e) => setCv(e.target.value)}
-              />
+              <p className="font-medium">CV.md will be sent</p>
               <p className="text-xs text-muted-foreground">
                 Check every line before sending: it is your CV. It is sent with your application as
                 CV.md, and not saved until then.
               </p>
-              <Button variant="ghost" size="sm" onClick={() => setCv(null)}>
-                <X aria-hidden /> Discard draft
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => setCvOpen(true)}>
+                  <Pencil aria-hidden /> Edit CV
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setCv(null)}>
+                  <X aria-hidden /> Discard draft
+                </Button>
+              </div>
+              <Dialog open={cvOpen} onOpenChange={setCvOpen}>
+                <DialogContent aria-describedby={undefined}>
+                  <DialogTitle>Your CV draft</DialogTitle>
+                  <Tabs defaultValue="edit">
+                    <TabsList>
+                      <TabsTrigger value="edit">Edit</TabsTrigger>
+                      <TabsTrigger value="preview">Preview</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="edit">
+                      <Textarea
+                        aria-label="Your CV draft"
+                        value={cv}
+                        rows={22}
+                        className="max-h-[60vh] font-mono text-xs"
+                        onChange={(e) => setCv(e.target.value)}
+                      />
+                    </TabsContent>
+                    <TabsContent value="preview">
+                      <div className="max-h-[60vh] overflow-y-auto rounded-md border p-4">
+                        <AdText text={cv} />
+                      </div>
+                    </TabsContent>
+                  </Tabs>
+                  <p className="text-xs text-muted-foreground">
+                    Check every line: it is your CV. Closing this keeps your edits.
+                  </p>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button variant="outline" onClick={() => downloadCv(cv)}>
+                      <Download aria-hidden /> Download
+                    </Button>
+                    <DialogClose asChild>
+                      <Button>Done</Button>
+                    </DialogClose>
+                  </div>
+                </DialogContent>
+              </Dialog>
             </>
           )}
         </div>
