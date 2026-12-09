@@ -1,9 +1,12 @@
 import { Briefcase, Building2, LogOut, MessagesSquare, UserRound } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { useEffect } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { signOut, useAccount, type Side } from '@/lib/account'
+import { refreshUnread, useUnread } from '@/lib/unread'
 import { cn } from '@/lib/utils'
 
 const NAV = [
@@ -87,15 +90,29 @@ function SideNav() {
 function AccountMenu({ side }: { side: Side }) {
   const account = useAccount(side)
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const unread = useUnread(side === 'employer' ? account : null)
   const { home, icon: Icon } = SIDES[side]
+  // Reloaded on each page change, so the count follows the messages read on other pages.
+  useEffect(() => {
+    if (side === 'employer' && account) void refreshUnread(account)
+  }, [side, account, pathname])
   if (!account) return null
   return (
     <div className="flex min-w-0 items-center gap-2">
       {side === 'employer' && (
         <Button asChild variant="ghost" size="sm">
-          <NavLink to="/jobs/messages">
+          <NavLink
+            to="/jobs/messages"
+            aria-label={unread > 0 ? `Messages, ${unread} unread` : undefined}
+          >
             <MessagesSquare aria-hidden />
             <span className="sr-only sm:not-sr-only">Messages</span>
+            {unread > 0 && (
+              <Badge aria-hidden className="border-primary/40 text-primary" variant="secondary">
+                {unread}
+              </Badge>
+            )}
           </NavLink>
         </Button>
       )}
