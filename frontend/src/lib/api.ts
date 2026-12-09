@@ -272,8 +272,8 @@ export const api = {
     return request<Connection>(`${c(name)}/applications/${encodeURIComponent(job)}`, { method: 'POST', body })
   },
   /** A CV draft to edit; `tailored` has a model suit it to the ad (demos replay for free). */
-  cvDraft: (name: string, job: string, tailored: boolean) =>
-    json<CVDraft>('POST', `${c(name)}/applications/${encodeURIComponent(job)}/cv-draft?tailored=${tailored}`),
+  cvDraft: (name: string, job: string, tailored: boolean, levels = false) =>
+    json<CVDraft>('POST', `${c(name)}/applications/${encodeURIComponent(job)}/cv-draft?tailored=${tailored}&levels=${levels}`),
   decline: (name: string, job: string) =>
     json<Connection>('POST', `${c(name)}/applications/${encodeURIComponent(job)}/decline`),
   ownApplicationFileUrl: (name: string, job: string, fileId: number) =>

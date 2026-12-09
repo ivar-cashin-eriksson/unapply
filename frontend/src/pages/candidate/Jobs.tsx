@@ -41,6 +41,7 @@ import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -1408,6 +1409,8 @@ function ApplicationCard({
   const [cv, setCv] = useState<string | null>(null)
   const [drafting, setDrafting] = useState<'plain' | 'tailored' | null>(null)
   const [draftError, setDraftError] = useState<unknown>(null)
+  const [levels, setLevels] = useState(false)
+  const levelsId = useId()
   const letterId = useId()
   const filesId = useId()
   const cvId = useId()
@@ -1421,7 +1424,7 @@ function ApplicationCard({
     setDrafting(kind)
     setDraftError(null)
     try {
-      setCv((await api.cvDraft(candidate, connection.job, kind === 'tailored')).markdown)
+      setCv((await api.cvDraft(candidate, connection.job, kind === 'tailored', levels)).markdown)
     } catch (e) {
       setDraftError(e)
     } finally {
@@ -1544,6 +1547,10 @@ function ApplicationCard({
                   Draft one for this job
                 </Button>
               </div>
+              <span className="flex items-center gap-1.5">
+                <Checkbox id={levelsId} checked={levels} onCheckedChange={(v) => setLevels(v === true)} />
+                <Label htmlFor={levelsId}>Include my skill levels</Label>
+              </span>
               <ErrorAlert error={draftError} title="Couldn't draft a CV" />
             </>
           ) : (

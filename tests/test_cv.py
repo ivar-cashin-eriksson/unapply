@@ -97,6 +97,26 @@ def test_the_template_names_skills_without_levels(astrid):
     assert_nothing_hidden(cv.markdown, astrid)
 
 
+def test_own_levels_are_listed_only_when_asked(astrid):
+    own = {s.name: s.self_level for s in astrid.skills if s.self_level}
+    assert own
+    for tailored in (False, True):
+        make = (
+            (lambda lv: tailor_cv(astrid, ASTRID, "ad", FakeLLM(answer()), None, lv))
+            if tailored
+            else (lambda lv: draft_cv(astrid, ASTRID, lv))
+        )
+        assert "(" not in make(False).markdown.split("## Skills")[1].split("##")[0]
+        text = make(True).markdown
+        for name, level in own.items():
+            assert f"{name} ({level.name.title()})" in text or (
+                f"{name.title()} ({level.name.title()})" in text
+            )
+    for skill in astrid.skills:
+        if skill.self_level is None and skill.estimate:
+            assert f"{skill.name} (" not in draft_cv(astrid, ASTRID, True).markdown
+
+
 def test_the_model_gets_no_contact_details_or_assessment(astrid):
     prompt = render_cv_prompt(astrid, "An <ad> for Astrid", ["Astrid Holm"])
     assert "Astrid Holm" not in prompt and "@example.com" not in prompt
@@ -194,6 +214,9 @@ def test_drafting_through_the_api(tmp_path):
         ok(client.post(f"/jobs/{job}/candidates/{profile_id}/request-application"), 201)
     plain = ok(draft(jobs[0]))
     assert plain["model"] is None and plain["markdown"].startswith("# Astrid Holm")
+    assert "(" not in plain["markdown"].split("## Skills")[1].split("##")[0]
+    with_levels = ok(draft(jobs[0], levels=True))
+    assert "(" in with_levels["markdown"].split("## Skills")[1].split("##")[0]
     tailored = ok(draft(jobs[0], tailored=True))
     assert tailored["model"].startswith("replay:") and tailored["problems"] == []
     # No recording for this job: a paid call, refused unless allowed.

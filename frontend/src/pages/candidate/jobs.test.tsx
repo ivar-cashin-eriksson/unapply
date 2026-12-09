@@ -781,10 +781,11 @@ describe('a listing', () => {
     const asked = await screen.findByRole('region', { name: 'Asked to apply' })
     await user.click(within(asked).getByRole('button', { name: 'Draft one for this job' }))
     expect(await within(asked).findByText("Couldn't draft a CV")).toBeInTheDocument()
-    expect(draft).toHaveBeenLastCalledWith('john-doe', 'board-fjord-grocery', true)
+    expect(draft).toHaveBeenLastCalledWith('john-doe', 'board-fjord-grocery', true, false)
 
+    await user.click(within(asked).getByRole('checkbox', { name: 'Include my skill levels' }))
     await user.click(within(asked).getByRole('button', { name: 'Draft a CV' }))
-    expect(draft).toHaveBeenLastCalledWith('john-doe', 'board-fjord-grocery', false)
+    expect(draft).toHaveBeenLastCalledWith('john-doe', 'board-fjord-grocery', false, true)
     const text = await within(asked).findByLabelText('Your CV draft')
     expect(text).toHaveValue('# John Doe\n')
     await user.type(text, 'Edited by me.')
