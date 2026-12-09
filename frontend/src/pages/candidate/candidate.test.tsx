@@ -326,6 +326,38 @@ describe('review', () => {
     expect(found()).toEqual(['Keep python', 'Keep cobol'])
   })
 
+  it('keeps your place in the Unrated list after a rating, and can undo it', async () => {
+    const skill = (name: string) => ({
+      name,
+      category: 'technology' as const,
+      level: null,
+      keep: true,
+      evidence: [],
+      parents: [],
+    })
+    // jsdom lacks the pointer capture a toast takes when pressed.
+    HTMLElement.prototype.setPointerCapture = () => {}
+    const { user } = openReview(reviewForm({ skills: [skill('cobol'), skill('go'), skill('rust')] }))
+    await screen.findByText('3 skills · 0 of 3 rated · 0 unticked')
+    await user.click(screen.getByRole('radio', { name: 'Unrated 3' }))
+
+    // Rating the first moves focus to the next row's dots.
+    await user.click(dot('cobol', 3))
+    expect(within(screen.getByRole('radiogroup', { name: 'Your level in go' })).getAllByRole('radio')[0]).toHaveFocus()
+    // Rating the last one moves it back to the one before.
+    await user.click(dot('rust', 2))
+    expect(within(screen.getByRole('radiogroup', { name: 'Your level in go' })).getAllByRole('radio')[0]).toHaveFocus()
+    // And the last one left, to the view's chip.
+    await user.click(dot('go', 1))
+    expect(screen.getByText('Nothing left to rate.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Unrated 0' })).toHaveFocus()
+
+    // Each rating's toast offers to undo it; the newest is first.
+    await user.click((await screen.findAllByRole('button', { name: 'Undo' }))[0])
+    expect(dot('go', 1)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Unrated 1' })).toBeInTheDocument()
+  })
+
   it('shows the search for a skill to add once asked for', async () => {
     const { user } = openReview()
     await screen.findByRole('checkbox', { name: 'Keep python' })
