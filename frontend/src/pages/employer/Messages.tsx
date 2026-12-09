@@ -10,6 +10,7 @@ import { useAccount } from '@/lib/account'
 import { api } from '@/lib/api'
 import { day } from '@/lib/format'
 import type { EmployerThread, Message } from '@/lib/types'
+import { refreshUnread } from '@/lib/unread'
 import { useResource } from '@/lib/useResource'
 
 /** Every thread on the signed-in company's jobs. */
@@ -65,7 +66,10 @@ function Threads({ company }: { company: string }) {
                 thread={t}
                 open={open === key}
                 onToggle={() => setOpen(open === key ? null : key)}
-                onRead={(read) => change(key, (now) => ({ ...now, ...read }))}
+                onRead={(read) => {
+                  change(key, (now) => ({ ...now, ...read }))
+                  void refreshUnread(company)
+                }}
                 onSent={(sent) =>
                   change(key, (now) => ({
                     ...now,

@@ -84,6 +84,23 @@ describe("the employer's messages", () => {
     expect(row).not.toHaveTextContent('invitation to connect')
   })
 
+  it('counts the unread messages on the header link, and lowers the count once read', async () => {
+    signIn('employer', COMPANY)
+    const asked = message(1, 'candidate', 'When can we talk?')
+    let unread = 1
+    vi.spyOn(api, 'employerThreads').mockImplementation(async () => [thread({ messages: [asked], unread })])
+    vi.spyOn(api, 'employerThread').mockResolvedValue({ messages: [asked], unread: 1 })
+    vi.spyOn(api, 'employerRead').mockImplementation(async () => {
+      unread = 0
+      return { messages: [{ ...asked, read_at: '2026-11-27T19:00:00' }], unread: 0 }
+    })
+    const { user } = renderApp('/jobs/messages')
+
+    expect(await screen.findByRole('link', { name: 'Messages, 1 unread' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^Open the thread with John Doe/ }))
+    expect(await screen.findByRole('link', { name: 'Messages' })).toBeInTheDocument()
+  })
+
   it('says when there are none, and is linked from the employer header only', async () => {
     signIn('employer', COMPANY)
     signIn('candidate', 'john-doe')
