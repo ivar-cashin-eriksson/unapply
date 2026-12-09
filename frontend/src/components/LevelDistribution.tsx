@@ -8,9 +8,9 @@ import type { Comparison, SkillLevel } from '@/lib/types'
 // sequential hue. The candidate's own level is marked by a ring and named in text,
 // never by colour alone.
 const BAR = SERIES_COLOURS[0]
-const INK = '#191919'
-const BASE = '#e5e7eb'
-const AXIS_TEXT = '#6b7280'
+const INK = 'var(--foreground)'
+const BASE = 'var(--border)'
+const AXIS_TEXT = 'var(--muted-foreground)'
 
 const W = 120
 const H = 46

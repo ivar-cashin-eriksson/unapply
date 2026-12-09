@@ -18,7 +18,7 @@ export type LevelView = 'own' | 'estimated' | 'both'
 // The spider charts' sizes, in chart units. Each chart adds its own room on the sides.
 export const SPIDER_SIZE = 400
 export const SPIDER_RADIUS = 130
-export const SPIDER_GRID = '#e5e7eb'
+export const SPIDER_GRID = 'var(--border)'
 // Charts are drawn smaller than their units, so the text is large.
 export const SPIDER_LABEL = 16
 export const SPIDER_RING_LABEL = 13

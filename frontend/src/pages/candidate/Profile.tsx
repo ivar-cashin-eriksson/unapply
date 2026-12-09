@@ -149,7 +149,7 @@ export function Profile() {
         </p>
         {marked > 0 && (
           <p className="flex items-center gap-1.5 text-sm">
-            <CircleAlert className="size-4 shrink-0 text-amber-600" aria-hidden />
+            <CircleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
             <span>
               {marked === 1 ? 'One skill has a question' : `${marked} skills have a question`} waiting
               for you. <Link to="../questions" className="underline">{marked === 1 ? 'Answer it' : 'Answer them'}</Link> to show what you've done.

@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils'
 // One hue for every count on the overview: the first categorical slot, which is
 // also the default sequential hue. Nothing here tells series apart by colour.
 const BAR = SERIES_COLOURS[0]
-const GRID = '#e5e7eb'
-const AXIS_TEXT = '#6b7280'
+const GRID = 'var(--border)'
+const AXIS_TEXT = 'var(--muted-foreground)'
 
 /** "0.6–0.7" for a tenth; the last one includes 1. */
 function binLabel(i: number, bins: number): string {
@@ -194,13 +194,13 @@ export function Histograms({ series }: { series: HistogramSeries[] }) {
 function MedianMark({ x, median }: { x: number; median: number }) {
   return (
     <g aria-hidden>
-      <line x1={x} x2={x} y1={TOP - 4} y2={H - BOTTOM} stroke="#191919" strokeWidth={1.5} strokeDasharray="3 3" />
+      <line x1={x} x2={x} y1={TOP - 4} y2={H - BOTTOM} stroke="var(--foreground)" strokeWidth={1.5} strokeDasharray="3 3" />
       <text
         x={x}
         y={TOP - 8}
         textAnchor={median > 0.8 ? 'end' : median < 0.2 ? 'start' : 'middle'}
         fontSize={10}
-        fill="#191919"
+        fill="var(--foreground)"
       >
         Median {median.toFixed(2)}
       </text>

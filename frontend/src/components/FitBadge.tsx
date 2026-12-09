@@ -8,10 +8,10 @@ import { cn } from '@/lib/utils'
 
 /** Colours per band; the label always says the band, so colour is never the only cue. */
 const BAND_STYLE: Record<FitBand, string> = {
-  strong: 'border-emerald-300 bg-emerald-50 text-emerald-800',
-  good: 'border-sky-300 bg-sky-50 text-sky-800',
-  partial: 'border-amber-300 bg-amber-50 text-amber-800',
-  low: 'border-slate-300 bg-slate-50 text-slate-700',
+  strong: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+  good: 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300',
+  partial: 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  low: 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300',
 }
 
 /** The candidate's fit band for a job, as a badge; with `to`, a link to the board filtered by it. */
