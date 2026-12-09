@@ -320,7 +320,7 @@ TypeScript, Tailwind CSS, shadcn/ui), and Streamlit as the internal developer to
 - The app still works on workspace folders; the API will use the database.
 
 ### Skill taxonomy (done)
-- `config/skills.yaml`: 86 canonical skills (data science, data engineering, a few
+- `config/skills.yaml`: 126 canonical skills (data science, data engineering, a few
   domains and spoken languages) with synonyms, and two relations: implies ("dbt" →
   "sql", "pytorch" → "deep learning") and broader ("lightgbm" → "gradient boosting").
   Checked on load: a name belongs to one skill, relations name canonical skills, no
@@ -338,7 +338,7 @@ TypeScript, Tailwind CSS, shadcn/ui), and Streamlit as the internal developer to
   know, with the categories profiles give them, as the app's Taxonomy page does.
 - Graph database for the taxonomy: evaluated, not adopted for now. The taxonomy is
   YAML (not CSV) and already a graph (an edge list in `skill_relations`), small
-  (~86 skills) and queried in memory; a graph database would add a second store, and
+  (~126 skills) and queried in memory; a graph database would add a second store, and
   YAML in git gives reviewable history of every change. If it grows to ESCO/O*NET
   size, query the edge tables with recursive CTEs (or Apache AGE) in Postgres first.
 

@@ -493,3 +493,16 @@ def test_db_init_loads_the_taxonomy(taxonomy, capsys):
     repo = Repository.from_url()
     assert repo.taxonomy() == taxonomy
     repo.engine.dispose()
+
+
+def test_the_demo_fixtures_use_only_known_skills(taxonomy):
+    """Every skill in the pool review sheets and the job fixtures is in the taxonomy."""
+    fixtures = Path(__file__).parent / "fixtures"
+    used: set[str] = set()
+    for review in (fixtures / "pool").glob("*/review.yaml"):
+        used.update(yaml.safe_load(review.read_text(encoding="utf-8"))["levels"])
+    for path in (fixtures / "jobs").glob("*/extraction.json"):
+        answer = json.loads(path.read_text(encoding="utf-8"))["answer"]
+        used.update(c["skill"] for c in answer["criteria"] if c.get("skill"))
+    unknown = sorted(s for s in used if taxonomy.get(s) is None)
+    assert unknown == []
