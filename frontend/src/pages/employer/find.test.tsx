@@ -33,10 +33,10 @@ function results(patch: Partial<SearchResults> = {}): SearchResults {
   }
 }
 
-function open(data: SearchResults) {
+function open(data: SearchResults, path = '/jobs/fjord-grocery/find') {
   vi.spyOn(api, 'job').mockResolvedValue(job({ approved: true, history: ['extracted', 'rubric'] }))
   const search = vi.spyOn(api, 'search').mockResolvedValue(data)
-  return { search, ...renderApp('/jobs/fjord-grocery/find') }
+  return { search, ...renderApp(path) }
 }
 
 describe('finding candidates', () => {
@@ -49,6 +49,17 @@ describe('finding candidates', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Rank against the rubric' }))
     await user.click(screen.getByRole('button', { name: 'Search' }))
     expect(search).toHaveBeenLastCalledWith('fjord-grocery', { skill: 'python', min_level: 3 }, true)
+  })
+
+  it('keeps the search in the address, and ranks only after a click', async () => {
+    const { search, user } = open(results(), '/jobs/fjord-grocery/find?skill=python&level=3&mode=remote&rank=1')
+    expect(await screen.findByRole('heading', { name: '1 found' })).toBeInTheDocument()
+    const query = { skill: 'python', min_level: 3, work_mode: 'remote' }
+    expect(search).toHaveBeenLastCalledWith('fjord-grocery', query, false)
+    expect(screen.getByLabelText('Skill')).toHaveValue('python')
+    expect(screen.getByRole('checkbox', { name: 'Rank against the rubric' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    expect(search).toHaveBeenLastCalledWith('fjord-grocery', query, true)
   })
 
   it('reveals a candidate', async () => {
