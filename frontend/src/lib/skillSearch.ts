@@ -1,3 +1,5 @@
+import type { SkillCategory, TaxonomySkill } from '@/lib/types'
+
 /** Show at most this many matches, so the list stays short. */
 const MAX_MATCHES = 8
 
@@ -84,11 +86,23 @@ export function closeSkills(
   const q = squash(text)
   if (!q) return []
   const typos = q.length < 4 ? 0 : q.length < 8 ? 1 : 2
-  const distance = (s: string) => Math.min(...[s, ...(aliases[s] ?? [])].map((n) => editDistance(q, squash(n))))
+  const distance = (s: string) =>
+    Math.min(...[s, ...(aliases[s] ?? [])].map((n) => editDistance(q, squash(n))))
   return skills
     .map((s) => ({ s, d: distance(s) }))
     .filter((x) => x.d <= typos)
     .sort((a, b) => a.d - b.d || a.s.localeCompare(b.s))
     .slice(0, MAX_CLOSE)
     .map((x) => x.s)
+}
+
+/** The names, categories and synonyms of the taxonomy's skills, as `SkillSearch` takes them. */
+export function skillOptions(known: TaxonomySkill[]) {
+  const categories: Partial<Record<string, SkillCategory>> = {}
+  const aliases: Partial<Record<string, string[]>> = {}
+  for (const k of known) {
+    if (k.category) categories[k.name] = k.category
+    aliases[k.name] = k.synonyms
+  }
+  return { names: known.map((k) => k.name), categories, aliases }
 }

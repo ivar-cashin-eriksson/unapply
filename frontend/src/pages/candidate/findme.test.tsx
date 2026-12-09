@@ -40,6 +40,22 @@ describe('being found by employers', () => {
     expect(await within(card).findByText('On')).toBeInTheDocument()
   })
 
+  it('suggests known skills, and saves the chosen ones', async () => {
+    account()
+    vi.spyOn(api, 'profile').mockResolvedValue(profile({ approved_by_candidate_at: '2026-12-01T10:00:00' }))
+    vi.spyOn(api, 'contact').mockResolvedValue({ name: 'John Doe', email: null, phone: null })
+    vi.spyOn(api, 'discoverability').mockResolvedValue(OFF)
+    vi.spyOn(api, 'skills').mockResolvedValue([{ name: 'python', category: 'technology', synonyms: [] }])
+    const save = vi.spyOn(api, 'saveDiscoverability').mockResolvedValue({ ...OFF, on: true, skills: ['python'] })
+    const { user } = renderApp('/candidates/john-doe/profile')
+    const card = await screen.findByRole('region', { name: 'Let employers find me' })
+    await user.type(await within(card).findByLabelText('Skills'), 'pyhton')
+    await user.click(await within(card).findByRole('option', { name: /python/ }))
+    expect(within(card).getByRole('list', { name: 'Chosen skills' })).toHaveTextContent('python')
+    await user.click(within(card).getByRole('button', { name: 'Turn on' }))
+    expect(save).toHaveBeenCalledWith('john-doe', expect.objectContaining({ skills: ['python'] }))
+  })
+
   it('shows an invitation on the board and lets it be declined on the job', async () => {
     account()
     const job = listing()
