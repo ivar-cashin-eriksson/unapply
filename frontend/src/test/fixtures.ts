@@ -337,7 +337,7 @@ export function shortlist(patch: Partial<Shortlist> = {}): Shortlist {
     ],
     intents: [],
     reveal_quota: 10,
-    counts: { connected: 3, revealed: 0, requested: 0, applied: 0 },
+    counts: { connected: 3, revealed: 0, found: 0, requested: 0, applied: 0 },
     vacancies: 1,
     skill_categories: { python: 'technology', sql: 'technology' },
     ...patch,
@@ -372,7 +372,7 @@ export function listing(patch: Partial<Listing> = {}): Listing {
     closes_on: null,
     filled_at: null,
     demo: true,
-    counts: { connected: 13, revealed: 2, requested: 1, applied: 0 },
+    counts: { connected: 13, revealed: 2, found: 0, requested: 1, applied: 0 },
     ...patch,
   }
 }
@@ -472,7 +472,7 @@ export function overview(patch: Partial<Overview> = {}): Overview {
       { skill: 'docker', candidates: 2 },
       { skill: 'git', candidates: 1 },
     ],
-    counts: { connected: 4, revealed: 2, requested: 1, applied: 1 },
+    counts: { connected: 4, revealed: 2, found: 0, requested: 1, applied: 1 },
     vacancies: 1,
     skill_categories: { python: 'technology', sql: 'technology', docker: 'technology' },
     ...patch,

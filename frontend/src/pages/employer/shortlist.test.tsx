@@ -312,7 +312,7 @@ describe('shortlist', () => {
     expect(document.body.textContent).not.toMatch(/Kim Berg|@/)
 
     // Reveal: the shortlist is read again, now with who it is.
-    const afterReveal = shortlist({ counts: { connected: 3, revealed: 1, requested: 0, applied: 0 } })
+    const afterReveal = shortlist({ counts: { connected: 3, revealed: 1, found: 0, requested: 0, applied: 0 } })
     afterReveal.candidates[0] = revealed(afterReveal.candidates[0])
     load.mockResolvedValue(afterReveal)
     await user.click(screen.getByRole('button', { name: 'Reveal: Candidate A1A1' }))
@@ -326,7 +326,7 @@ describe('shortlist', () => {
     expect(screen.getByText('Reveals used: 1 of 10')).toBeInTheDocument()
 
     // Then the same button asks them to apply.
-    const afterRequest = shortlist({ counts: { connected: 3, revealed: 1, requested: 1, applied: 0 } })
+    const afterRequest = shortlist({ counts: { connected: 3, revealed: 1, found: 0, requested: 1, applied: 0 } })
     afterRequest.candidates[0] = revealed(afterRequest.candidates[0], 'requested')
     load.mockResolvedValue(afterRequest)
     await user.click(li.getByRole('button', { name: 'Request application: Kim Berg' }))
@@ -337,7 +337,7 @@ describe('shortlist', () => {
   })
 
   it('shows an application, a decline, and stops reveals at the quota', async () => {
-    const data = shortlist({ reveal_quota: 2, counts: { connected: 3, revealed: 2, requested: 2, applied: 1 } })
+    const data = shortlist({ reveal_quota: 2, counts: { connected: 3, revealed: 2, found: 0, requested: 2, applied: 1 } })
     data.candidates[0] = revealed(data.candidates[0], 'applied')
     data.candidates[1] = revealed(data.candidates[1], 'declined', 'Sam Lund')
     open(data)

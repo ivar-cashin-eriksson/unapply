@@ -163,7 +163,12 @@ class ListingCounts(BaseModel):
     connected : int
         Candidates connected to the job (for a demo job, the pool too).
     revealed : int
-        Candidates the employer revealed.
+        Connected candidates the employer revealed: part of the connected funnel,
+        so never more than `connected`.
+    found : int
+        Candidates the employer found in a search and revealed, who haven't
+        accepted the invitation to connect. They count towards the reveal quota,
+        but not towards `connected` or `revealed`.
     requested : int
         Candidates asked to apply, whatever they answered.
     applied : int
@@ -172,6 +177,7 @@ class ListingCounts(BaseModel):
 
     connected: int = 0
     revealed: int = 0
+    found: int = 0
     requested: int = 0
     applied: int = 0
 
@@ -625,7 +631,7 @@ def count(repo: Repository, job: str) -> ListingCounts:
     Returns
     -------
     ListingCounts
-        Connected, revealed, asked to apply and applied.
+        Connected, revealed, found in a search, asked to apply and applied.
 
     Raises
     ------
@@ -633,9 +639,16 @@ def count(repo: Repository, job: str) -> ListingCounts:
         If there is no such job.
     """
     progress = repo.progresses(job=job)
+    found = sum(
+        p.revealed_at is not None
+        and p.source == "search"
+        and p.invitation_answer != "connected"
+        for p in progress
+    )
     return ListingCounts(
         connected=len(connected(repo, job)),
-        revealed=sum(p.revealed_at is not None for p in progress),
+        revealed=sum(p.revealed_at is not None for p in progress) - found,
+        found=found,
         requested=sum(p.requested_at is not None for p in progress),
         applied=sum(p.answer == "applied" for p in progress),
     )

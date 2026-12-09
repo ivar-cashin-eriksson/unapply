@@ -144,6 +144,7 @@ def test_reveal_request_and_apply(client, repo):
     assert counts(client, job) == {
         "connected": 13,
         "revealed": 0,
+        "found": 0,
         "requested": 0,
         "applied": 0,
     }
@@ -241,6 +242,7 @@ def test_reveal_request_and_apply(client, repo):
     assert counts(client, job) == {
         "connected": 13,
         "revealed": 1,
+        "found": 0,
         "requested": 1,
         "applied": 1,
     }
