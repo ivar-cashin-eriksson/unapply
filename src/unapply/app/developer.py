@@ -254,6 +254,10 @@ def _jobs_page(repo: Repository) -> None:
     st.caption("For rubric skills that a matched candidate doesn't have.")
     _table(_inferred(repo, job.rubric, {m.profile_id for m in matches}), "None.")
 
+    st.subheader("Check rankings")
+    st.caption("Each recorded ranking, ranked again from what it recorded.")
+    _table(devtools.ranking_checks(audit), "No rankings recorded.")
+
     st.subheader("Audit log")
     _table(
         [e.model_dump(mode="json") | {"payload": str(e.payload)} for e in audit],
