@@ -135,4 +135,25 @@ describe('SkillSearch', () => {
     expect(screen.queryByRole('option')).toBeNull()
     expect(onPick).not.toHaveBeenCalled()
   })
+
+  it('hints at a skill that is already taken when the text is a typo of it', async () => {
+    const onPick = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <SkillSearch
+        label="Add a skill"
+        skills={SKILLS}
+        onPick={onPick}
+        allowNew
+        taken={{ names: ['tensorflow'], aliases: { tensorflow: ['tf'] } }}
+      />,
+    )
+    const field = screen.getByRole('combobox', { name: 'Add a skill' })
+    await user.type(field, 'tensorflw')
+    expect(screen.getByRole('status')).toHaveTextContent("Did you mean tensorflow? It's already there.")
+    expect(screen.getByRole('option', { name: 'Add “tensorflw” as typed' })).toBeInTheDocument()
+    await user.clear(field)
+    await user.type(field, 'rust')
+    expect(screen.queryByRole('status')).toBeNull()
+  })
 })

@@ -24,6 +24,7 @@ export function SkillSearch({
   onPick,
   allowNew = false,
   unavailable,
+  taken,
   placeholder = 'Type a skill',
 }: {
   label: string
@@ -37,6 +38,8 @@ export function SkillSearch({
   allowNew?: boolean
   /** Why the typed text can't be added as it is, shown instead of that choice. */
   unavailable?: (text: string) => string | null
+  /** Skills that can't be added again, with their other names: a typo of one gets a hint. */
+  taken?: { names: string[]; aliases?: Partial<Record<string, string[]>> }
   placeholder?: string
 }) {
   const id = useId()
@@ -57,7 +60,11 @@ export function SkillSearch({
   ]
   const shown = open && typed !== ''
   const current = Math.min(active, options.length - 1)
-  const note = why ?? (options.length === 0 ? `No skill matches “${typed}”.` : null)
+  // A likely typo of a skill that is already there, when no free skill is close.
+  const near = guessed && found.length === 0 && taken ? closeSkills(taken.names, typed, taken.aliases)[0] : undefined
+  const note =
+    why ??
+    (near ? `Did you mean ${near}? It's already there.` : null) ?? (options.length === 0 ? `No skill matches “${typed}”.` : null)
 
   function pick(skill: string) {
     onPick(skill)

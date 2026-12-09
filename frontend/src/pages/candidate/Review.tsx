@@ -768,6 +768,14 @@ function AddSkills({
   const taken = new Set([...inProfile, ...skills.map((s) => s.name)].map((n) => skillKey(resolve(n))))
   const free = known.filter((k) => !taken.has(skillKey(k.name)))
   const categories = Object.fromEntries(known.map((k) => [k.name, k.category ?? undefined]))
+  // Skills already there, for a hint when a typo is close to one of them.
+  const takenKnown = known.filter((k) => taken.has(skillKey(k.name)))
+  const takenNames = [
+    ...takenKnown.map((k) => k.name),
+    ...[...inProfile, ...skills.map((s) => s.name)]
+      .map(resolve)
+      .filter((n) => !known.some((k) => skillKey(k.name) === skillKey(n))),
+  ]
   const set = (i: number, patch: Partial<NewSkill>) =>
     onChange(skills.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   return (
@@ -830,6 +838,7 @@ function AddSkills({
           categories={categories}
           aliases={Object.fromEntries(free.map((k) => [k.name, k.synonyms]))}
           allowNew
+          taken={{ names: takenNames, aliases: Object.fromEntries(takenKnown.map((k) => [k.name, k.synonyms])) }}
           unavailable={(text) => {
             const skill = resolve(text)
             if (!taken.has(skillKey(skill))) return null
