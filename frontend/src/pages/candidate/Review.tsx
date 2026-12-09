@@ -478,11 +478,12 @@ function SkillItem({
               aria-label={`Keep ${named}`}
               onCheckedChange={(v) => onSet(i, { keep: v === true })}
             />
-            <span className="flex min-w-0 items-center gap-1.5" title={elsewhere ? categoryLabel(category) : undefined}>
+            <span className="flex min-w-0 items-center gap-1.5">
               {elsewhere && <CategoryDot category={category} />}
               <span className={cn('min-w-0 text-sm font-medium', !s.keep && 'text-muted-foreground line-through')}>
                 {s.name}
               </span>
+              {elsewhere && <span className="text-xs text-muted-foreground">{categoryLabel(category)}</span>}
             </span>
             {s.evidence.length > 0 ? (
               <button
