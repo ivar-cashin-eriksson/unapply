@@ -58,10 +58,13 @@ export function LevelChip({
 export function LevelBadge({
   level,
   inferred,
+  note,
   className,
 }: {
   level: SkillLevel | null
   inferred?: boolean
+  /** Extra text for the hover title, such as the skills a level was inferred from. */
+  note?: string
   className?: string
 }) {
   const l = LEVELS.find((x) => x.value === level)
@@ -73,7 +76,7 @@ export function LevelBadge({
         l && (inferred ? 'border border-dashed border-primary text-primary' : 'bg-primary text-primary-foreground'),
         className,
       )}
-      title={l ? `${l.value} ${l.name}: ${l.meaning}` : 'None'}
+      title={l ? `${l.value} ${l.name}: ${l.meaning}${note ? ` (${note})` : ''}` : 'None'}
     >
       {l ? l.value : '–'}
     </span>

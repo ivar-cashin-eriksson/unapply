@@ -218,7 +218,7 @@ export function LevelsTable({ skills, series, view, categories = {} }: Props) {
       <table className="w-full text-sm">
         <caption className="pb-2 text-left text-xs text-muted-foreground">
           Levels ({shown}): {scale}. Hover a level for its meaning.
-          {anyInferred && ' A dashed circle is inferred from related skills, for a skill not in their profile.'}
+          {anyInferred && ' A dashed circle is inferred from related skills, for a skill not in their profile; hover it to see which.'}
         </caption>
         <thead>
           <tr className="border-b text-left text-muted-foreground">
@@ -259,7 +259,11 @@ export function LevelsTable({ skills, series, view, categories = {} }: Props) {
                     aria-label={`${label}${l?.via ? `, via ${l.via}` : ''}${inferred ? `, inferred from ${inferred}` : ''}`}
                   >
                     <span className="inline-flex items-center gap-1">
-                      {view !== 'own' && <LevelBadge level={estimated} inferred={inferred !== null} />}
+                      {view !== 'own' && <LevelBadge
+                          level={estimated}
+                          inferred={inferred !== null}
+                          note={inferred ? `inferred from ${inferred}` : undefined}
+                        />}
                       {view === 'both' && (
                         <span className="text-muted-foreground" aria-hidden>
                           /
@@ -270,11 +274,6 @@ export function LevelsTable({ skills, series, view, categories = {} }: Props) {
                     {l?.via && (
                       <span className="block text-xs text-muted-foreground" title={`From their ${l.via}`}>
                         via {l.via}
-                      </span>
-                    )}
-                    {inferred && (
-                      <span className="block text-xs whitespace-normal text-muted-foreground">
-                        inferred from {inferred}
                       </span>
                     )}
                   </td>
