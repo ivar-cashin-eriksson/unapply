@@ -153,6 +153,7 @@ describe('leaving a changed rubric', () => {
     await waitFor(() => expect(closingAsks()).toBe(false))
     await user.click(steps('Job steps').getByRole('link', { name: /Job ad/ }))
     expect(dialog()).toBeNull()
-    expect(location()).toBe('/jobs/fjord-grocery/ad')
+    // The job ad page loads on first visit, so the location changes a moment later.
+    await waitFor(() => expect(location()).toBe('/jobs/fjord-grocery/ad'))
   })
 })
