@@ -234,6 +234,31 @@ describe('review', () => {
     expect(sent.skills.filter((s) => s.name === 'pytorch').map((s) => s.level)).toEqual([4])
   })
 
+  it("counts the same skills in a category's progress while filtering", async () => {
+    const skill = (name: string, category: 'technology' | 'method', parents: string[] = []) => ({
+      name,
+      category,
+      level: null,
+      keep: true,
+      evidence: [],
+      parents,
+    })
+    const { user } = openReview(
+      reviewForm({
+        skills: [
+          skill('gradient boosting', 'method'),
+          skill('python', 'technology'),
+          skill('lightgbm', 'technology', ['gradient boosting', 'python']),
+        ],
+      }),
+    )
+    // The tree lists lightgbm under gradient boosting too, so Method counts it.
+    await user.click(await screen.findByRole('button', { name: /^Method/ }))
+    expect(screen.getByRole('button', { name: /^Method 0 of 2 rated/ })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Filter skills'), 'gradient')
+    expect(screen.getByRole('button', { name: /^Method 0 of 2 rated/ })).toBeInTheDocument()
+  })
+
   it('filters skills by name', async () => {
     const { user } = openReview()
     await user.type(await screen.findByLabelText('Filter skills'), 'fore')
