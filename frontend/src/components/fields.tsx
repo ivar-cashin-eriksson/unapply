@@ -142,10 +142,26 @@ export function WorkModes({
   )
 }
 
-/** The quotes behind an item, folded away until asked for. */
+/** Source labels of lines the candidate added, not read from their material. */
+const ADDED_BY_YOU = ['your statement: ', 'your document: ']
+
+/**
+ * The quotes behind an item, folded away until asked for.
+ *
+ * Statements and attached documents are counted apart from real quotes, as nothing
+ * was read from them.
+ */
 export function Quotes({ lines, label = 'Evidence' }: { lines: string[]; label?: string }) {
   const [open, setOpen] = useState(false)
   const panel = useId()
+  const added = lines.filter((l) => ADDED_BY_YOU.some((p) => l.startsWith(p))).length
+  const quoted = lines.length - added
+  const summary = [
+    quoted > 0 && `${label}: ${quoted} ${quoted === 1 ? 'quote' : 'quotes'}`,
+    added > 0 && `Added by you: ${added}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   if (!lines.length) {
     return <p className="text-xs text-muted-foreground">No quote: your own statement.</p>
   }
@@ -159,7 +175,7 @@ export function Quotes({ lines, label = 'Evidence' }: { lines: string[]; label?:
         className="inline-flex items-center gap-1 rounded-md text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Quote className="size-3" aria-hidden />
-        {label}: {lines.length} {lines.length === 1 ? 'quote' : 'quotes'}
+        {summary}
         <ChevronDown
           className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`}
           aria-hidden
