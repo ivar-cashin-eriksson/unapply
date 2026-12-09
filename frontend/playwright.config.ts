@@ -10,13 +10,16 @@ import { defineConfig, devices } from '@playwright/test'
 // The API gets its own empty data folder in the temporary folder, so the run never
 // touches data/. Paid model calls stay off: the demos replay recordings.
 
-const API_PORT = 8766
-const WEB_PORT = 5174
+// The ports and the data folder can be overridden (UNAPPLY_E2E_API_PORT,
+// UNAPPLY_E2E_WEB_PORT, UNAPPLY_E2E_DIR), so runs in different checkouts, such as
+// the autonomous sessions' worktree, don't clash.
+const API_PORT = Number(process.env.UNAPPLY_E2E_API_PORT ?? 8766)
+const WEB_PORT = Number(process.env.UNAPPLY_E2E_WEB_PORT ?? 5174)
 // The API's data folder, emptied at the start of each run. Playwright reads this
 // config again in each worker; the environment variable says it was emptied already,
 // so a worker never empties it under the running API. It isn't removed at the end,
 // as the API still holds the database file then; the next run empties it.
-const DATA_DIR = path.join(os.tmpdir(), 'unapply-e2e')
+const DATA_DIR = process.env.UNAPPLY_E2E_DIR ?? path.join(os.tmpdir(), 'unapply-e2e')
 if (!process.env.UNAPPLY_E2E_DATA) {
   process.env.UNAPPLY_E2E_DATA = DATA_DIR
   fs.rmSync(DATA_DIR, { recursive: true, force: true })

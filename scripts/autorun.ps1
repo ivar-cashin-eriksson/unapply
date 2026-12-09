@@ -46,6 +46,13 @@ param(
     # unused ones cost tokens; with these six a session starts at ~10k tokens, not ~27k.
     [string]$Tools = "Bash,Read,Edit,Write,Grep,Glob",
     [string]$LogDir = (Join-Path $env:USERPROFILE "unapply-autorun"),
+    # The sessions' own worktree of the repository, so they never touch the folder Ivar
+    # works in. It's created on the first run and reused (with its .venv and node_modules).
+    [string]$Worktree = ((Split-Path $PSScriptRoot -Parent) + "-autorun"),
+    # The end-to-end tests of the sessions use these ports and their own temporary
+    # folder, so they can't clash with the e2e tests or servers run in the main folder.
+    [int]$E2eApiPort = 8866,
+    [int]$E2eWebPort = 5274,
     [switch]$DryRun
 )
 
@@ -60,6 +67,9 @@ $ReviewMarker = '<!--\s*autorun:review\s*-->'
 
 # Paid API calls stay off, whatever .env says (the CLI doesn't override set variables).
 $env:UNAPPLY_ALLOW_API_CALLS = "0"
+$env:UNAPPLY_E2E_API_PORT = "$E2eApiPort"
+$env:UNAPPLY_E2E_WEB_PORT = "$E2eWebPort"
+$env:UNAPPLY_E2E_DIR = Join-Path ([IO.Path]::GetTempPath()) "unapply-e2e-autorun"
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 
 # --- Tools ------------------------------------------------------------------------
@@ -210,7 +220,7 @@ function Invoke-Session([string]$Prompt, [string]$Model, [string]$Log) {
         "--tools", $Tools, "--disable-slash-commands", "--strict-mcp-config"
     )
     foreach ($a in $arguments) { $psi.ArgumentList.Add($a) }
-    $psi.WorkingDirectory = $Repo
+    $psi.WorkingDirectory = $Worktree
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
@@ -261,16 +271,31 @@ function Write-Summary($Task, $Run, $Log) {
 }
 
 function Update-Checkout {
-    # Start each session on an up-to-date dev, so it reads the latest docs/autonomous.md;
-    # the session checks out its issue's branch itself. A folder with uncommitted changes
-    # (a session that was cut off) is left as it is for the next session to pick up.
-    if (git status --porcelain) {
-        Write-Host "    Uncommitted changes: staying on $(git branch --show-current)."
-        return
+    # Give the session its own worktree (a separate folder, so nothing else switches its
+    # branch or locks its .venv), on an up-to-date dev so it reads the latest
+    # docs/autonomous.md; the session creates or checks out its issue's branch itself.
+    # A worktree with uncommitted changes (a session that was cut off) is left as it
+    # is for the next session to pick up.
+    if (-not (Test-Path $Worktree)) {
+        git -C $Repo fetch -q origin 2>&1 | Out-Null
+        git -C $Repo worktree add --detach $Worktree origin/dev 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Couldn't create the worktree $Worktree." }
+        Write-Host "    Created the worktree $Worktree."
     }
-    git switch -q dev 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) { git pull -q --ff-only 2>&1 | Out-Null }
-    if ($LASTEXITCODE -ne 0) { Write-Host "    Couldn't update dev; going on from $(git branch --show-current)." }
+    if (git -C $Worktree status --porcelain) {
+        Write-Host "    Uncommitted changes in the worktree: staying on $(git -C $Worktree branch --show-current)."
+    }
+    else {
+        git -C $Worktree fetch -q origin 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { git -C $Worktree switch -q --detach origin/dev 2>&1 | Out-Null }
+        if ($LASTEXITCODE -ne 0) { Write-Host "    Couldn't update dev; going on from $(git -C $Worktree rev-parse --short HEAD)." }
+    }
+    # Its own dependencies; uv run creates the .venv by itself, the frontend needs npm.
+    if (-not (Test-Path (Join-Path $Worktree "frontend
+ode_modules"))) {
+        Push-Location (Join-Path $Worktree "frontend")
+        try { npm ci --no-audit --no-fund 2>&1 | Out-Null } finally { Pop-Location }
+    }
 }
 
 function Wait-Until([datetime]$Time, [string]$Why) {
