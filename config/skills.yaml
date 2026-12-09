@@ -95,6 +95,32 @@ skills:
     category: technology
     implies: [python, spark]
 
+  sas:
+    category: technology
+  statsmodels:
+    category: technology
+    implies: [python, statistics]
+  prophet:
+    category: technology
+    implies: [python]
+    broader: [time series forecasting]
+  stan:
+    category: technology
+    implies: [bayesian statistics]
+
+  # Web development
+  html:
+    category: technology
+  css:
+    category: technology
+  react:
+    category: technology
+    implies: [javascript]
+  node.js:
+    category: technology
+    synonyms: [nodejs, node]
+    implies: [javascript]
+
   # Data platforms and tools
   spark:
     category: technology
@@ -245,6 +271,36 @@ skills:
   demand forecasting:
     category: method
     broader: [time series forecasting]
+  survival analysis:
+    category: method
+    implies: [statistics]
+  randomised controlled trials:
+    category: method
+    synonyms: [randomized controlled trials, randomised controlled trial, rcts, rct]
+    broader: [causal inference]
+  sequential testing:
+    category: method
+    broader: [a/b testing]
+  mixed models:
+    category: method
+    synonyms: [mixed effects models, multilevel models, hierarchical linear models]
+    implies: [statistics]
+  sarima:
+    category: method
+    broader: [time series forecasting]
+  cuped:
+    category: method
+    broader: [a/b testing]
+  promotion analysis:
+    category: method
+    synonyms: [promotional analysis, promo analysis]
+    broader: [retail analytics]
+  accessibility:
+    category: method
+    synonyms: [web accessibility, a11y]
+  design systems:
+    category: method
+    synonyms: [design system]
   data modelling:
     category: method
     synonyms: [data modeling]
@@ -259,6 +315,12 @@ skills:
   # Domains
   retail analytics:
     category: domain
+  e-commerce:
+    category: domain
+    synonyms: [ecommerce, e commerce]
+  grocery retail:
+    category: domain
+    broader: [retail analytics]
   medical physics:
     category: domain
   radiotherapy planning:
@@ -279,6 +341,13 @@ skills:
   code review:
     category: method
     synonyms: [code reviews]
+
+  teaching:
+    category: soft_skill
+    synonyms: [teaching and training]
+  supplier negotiation:
+    category: soft_skill
+    synonyms: [supplier negotiations, vendor negotiation]
 
   # Certifications and licences. Levels of one certificate are synonyms; different
   # certificates are separate entries under their vendor's umbrella entry.
@@ -375,6 +444,9 @@ skills:
   danish:
     category: language
     synonyms: [dansk]
+  polish:
+    category: language
+    synonyms: [polski]
   swedish:
     category: language
     synonyms: [svenska]
