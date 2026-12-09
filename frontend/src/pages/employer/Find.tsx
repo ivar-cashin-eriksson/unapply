@@ -1,6 +1,6 @@
 import { Eye, Loader2, Mail, Phone, Search, UserSearch } from 'lucide-react'
 import { useId, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { AchievementList } from '@/components/AchievementList'
@@ -53,9 +53,42 @@ interface Asked {
   ranked: boolean
 }
 
+/** Read the search in the address. Ranking is only asked for by a click, so it isn't read here. */
+function queryFrom(params: URLSearchParams): SearchQuery {
+  const query: SearchQuery = {}
+  const q = params.get('q')?.trim()
+  const skill = params.get('skill')?.trim()
+  const location = params.get('location')?.trim()
+  const level = Number(params.get('level'))
+  const mode = params.get('mode')
+  if (q) query.q = q
+  if (skill) {
+    query.skill = skill
+    if (LEVELS.some((l) => l.value === level)) query.min_level = level as SkillLevel
+  }
+  if (location) query.location = location
+  if (WORK_MODES.some((m) => m.value === mode)) query.work_mode = mode as WorkMode
+  return query
+}
+
 function FindPage() {
   const { name, summary } = useJob()
-  const [asked, setAsked] = useState<Asked>({ query: {}, ranked: false })
+  const [params, setParams] = useSearchParams()
+  // Ranking stores matches, so a loaded address only fills the checkbox; the search is ranked after a click.
+  const [ranked, setRanked] = useState(false)
+  const asked: Asked = { query: queryFrom(params), ranked }
+  function search(next: Asked) {
+    const p = new URLSearchParams()
+    const { q, skill, min_level, location, work_mode } = next.query
+    if (q) p.set('q', q)
+    if (skill) p.set('skill', skill)
+    if (min_level) p.set('level', String(min_level))
+    if (location) p.set('location', location)
+    if (work_mode) p.set('mode', work_mode)
+    if (next.ranked) p.set('rank', '1')
+    setParams(p)
+    setRanked(next.ranked)
+  }
   const loaded = useResource(
     () => api.search(name, asked.query, asked.ranked),
     `${name}:${JSON.stringify(asked)}`,
@@ -72,7 +105,7 @@ function FindPage() {
           those you revealed stay open.
         </p>
       ) : (
-        <SearchForm onSearch={setAsked} />
+        <SearchForm onSearch={search} initial={params} />
       )}
       {loaded.data ? (
         <Results data={loaded.data} reload={loaded.reload} />
@@ -85,13 +118,13 @@ function FindPage() {
   )
 }
 
-function SearchForm({ onSearch }: { onSearch: (asked: Asked) => void }) {
-  const [q, setQ] = useState('')
-  const [skill, setSkill] = useState('')
-  const [level, setLevel] = useState('')
-  const [location, setLocation] = useState('')
-  const [mode, setMode] = useState('')
-  const [ranked, setRanked] = useState(false)
+function SearchForm({ onSearch, initial }: { onSearch: (asked: Asked) => void; initial: URLSearchParams }) {
+  const [q, setQ] = useState(initial.get('q') ?? '')
+  const [skill, setSkill] = useState(initial.get('skill') ?? '')
+  const [level, setLevel] = useState(initial.get('level') ?? '')
+  const [location, setLocation] = useState(initial.get('location') ?? '')
+  const [mode, setMode] = useState(initial.get('mode') ?? '')
+  const [ranked, setRanked] = useState(initial.get('rank') === '1')
   const rankId = useId()
 
   function submit(e: FormEvent) {
