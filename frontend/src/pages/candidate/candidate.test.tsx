@@ -759,6 +759,30 @@ describe('profile', () => {
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
   })
 
+  it('shows the track record items of each role, with a link to edit them', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    const base = profile()
+    vi.spyOn(api, 'profile').mockResolvedValue(
+      profile({
+        experiences: [
+          { ...base.experiences[0], track_record: ['people management', 'budget ownership'] },
+          { ...base.experiences[0], id: 'exp-2', title: 'Analyst', organisation: 'Bank', kind: 'work', track_record: [] },
+        ],
+      }),
+    )
+    renderApp('/candidates/john-doe/profile')
+
+    const items = await screen.findByRole('group', { name: 'Track record of Data Scientist' })
+    expect(within(items).getByText('people management')).toBeInTheDocument()
+    expect(within(items).getByText('budget ownership')).toBeInTheDocument()
+    expect(within(items).getByRole('link', { name: 'Edit the track record of Data Scientist' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('tab=experience'),
+    )
+    // A role without items shows no track record.
+    expect(screen.queryByRole('group', { name: 'Track record of Analyst' })).toBeNull()
+  })
+
   it('sums the profile up in numbers and charts the level by area', async () => {
     vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
     vi.spyOn(api, 'profile').mockResolvedValue(profile())

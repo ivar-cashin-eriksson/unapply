@@ -65,6 +65,8 @@ export interface Experience {
   evidence_ids: string[]
   /** Told from the title and organisation; not stored. */
   kind: ExperienceKind
+  /** What the role shows they have done, such as "people management"; the candidate's own items only. */
+  track_record?: string[]
 }
 
 /** An award or a certification (`unapply.schemas.AchievementKind`). */
