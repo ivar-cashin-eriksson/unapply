@@ -51,6 +51,16 @@ describe('finding candidates', () => {
     expect(search).toHaveBeenLastCalledWith('fjord-grocery', { skill: 'python', min_level: 3 }, true)
   })
 
+  it('says a skill has no estimate rather than none, and keeps None for an own level', async () => {
+    const base = found().skills[0]
+    const owned = { ...base, skill: 'python', own_level: 4 as const, estimated_level: null }
+    const unlisted = { ...base, skill: 'sql', own_level: null, estimated_level: null }
+    open(results({ candidates: [found({ skills: [owned, unlisted] })] }))
+    const table = await screen.findByRole('table', { name: `Skills of ${found().alias}` })
+    expect(within(table).getAllByText('Not estimated')).toHaveLength(2)
+    expect(within(table).getByText('None')).toBeInTheDocument()
+  })
+
   it('reveals a candidate', async () => {
     const { user } = open(results())
     const reveal = vi.spyOn(api, 'reveal').mockResolvedValue(revealed().progress)

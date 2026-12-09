@@ -310,7 +310,7 @@ function FoundCard({
                       <LevelChip level={s.own_level} none="None" />
                     </td>
                     <td>
-                      <LevelChip level={s.estimated_level} none="None" />
+                      <LevelChip level={s.estimated_level} none="Not estimated" />
                     </td>
                   </tr>
                 ))}
