@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 
-import { CategoryDot, CategoryHeading, SkillBadge } from '@/components/CategoryColour'
+import { CategoryDot, CategoryHeading, CategoryKey, SkillBadge } from '@/components/CategoryColour'
 import { categoryBorder, categoryColour } from '@/lib/categoryColour'
 import { CATEGORIES } from '@/lib/format'
 
@@ -27,5 +27,18 @@ describe('category colours', () => {
     const badge = screen.getByText('sql')
     expect(badge).toHaveAttribute('title', 'Technology')
     expect(badge.querySelector('[data-category="technology"]')).not.toBeNull()
+  })
+})
+
+describe('CategoryKey', () => {
+  it('lists each present category once, in fixed order, Other last', () => {
+    render(<CategoryKey categories={[null, 'method', 'technology', 'method']} />)
+    const items = screen.getAllByRole('listitem').map((li) => li.textContent)
+    expect(items).toEqual(['Technology', 'Method', 'Other'])
+  })
+
+  it('renders nothing without categories', () => {
+    const { container } = render(<CategoryKey categories={[]} />)
+    expect(container).toBeEmptyDOMElement()
   })
 })
