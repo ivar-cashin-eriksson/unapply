@@ -208,7 +208,7 @@ Requests to `/api` go to the API at `UNAPPLY_API_URL` (by default
 | `npm run lint` | Lint (oxlint) |
 | `npm run build` | Type-check and build into `dist/` |
 | `npm test` | Component tests (Vitest, Testing Library) |
-| `npm run e2e` | The demos end to end in Chromium (Playwright). Starts the API and the dev server on ports 8766 and 5174 with an empty data folder in the temporary folder, stops them afterwards, and saves screenshots in `e2e/screenshots/`. Needs `npx playwright install chromium` once |
+| `npm run e2e` | The demos end to end in Chromium (Playwright). Starts the API and the dev server on ports 8766 and 5174 with an empty data folder in the temporary folder, stops them afterwards, and saves screenshots in `e2e/screenshots/`. Needs `uv sync` and `npx playwright install chromium` once; the API starts with `uv run --no-sync`, so a running `unapply api` doesn't block it |
 
 Screenshots of the demos are in [docs/screenshots/](docs/screenshots/).
 

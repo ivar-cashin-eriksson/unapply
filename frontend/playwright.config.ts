@@ -42,7 +42,10 @@ export default defineConfig({
   webServer: [
     {
       name: 'API',
-      command: `uv run unapply api --port ${API_PORT}`,
+      // --no-sync: don't re-install the package, which on Windows fails while another
+      // `unapply api` from this checkout is running (it holds unapply.exe). The
+      // environment must already be synced (`uv sync`).
+      command: `uv run --no-sync unapply api --port ${API_PORT}`,
       cwd: '..',
       url: `http://127.0.0.1:${API_PORT}/health`,
       env: {
