@@ -26,6 +26,7 @@ from unapply.schemas import (
     DatePrecision,
     Evidence,
     Experience,
+    ExperienceKind,
     PersonalKind,
     PersonalNote,
     Preferences,
@@ -63,7 +64,15 @@ class ExtractedExperience(BaseModel):
     )
     skills: list[str] = Field(description="Names of skills used in this role.")
     evidence: list[ExtractedQuote]
-    # A default, so answers recorded before track records still replay.
+    # Defaults, so answers recorded before these fields still replay.
+    kind: ExperienceKind | None = Field(
+        default=None,
+        description=(
+            "'work' for a job or engagement (a paid student job is work), "
+            "'education' for a degree, course or thesis, 'project' for a personal "
+            "or open-source project. Null if the material doesn't say."
+        ),
+    )
     track_record: list[str] = Field(
         default_factory=list,
         description=(
@@ -308,6 +317,7 @@ def build_profile(
                 skills=sorted({canonical_skill(s) for s in x.skills}),
                 evidence_ids=[e.id for e in ev],
                 track_record=canonical_items(x.track_record),
+                kind=x.kind,
             )
         )
 

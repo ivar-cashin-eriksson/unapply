@@ -9,7 +9,10 @@ The material is in `<source>` elements, each with an `id` such as `S1`.
 
 - **Experiences:** jobs, consulting engagements, research positions, significant
   projects (including personal and open-source projects) and education. One entry per
-  role; put the most important things the candidate did in `summary`. In
+  role. Set `kind` from the section heading and content: `work` for a job or
+  engagement (a paid student job is work), `education` for a degree, course or thesis
+  (a thesis belongs to its education entry), `project` for a personal or open-source
+  project; leave it null if unclear. Put the most important things the candidate did in `summary`. In
   `track_record`, list what that role's own quotes show the candidate has done or the
   industry it was in: "people management", "hiring", "mentoring", "product ownership",
   "on-call", "client-facing", "budget responsibility", "project management",

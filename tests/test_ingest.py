@@ -530,3 +530,35 @@ def test_ingest_command_excludes_and_reports_skipped_files(tmp_path, capsys):
         "notes.md",
         "projects.yaml",
     ]
+
+
+def test_experience_kind_comes_from_the_answer_and_stays_null_when_missing():
+    def exp(kind):
+        return ExtractedExperience(
+            title="Senior Data Engineer",
+            organisation="Acme Corp",
+            start="2021",
+            end=None,
+            summary="Data pipelines.",
+            skills=[],
+            evidence=[_q("senior data engineer, acme corp   2021-now")],
+            kind=kind,
+        )
+
+    [x] = build_profile(_answer([exp("education")]), [_doc()]).profile.experiences
+    assert x.kind == "education"
+    [y] = build_profile(_answer([exp(None)]), [_doc()]).profile.experiences
+    assert y.kind is None
+    # Answers recorded before `kind` existed have no such key.
+    old = ExtractedExperience.model_validate(
+        {
+            "title": "t",
+            "organisation": "o",
+            "start": None,
+            "end": None,
+            "summary": "s",
+            "skills": [],
+            "evidence": [],
+        }
+    )
+    assert old.kind is None
