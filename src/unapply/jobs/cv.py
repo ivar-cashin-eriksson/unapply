@@ -10,7 +10,8 @@ Two drafts, both Markdown the candidate edits before sending:
   titles, dates and the other facts are written from the profile, not by the model.
   Every bullet must cite the candidate's quotes, or it is dropped.
 
-Neither lists skill levels, estimated or the candidate's own: skills are named only.
+Skills are named only by default. With `levels`, the candidate's own level names go
+after the skills that have one ("python (Advanced)"); estimated levels are never listed.
 Contact details are added here and never sent to a model.
 """
 
@@ -93,7 +94,7 @@ class ModelCV(BaseModel):
     )
 
 
-def draft_cv(profile: Profile, contact: Contact) -> CVDraft:
+def draft_cv(profile: Profile, contact: Contact, levels: bool = False) -> CVDraft:
     """Fill the plain CV template from a profile.
 
     Parameters
@@ -102,6 +103,8 @@ def draft_cv(profile: Profile, contact: Contact) -> CVDraft:
         The candidate's reviewed profile.
     contact : Contact
         Their name and contact details, for the top of the CV.
+    levels : bool, optional
+        Add the candidate's own level to the skills that have one.
 
     Returns
     -------
@@ -111,7 +114,7 @@ def draft_cv(profile: Profile, contact: Contact) -> CVDraft:
     bullets = {x.id: [x.summary] for x in profile.experiences if x.summary.strip()}
     skills = [s.name for s in profile.skills]
     return CVDraft(
-        markdown=_render(profile, contact, profile.headline, bullets, skills)
+        markdown=_render(profile, contact, profile.headline, bullets, skills, levels)
     )
 
 
@@ -121,6 +124,7 @@ def tailor_cv(
     ad: str,
     llm: StructuredLLM,
     names: list[str] | None = None,
+    levels: bool = False,
 ) -> CVDraft:
     """Draft a CV suited to a job ad, with one model call.
 
@@ -136,6 +140,9 @@ def tailor_cv(
         The model, or a replay of its answer.
     names : list of str or None, optional
         More names to remove from everything sent, such as a GitHub username.
+    levels : bool, optional
+        Add the candidate's own level to the skills that have one, after the model
+        has answered; the prompt is the same either way.
 
     Returns
     -------
@@ -152,7 +159,7 @@ def tailor_cv(
     answer = llm.parse(
         system=system.read_text(encoding="utf-8"), prompt=prompt, output_type=ModelCV
     )
-    return _checked(profile, contact, answer, llm.model)
+    return _checked(profile, contact, answer, llm.model, levels)
 
 
 def render_cv_prompt(profile: Profile, ad: str, names: list[str] | None = None) -> str:
@@ -230,7 +237,11 @@ def _labels(profile: Profile) -> dict[UUID, str]:
 
 
 def _checked(
-    profile: Profile, contact: Contact, answer: ModelCV, model: str
+    profile: Profile,
+    contact: Contact,
+    answer: ModelCV,
+    model: str,
+    levels: bool = False,
 ) -> CVDraft:
     """Keep what in the model's answer rests on the profile, and render it."""
     ids = {label: i for i, label in _labels(profile).items()}
@@ -268,7 +279,7 @@ def _checked(
     skills = list(dict.fromkeys([*ordered, *own.values()]))
     summary = answer.summary.strip() or profile.headline
     return CVDraft(
-        markdown=_render(profile, contact, summary, bullets, skills),
+        markdown=_render(profile, contact, summary, bullets, skills, levels),
         model=model,
         problems=problems,
     )
@@ -280,8 +291,15 @@ def _render(
     summary: str,
     bullets: dict[UUID, list[str]],
     skills: list[str],
+    levels: bool = False,
 ) -> str:
     """Write the CV; texts are put on one line, so they can't add headings."""
+    own = {s.name: s.self_level for s in profile.skills} if levels else {}
+
+    def named(skill: str) -> str:
+        level = own.get(skill)
+        return skill if level is None else f"{skill} ({level.name.title()})"
+
     blocks = [f"# {_line(contact.name)}"]
     details = " · ".join(_line(d) for d in (contact.email, contact.phone) if d)
     if details:
@@ -303,9 +321,10 @@ def _render(
         ("Languages", [s for s in skills if s in languages]),
     ):
         if listed:
+            texts = [named(s) for s in listed]
             if heading == "Languages":
-                listed = [s.title() for s in listed]
-            blocks += [f"## {heading}", ", ".join(_line(s) for s in listed)]
+                texts = [t.title() for t in texts]
+            blocks += [f"## {heading}", ", ".join(_line(t) for t in texts)]
     for kind, heading in (
         (AchievementKind.CERTIFICATION, "Certifications"),
         (AchievementKind.AWARD, "Awards"),

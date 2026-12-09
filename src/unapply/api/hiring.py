@@ -244,11 +244,13 @@ def cv_draft(
     job: str,
     ctx: Ctx,
     tailored: bool = False,
+    levels: bool = False,
     allow_api: AllowAPI = False,
 ) -> CVDraft:
     """Draft a CV, in Markdown, for a job whose employer asked you to apply.
 
-    From your reviewed profile, with your skills by name only. With `tailored`, a
+    From your reviewed profile, with your skills by name only, or with `levels`, your own level names after them
+    (never estimates). With `tailored`, a
     model writes it to suit the job ad: a paid call, refused (403) unless allowed,
     except for the demo candidates' recorded drafts. Refused (409) if the employer
     hasn't asked, or you already answered. Nothing is stored.
@@ -265,7 +267,7 @@ def cv_draft(
         )
     profile = ctx.repo.profile(name)
     if not tailored:
-        return draft_cv(profile, contact(ctx, name))
+        return draft_cv(profile, contact(ctx, name), levels)
     listing = find_listing(ctx.repo, job)
     ad = listing.ad if listing else ""
     if not ad:
@@ -273,7 +275,7 @@ def cv_draft(
     settings = ctx.repo.settings(name)
     llm = _cv_model(ctx, settings, ad, allow_api)
     names = [settings["github"]] if settings.get("github") else []
-    return tailor_cv(profile, contact(ctx, name), ad, llm, names)
+    return tailor_cv(profile, contact(ctx, name), ad, llm, names, levels)
 
 
 def _cv_model(
