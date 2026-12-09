@@ -6,10 +6,12 @@ import { toast } from 'sonner'
 import { AchievementList } from '@/components/AchievementList'
 import { CandidateAvatar } from '@/components/CandidateAvatar'
 import { SkillName } from '@/components/CategoryColour'
+import { ChosenSkills } from '@/components/ChosenSkills'
 import { Field } from '@/components/fields'
 import { LevelChip } from '@/components/LevelChips'
 import { MessageThread, UnreadBadge } from '@/components/MessageThread'
 import { PersonalNoteList } from '@/components/PersonalNoteList'
+import { SkillSearch } from '@/components/SkillSearch'
 import { TrackRecordTable } from '@/components/TrackRecordTable'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
@@ -22,6 +24,7 @@ import { Label } from '@/components/ui/label'
 import { api, describeError } from '@/lib/api'
 import { LEVELS, WORK_MODES } from '@/lib/format'
 import type { FoundCandidate, SearchQuery, SearchResults, SkillLevel, WorkMode } from '@/lib/types'
+import { skillOptions } from '@/lib/skillSearch'
 import { useResource } from '@/lib/useResource'
 import { useJob } from '@/pages/employer/context'
 
@@ -93,6 +96,7 @@ function SearchForm({ onSearch }: { onSearch: (asked: Asked) => void }) {
   const [mode, setMode] = useState('')
   const [ranked, setRanked] = useState(false)
   const rankId = useId()
+  const options = skillOptions(useResource(() => api.skills(), 'skills').data ?? [])
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -111,9 +115,18 @@ function SearchForm({ onSearch }: { onSearch: (asked: Asked) => void }) {
         <Field label="Words">
           {(id) => <Input id={id} value={q} placeholder="Skills or role titles" onChange={(e) => setQ(e.target.value)} />}
         </Field>
-        <Field label="Skill">
-          {(id) => <Input id={id} value={skill} placeholder="python" onChange={(e) => setSkill(e.target.value)} />}
-        </Field>
+        <div className="space-y-1.5">
+          <SkillSearch
+            label="Skill"
+            skills={options.names.filter((n) => n !== skill)}
+            categories={options.categories}
+            aliases={options.aliases}
+            allowNew
+            placeholder="python"
+            onPick={setSkill}
+          />
+          <ChosenSkills skills={skill ? [skill] : []} onRemove={() => setSkill('')} />
+        </div>
         <Field label="Own level at least">
           {(id) => (
             <select id={id} className={SELECT} value={level} onChange={(e) => setLevel(e.target.value)}>

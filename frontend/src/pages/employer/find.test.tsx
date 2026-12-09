@@ -35,6 +35,10 @@ function results(patch: Partial<SearchResults> = {}): SearchResults {
 
 function open(data: SearchResults) {
   vi.spyOn(api, 'job').mockResolvedValue(job({ approved: true, history: ['extracted', 'rubric'] }))
+  vi.spyOn(api, 'skills').mockResolvedValue([
+    { name: 'python', category: 'technology', synonyms: [] },
+    { name: 'pytorch', category: 'technology', synonyms: ['torch'] },
+  ])
   const search = vi.spyOn(api, 'search').mockResolvedValue(data)
   return { search, ...renderApp('/jobs/fjord-grocery/find') }
 }
@@ -44,11 +48,24 @@ describe('finding candidates', () => {
     const { search, user } = open(results())
     expect(await screen.findByRole('heading', { name: '1 found' })).toBeInTheDocument()
     expect(search).toHaveBeenLastCalledWith('fjord-grocery', {}, false)
-    await user.type(screen.getByLabelText('Skill'), 'python')
+    await user.type(screen.getByLabelText('Skill'), 'pyth')
+    await user.click(await screen.findByRole('option', { name: /^python/ }))
     await user.selectOptions(screen.getByLabelText('Own level at least'), '3')
     await user.click(screen.getByRole('checkbox', { name: 'Rank against the rubric' }))
     await user.click(screen.getByRole('button', { name: 'Search' }))
     expect(search).toHaveBeenLastCalledWith('fjord-grocery', { skill: 'python', min_level: 3 }, true)
+  })
+
+  it('suggests known skills and lets the chosen one be removed', async () => {
+    const { search, user } = open(results())
+    await screen.findByRole('heading', { name: '1 found' })
+    await user.type(screen.getByLabelText('Skill'), 'torch')
+    await user.click(await screen.findByRole('option', { name: /^pytorch/ }))
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    expect(search).toHaveBeenLastCalledWith('fjord-grocery', { skill: 'pytorch' }, false)
+    await user.click(screen.getByRole('button', { name: 'Remove pytorch' }))
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+    expect(search).toHaveBeenLastCalledWith('fjord-grocery', {}, false)
   })
 
   it('reveals a candidate', async () => {

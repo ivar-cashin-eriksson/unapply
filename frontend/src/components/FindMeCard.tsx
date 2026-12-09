@@ -2,7 +2,9 @@ import { Loader2, Save, UserSearch } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { toast } from 'sonner'
 
+import { ChosenSkills } from '@/components/ChosenSkills'
 import { Field, ListInput, WorkModes } from '@/components/fields'
+import { SkillSearch } from '@/components/SkillSearch'
 import { ErrorAlert, Loading } from '@/components/states'
 import { WhyDisabled } from '@/components/WhyDisabled'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { day, SENIORITIES } from '@/lib/format'
 import type { Discoverability, DiscoveryCriteria, Seniority } from '@/lib/types'
+import { skillOptions } from '@/lib/skillSearch'
 import { useResource } from '@/lib/useResource'
 
 interface Props {
@@ -68,6 +71,7 @@ function FindMeForm({
 }: Props & { saved: Discoverability; onSaved: (d: Discoverability) => void }) {
   const [form, setForm] = useState(() => criteriaOf(saved))
   const [busy, setBusy] = useState(false)
+  const options = skillOptions(useResource(() => api.skills(), 'skills').data ?? [])
   const [error, setError] = useState<unknown>(null)
   const ids = useId()
   const dirty = JSON.stringify(form) !== JSON.stringify(criteriaOf(saved))
@@ -121,9 +125,21 @@ function FindMeForm({
         <Field label="Locations" hint="Separated by commas. Remote jobs always count.">
           {(id) => <ListInput id={id} value={form.locations} onChange={(locations) => change({ locations })} />}
         </Field>
-        <Field label="Skills" hint="The ad names at least one of these.">
-          {(id) => <ListInput id={id} value={form.skills} onChange={(skills) => change({ skills })} />}
-        </Field>
+        <div className="space-y-1.5">
+          <SkillSearch
+            label="Skills"
+            skills={options.names.filter((n) => !form.skills.includes(n))}
+            categories={options.categories}
+            aliases={options.aliases}
+            allowNew
+            onPick={(s) => change({ skills: [...form.skills, s] })}
+          />
+          <p className="text-xs text-muted-foreground">The ad names at least one of these.</p>
+          <ChosenSkills
+            skills={form.skills}
+            onRemove={(s) => change({ skills: form.skills.filter((k) => k !== s) })}
+          />
+        </div>
         <Field label="Words in the job title" hint="The title has at least one of these.">
           {(id) => <ListInput id={id} value={form.title_words} onChange={(title_words) => change({ title_words })} />}
         </Field>
