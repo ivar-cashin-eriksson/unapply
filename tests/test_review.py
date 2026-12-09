@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from unapply.matching.filters import experience_kind
 from unapply.review import (
@@ -243,6 +244,32 @@ def test_invalid_achievements_are_refused(profile, rows, message):
 
     with pytest.raises(ReviewError, match=message):
         apply_review_sheet(profile, _edit(export_review_sheet(profile), change))
+
+
+def test_an_edited_achievement_is_validated_before_it_is_saved(profile, monkeypatch):
+    # No rule on an award can fail yet, so the check is seen through a stand-in that refuses.
+    added = apply_review_sheet(
+        profile,
+        _edit(
+            export_review_sheet(profile),
+            lambda d: d.update(achievements=[{"kind": "award", "name": "Hackathon"}]),
+        ),
+    )
+    sheet = export_review_sheet(added)
+    checked = []
+
+    def refuse(**fields):
+        checked.append(fields["name"])
+        raise ValidationError.from_exception_data("Achievement", [])
+
+    monkeypatch.setattr("unapply.review.Achievement", refuse)
+
+    def edit(d):
+        d["achievements"][0]["name"] = "Hackathon winner"
+
+    with pytest.raises(ReviewError, match="Hackathon winner is not valid"):
+        apply_review_sheet(added, _edit(sheet, edit))
+    assert checked == ["Hackathon winner"]
 
 
 def test_personal_notes_are_added_edited_removed_and_round_trip(profile):

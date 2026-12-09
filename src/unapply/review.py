@@ -565,6 +565,12 @@ def _achievements(
             "received_precision": precision,
             "description": row.description.strip(),
         }
+        # model_copy doesn't validate, so check the merged entry here, before any document is attached.
+        base = known[row.id].model_dump() if row.id else {}
+        try:
+            Achievement(**(base | fields))
+        except ValidationError:
+            raise ReviewError(f"{name} is not valid") from None
         have = known[row.id].evidence_ids if row.id else []
         fields["evidence_ids"] = have + attach(row.documents, have)
         if row.id:
