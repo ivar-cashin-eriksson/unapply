@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
 
@@ -293,20 +294,35 @@ def unknown_skills(usage: Usage, taxonomy: Taxonomy) -> list[dict[str, Any]]:
     Returns
     -------
     list of dict
-        `skill`, `candidates` and `criteria` counts and `categories` (those profiles
-        give it, comma-separated, or ""), the most used first.
+        `skill`, `candidates` and `criteria` counts, `categories` (those profiles
+        give it, comma-separated, or "") and `similar` (up to three known skills it
+        may be a synonym of, comma-separated, or ""), the most used first.
     """
+    spellings: dict[str, str] = {}
+    for known in taxonomy.skills:
+        for spelling in (known.name, *known.synonyms):
+            spellings.setdefault(normalise_skill_name(spelling), known.name)
     rows = [
         {
             "skill": normalise_skill_name(name),
             "candidates": usage.candidates.get(name, 0),
             "criteria": usage.criteria.get(name, 0),
             "categories": ", ".join(usage.categories.get(name, [])),
+            "similar": ", ".join(_similar(normalise_skill_name(name), spellings)),
         }
         for name in usage.candidates.keys() | usage.criteria.keys()
         if taxonomy.get(name) is None
     ]
     return sorted(rows, key=lambda r: (-(r["candidates"] + r["criteria"]), r["skill"]))
+
+
+def _similar(name: str, spellings: dict[str, str]) -> list[str]:
+    """Return up to three known skills whose name or synonym is close to `name`."""
+    found: list[str] = []
+    for spelling in get_close_matches(name, list(spellings), n=6, cutoff=0.8):
+        if spellings[spelling] not in found:
+            found.append(spellings[spelling])
+    return found[:3]
 
 
 def open_read_only(url: str | None = None) -> Repository:
