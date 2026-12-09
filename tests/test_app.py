@@ -250,6 +250,7 @@ def test_the_developer_side_shows_a_seeded_database_without_writing():
     with TestClient(create_app(repo)) as client:
         job = client.post("/demos/shortlist").json()["name"]
         assert client.post(f"/jobs/{job}/match").is_success
+        assert client.get(f"/jobs/{job}/ranking").is_success
     before = devtools.table_counts(repo.engine)
 
     at = open_developer()
@@ -267,6 +268,19 @@ def test_the_developer_side_shows_a_seeded_database_without_writing():
         at.selectbox(key=key).set_value(value).run()
         assert not at.exception, [e.message for e in at.exception]
         assert at.dataframe
+
+    developer(at, "Jobs")
+    at.selectbox(key="dev_job").set_value(job).run()
+    assert "Check rankings" in [s.value for s in at.subheader]
+    checks = devtools.ranking_checks(repo.audit_log(repo.job(job).id))
+    assert checks
+    assert {c["result"] for c in checks} == {"reproduced"}
+    tampered = repo.audit_log(repo.job(job).id)
+    entry = next(e for e in tampered if e.payload.get("ranking"))
+    entry.payload["ranking"][0]["total"] += 1
+    (row,) = devtools.ranking_checks([entry])
+    assert row["result"] == "NOT REPRODUCED"
+    assert "ranking again gives" in row["problems"]
 
     assert devtools.table_counts(repo.engine) == before
     repo.engine.dispose()

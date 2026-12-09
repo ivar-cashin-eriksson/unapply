@@ -21,6 +21,7 @@ from sqlalchemy.engine import make_url
 from unapply.db.engine import database_url, make_engine
 from unapply.db.models import Base
 from unapply.db.repository import Repository
+from unapply.matching.audit import AuditEntry, AuditKind, check_ranking
 from unapply.schemas import SkillCategory
 from unapply.taxonomy import Taxonomy, normalise_skill_name
 
@@ -276,6 +277,42 @@ def skill_usage(repo: Repository, taxonomy: Taxonomy) -> Usage:
         criteria=dict(criteria),
         categories={name: sorted(found) for name, found in categories.items()},
     )
+
+
+def ranking_checks(log: Iterable[AuditEntry]) -> list[dict[str, Any]]:
+    """Check each ranking in a job's audit log, without writing anything.
+
+    Parameters
+    ----------
+    log : iterable of AuditEntry
+        The job's audit log.
+
+    Returns
+    -------
+    list of dict
+        One row per ranking entry: "id", "when", "scorer", "model",
+        "rubric version", "candidates", "result" ("reproduced" or "NOT
+        REPRODUCED") and "problems" (what `check_ranking` found, joined).
+    """
+    entries = list(log)
+    rows = []
+    for e in entries:
+        if e.kind is not AuditKind.RANKING:
+            continue
+        problems = check_ranking(e, entries)
+        rows.append(
+            {
+                "id": e.id,
+                "when": e.recorded_at,
+                "scorer": e.scorer,
+                "model": e.model,
+                "rubric version": e.rubric_version,
+                "candidates": len(e.payload["ranking"]),
+                "result": "NOT REPRODUCED" if problems else "reproduced",
+                "problems": "; ".join(problems),
+            }
+        )
+    return rows
 
 
 def unknown_skills(usage: Usage, taxonomy: Taxonomy) -> list[dict[str, Any]]:

@@ -173,3 +173,20 @@ def test_a_missing_database_is_not_created(tmp_path):
     path.touch()
     with pytest.raises(devtools.DatabaseUnavailable, match="out of date"):
         devtools.open_read_only(database_url())
+
+
+def test_ranking_checks_skip_entries_that_are_not_rankings():
+    from uuid import uuid4
+
+    from unapply.matching.audit import AuditEntry, AuditKind
+
+    decline = AuditEntry(
+        kind=AuditKind.DECLINE,
+        job_id=uuid4(),
+        rubric_version=1,
+        rubric_hash="x",
+        scorer="employer",
+        model="none",
+        payload={},
+    )
+    assert devtools.ranking_checks([decline]) == []
