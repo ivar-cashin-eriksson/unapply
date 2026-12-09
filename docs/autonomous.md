@@ -5,6 +5,17 @@ Tasks are the open GitHub issues of `ivar-cashin-eriksson/unapply`. While Ivar i
 step, following GitHub Flow: one branch and one pull request per issue, reviewed and
 merged on GitHub.
 
+Sessions don't work in the folder Ivar works in. The script gives them their own git
+worktree, `<repository>-autorun` beside the repository (`-Worktree` changes it), created
+on the first run and reused, with its own `.venv` and `frontend/node_modules`. Before each
+session it moves the worktree to the latest `origin/dev`, unless it holds uncommitted
+changes from a session that was cut off. A session starts on a detached HEAD and creates
+or checks out its issue's branch there; a branch that is checked out in the main folder
+can't be checked out in the worktree too. The end-to-end tests of the sessions use
+ports 8866 and 5274 and their own temporary folder (`UNAPPLY_E2E_API_PORT`,
+`UNAPPLY_E2E_WEB_PORT`, `UNAPPLY_E2E_DIR`), so they can't clash with Ivar's. Remove the
+worktree with `git worktree remove <path>` when the runs are over.
+
 The script, not the session, decides which issue is next and which model works on it.
 A session gets one issue number and does one step for it:
 
