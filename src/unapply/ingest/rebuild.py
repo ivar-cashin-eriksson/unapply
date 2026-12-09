@@ -106,6 +106,10 @@ def carry_over(
     suggested note, edited or not, has quotes and is not carried over: the new draft
     suggests from the material afresh.
 
+    A skill both profiles have keeps the candidate's level (unless the draft has one)
+    and their own statements and answers; its estimate is made again from the new
+    evidence.
+
     A kept skill keeps the candidate's level and loses its estimate. Of its evidence
     it keeps their own statements and answers, documents attached to it that are
     still in `files`, and quotes still found in `documents`. If nothing is left, it
@@ -136,7 +140,11 @@ def carry_over(
     carried = _Carrier(current, draft, documents, files)
     kept = {canonical_skill(n) for n in keep}
     have = {canonical_skill(s.name) for s in draft.skills}
-    skills = list(draft.skills)
+    own_skills = {canonical_skill(s.name): s for s in current.skills}
+    skills = [
+        _with_own(s, own_skills.get(canonical_skill(s.name)), carried)
+        for s in draft.skills
+    ]
     for s in current.skills:
         name = canonical_skill(s.name)
         if name not in kept or name in have:
@@ -200,6 +208,16 @@ class _Carrier:
             ids.append(self._add(e, source))
         return list(dict.fromkeys(ids))
 
+    def interview(self, skill: Skill) -> list[UUID]:
+        """Return the ids of the candidate's statements and answers for a skill."""
+        ids = []
+        for i in skill.evidence_ids:
+            e = self.old_evidence[i]
+            source = self.old_sources[e.source_id]
+            if source.kind == SourceKind.INTERVIEW and e.locator != ATTACHED:
+                ids.append(self._add(e, self._source(source)))
+        return ids
+
     def _found_in(self, quote: str) -> Source | None:
         wanted = normalise_quote(quote)
         return next((d.source for d, text in self.documents if wanted in text), None)
@@ -226,6 +244,15 @@ class _Carrier:
                 return other.id
         self.evidence.append(e.model_copy(update={"source_id": source.id}))
         return e.id
+
+
+def _with_own(draft: Skill, current: Skill | None, carried: _Carrier) -> Skill:
+    """Give a skill of the new draft the candidate's level, statements and answers."""
+    if current is None:
+        return draft
+    ids = list(dict.fromkeys(draft.evidence_ids + carried.interview(current)))
+    level = draft.self_level if draft.self_level is not None else current.self_level
+    return draft.model_copy(update={"self_level": level, "evidence_ids": ids})
 
 
 def _text(note: str) -> str:

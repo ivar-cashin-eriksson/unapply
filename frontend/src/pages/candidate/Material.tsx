@@ -211,7 +211,7 @@ export function Material() {
                 We read your material and draft a profile. Every claim quotes your
                 material; you check it next.
                 {summary.has_profile &&
-                  ' Building it again replaces your review and answers. Notes you wrote about yourself stay, and you choose what happens to skills the new draft lacks.'}
+                  ' Building it again makes the estimates anew. Your levels, answers and notes about yourself stay, and you choose what happens to skills the new draft lacks.'}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
