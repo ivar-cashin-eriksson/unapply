@@ -352,7 +352,7 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
 - **CV drafts** (`POST /candidates/<name>/applications/<job>/cv-draft`): once asked
   to apply, the candidate drafts a CV in Markdown from their reviewed profile
   (skills by name only), either from a plain template or, with `?tailored=true`,
-  written by a model to suit the job ad. They edit it, and it is sent with their
+  written by a model to suit the job ad. They edit it in a wide dialog with a preview (and can download it), and it is sent with their
   application as `CV.md`. The model never sees contact details, the rubric or the
   assessment. Nothing is stored. Tailoring is a paid call, except for the demo
   drafts: John Doe for Fjord Grocery and Lynfjord Power, Astrid Holm and Mikkel
