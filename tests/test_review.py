@@ -245,6 +245,17 @@ def test_invalid_achievements_are_refused(profile, rows, message):
         apply_review_sheet(profile, _edit(export_review_sheet(profile), change))
 
 
+@pytest.mark.parametrize("section", ["skills", "experiences"])
+def test_an_empty_section_round_trips(profile, section):
+    bare = profile.model_copy(update={section: []})
+    sheet = export_review_sheet(bare)
+    assert f"\n{section}:\n" in sheet
+    reviewed = apply_review_sheet(bare, sheet)
+    assert getattr(reviewed, section) == []
+    other = "skills" if section == "experiences" else "experiences"
+    assert getattr(reviewed, other) == getattr(bare, other)
+
+
 def test_personal_notes_are_added_edited_removed_and_round_trip(profile):
     def add(d):
         d["personal_notes"] = [

@@ -132,6 +132,12 @@ class _Sheet(_Strict):
     achievements: list[_AchievementRow] | None = None
     personal_notes: list[_PersonalRow] | None = None
 
+    @field_validator("experiences", "skills", mode="before")
+    @classmethod
+    def _empty_section_is_list(cls, v: list[Any] | None) -> list[Any]:
+        # An empty section is written as a bare key, which YAML reads as null.
+        return [] if v is None else v
+
 
 def export_review_sheet(profile: Profile) -> str:
     """Write a profile as a YAML review sheet for the candidate to edit.
