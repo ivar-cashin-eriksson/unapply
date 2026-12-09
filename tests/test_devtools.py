@@ -111,9 +111,30 @@ def test_usage_and_unknown_skills(filled):
             "candidates": 1,
             "criteria": 0,
             "categories": "method",
+            "similar": "",
         },
-        {"skill": "juggling", "candidates": 0, "criteria": 1, "categories": ""},
+        {
+            "skill": "juggling",
+            "candidates": 0,
+            "criteria": 1,
+            "categories": "",
+            "similar": "",
+        },
     ]
+
+
+def test_unknown_skills_suggest_the_known_skill_they_may_spell_differently():
+    usage = devtools.Usage(
+        candidates={"pytorh": 2, "tourch": 1, "juggling": 1, "deep-learning": 1},
+        criteria={},
+        categories={},
+    )
+    similar = {
+        r["skill"]: r["similar"] for r in devtools.unknown_skills(usage, TAXONOMY)
+    }
+    assert similar["pytorh"] == "pytorch"
+    assert similar["tourch"] == "pytorch"  # close to the synonym "torch"
+    assert similar["juggling"] == ""
 
 
 def test_categories_from_several_profiles_are_listed_together(filled):

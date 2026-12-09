@@ -579,6 +579,8 @@ def _taxonomy(args: argparse.Namespace) -> int:
             f"{row['skill']}  {row['candidates']} profiles, "
             f"{row['criteria']} criteria{category}"
         )
+        if row["similar"]:
+            print(f"    possibly a synonym of: {row['similar']}")
     print(
         f"\nAdd them to {taxonomy_path()} with a category, synonyms and parents, "
         "then run `unapply db init`."
