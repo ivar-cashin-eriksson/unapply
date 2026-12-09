@@ -23,7 +23,11 @@ from unapply.jobs.board import (
     count,
     skill_categories,
 )
-from unapply.matching.baseline import BASELINE_MODEL, own_and_estimated
+from unapply.matching.baseline import (
+    BASELINE_MODEL,
+    held_experience,
+    own_and_estimated,
+)
 from unapply.matching.filters import Outcome, check_hard_filters
 from unapply.matching.scoring import latest, rank
 from unapply.matching.shortlist import rubric_skills
@@ -90,6 +94,28 @@ class RubricSkillCount(BaseModel):
     related: int = 0
 
 
+class ExperienceCount(BaseModel):
+    """How many matched candidates have an experience the rubric asks for.
+
+    Parameters
+    ----------
+    experience : str
+        The track record item, as the criterion names it ("banking").
+    candidates : int
+        Candidates with a role that shows it.
+    min_years : float or None
+        The fewest years the criterion asks for, None if it sets none.
+    meeting_years : int or None
+        Of `candidates`, those with at least `min_years` of it; None if the
+        criterion sets no minimum.
+    """
+
+    experience: str
+    candidates: int = 0
+    min_years: float | None = None
+    meeting_years: int | None = None
+
+
 class SkillCount(BaseModel):
     """How many matched candidates have a skill.
 
@@ -132,6 +158,8 @@ class Overview(BaseModel):
         The baseline on the estimated levels only.
     rubric_skills : list of RubricSkillCount
         The rubric's skills, in rubric order.
+    experiences : list of ExperienceCount
+        The experiences the rubric asks for, in rubric order.
     other_skills : list of SkillCount
         The skills outside the rubric most candidates have, most common first.
     counts : ListingCounts
@@ -154,6 +182,7 @@ class Overview(BaseModel):
     own: Distribution
     estimated: Distribution
     rubric_skills: list[RubricSkillCount]
+    experiences: list[ExperienceCount] = Field(default_factory=list)
     other_skills: list[SkillCount]
     counts: ListingCounts
     vacancies: int
@@ -266,6 +295,15 @@ def job_overview(
     totals, own, estimated = [], [], []
     passed = 0
     skill_sets: list[set[str]] = []
+    wanted_experience = [c for c in rubric.criteria if c.experience]
+    experience_counts = [
+        ExperienceCount(
+            experience=c.experience or "",
+            min_years=c.min_years or None,
+            meeting_years=0 if c.min_years else None,
+        )
+        for c in wanted_experience
+    ]
     for r in ranked:
         totals.append(r.total)
         passed += r.match.passed_hard_filters
@@ -284,6 +322,13 @@ def job_overview(
         own.append(o)
         estimated.append(e)
         skill_sets.append({taxonomy.canonical(s.name) for s in profile.skills})
+        for c, e in zip(wanted_experience, experience_counts, strict=True):
+            found = held_experience(profile, c.experience or "", today)
+            if not found.roles:
+                continue
+            e.candidates += 1
+            if c.min_years and (found.years or 0.0) >= c.min_years:
+                e.meeting_years = (e.meeting_years or 0) + 1
 
     wanted = rubric_skills(rubric, taxonomy)
     rubric_counts = []
@@ -313,6 +358,7 @@ def job_overview(
         own=distribution(own),
         estimated=distribution(estimated),
         rubric_skills=rubric_counts,
+        experiences=experience_counts,
         other_skills=[SkillCount(skill=s, candidates=n) for s, n in common],
         counts=counts,
         vacancies=job.vacancies,

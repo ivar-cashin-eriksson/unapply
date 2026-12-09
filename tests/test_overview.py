@@ -16,6 +16,7 @@ from unapply.api.app import create_app
 from unapply.db.engine import database_url, init_db
 from unapply.db.repository import Repository
 from unapply.matching import check_hard_filters, own_and_estimated
+from unapply.matching.baseline import held_experience
 from unapply.matching.overview import BINS, distribution, job_overview
 from unapply.matching.shortlist import identities, rubric_skills
 from unapply.taxonomy import default_taxonomy
@@ -148,6 +149,34 @@ def test_the_pool_in_aggregate(client, repo):
     others = [s["candidates"] for s in o["other_skills"]]
     assert others == sorted(others, reverse=True) and len(others) <= 10
     assert not {s["skill"] for s in o["other_skills"]} & set(rubric_skills(rubric))
+
+
+def test_experience_criteria_are_counted(client, repo):
+    job = shortlist_demo(client)
+    ok(client.post(f"/jobs/{job}/match"))
+    o = ok(client.get(f"/jobs/{job}/overview"))
+    rubric = repo.job(job).rubric
+    wanted = [c for c in rubric.criteria if c.experience]
+    assert wanted and [e["experience"] for e in o["experiences"]] == [
+        c.experience for c in wanted
+    ]
+    pool = [
+        p
+        for p in (
+            repo.profile_by_id(UUID(r["profile_id"]))
+            for r in ok(client.post(f"/jobs/{job}/match"))["candidates"]
+        )
+    ]
+    for c, e in zip(wanted, o["experiences"], strict=True):
+        held = [held_experience(p, c.experience) for p in pool]
+        assert e["candidates"] == sum(bool(h.roles) for h in held)
+        if c.min_years:
+            assert e["meeting_years"] == sum(
+                bool(h.roles) and (h.years or 0) >= c.min_years for h in held
+            )
+        else:
+            assert e["meeting_years"] is None
+    assert any(e["candidates"] for e in o["experiences"])
 
 
 def test_the_overview_gives_each_known_skill_its_category(client):

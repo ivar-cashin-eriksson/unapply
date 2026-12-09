@@ -843,6 +843,16 @@ export interface RubricSkillCount {
   related: number
 }
 
+export interface ExperienceCount {
+  /** The track record item the criterion names ("banking"). */
+  experience: string
+  /** Candidates with a role that shows it. */
+  candidates: number
+  min_years: number | null
+  /** Of those, candidates with at least `min_years` of it; null without a minimum. */
+  meeting_years: number | null
+}
+
 export interface SkillCount {
   skill: string
   candidates: number
@@ -863,6 +873,8 @@ export interface Overview {
   estimated: Distribution
   /** In rubric order. */
   rubric_skills: RubricSkillCount[]
+  /** In rubric order. */
+  experiences: ExperienceCount[]
   /** Skills outside the rubric, most common first. */
   other_skills: SkillCount[]
   counts: ListingCounts
