@@ -69,3 +69,46 @@ describe('being found by employers', () => {
     expect(decline).toHaveBeenCalledWith('john-doe', job.name)
   })
 })
+
+describe('noticing invitations away from the board', () => {
+  const job = listing()
+  const invite = (over: Partial<Invitation>): Invitation => ({
+    job: job.name,
+    listing: job,
+    revealed_at: '2026-12-05T10:00:00',
+    invited_at: '2026-12-05T11:00:00',
+    answer: null,
+    unread_messages: 0,
+    filled_at: null,
+    hired: false,
+    ...over,
+  })
+
+  it('counts them on the Jobs step and in the find-me card', async () => {
+    account()
+    vi.spyOn(api, 'profile').mockResolvedValue(profile({ approved_by_candidate_at: '2026-12-01T10:00:00' }))
+    vi.spyOn(api, 'contact').mockResolvedValue({ name: 'John Doe', email: null, phone: null })
+    vi.spyOn(api, 'discoverability').mockResolvedValue(OFF)
+    vi.spyOn(api, 'invitations').mockResolvedValue([
+      invite({ unread_messages: 2 }),
+      invite({ job: 'other', answer: 'declined' }),
+    ])
+    renderApp('/candidates/john-doe/profile')
+    const steps = await screen.findByRole('navigation', { name: 'Your steps' })
+    expect(await within(steps).findByText(/1 unanswered invitation and 2 unread messages/)).toBeInTheDocument()
+    const card = await screen.findByRole('region', { name: 'Let employers find me' })
+    expect(await within(card).findByRole('status')).toHaveTextContent('1 unanswered invitation')
+  })
+
+  it('says nothing without invitations', async () => {
+    account()
+    vi.spyOn(api, 'profile').mockResolvedValue(profile({ approved_by_candidate_at: '2026-12-01T10:00:00' }))
+    vi.spyOn(api, 'contact').mockResolvedValue({ name: 'John Doe', email: null, phone: null })
+    vi.spyOn(api, 'discoverability').mockResolvedValue(OFF)
+    vi.spyOn(api, 'invitations').mockResolvedValue([])
+    renderApp('/candidates/john-doe/profile')
+    const card = await screen.findByRole('region', { name: 'Let employers find me' })
+    await within(card).findByText('Off')
+    expect(within(card).queryByRole('status')).toBeNull()
+  })
+})

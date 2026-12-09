@@ -9,6 +9,7 @@ import { Steps } from '@/components/Steps'
 import { Badge } from '@/components/ui/badge'
 import { signIn, useAccount } from '@/lib/account'
 import { api } from '@/lib/api'
+import { invitationNews } from '@/lib/invitations'
 import { useResource } from '@/lib/useResource'
 import { interviewed, type CandidateContext } from '@/pages/candidate/context'
 
@@ -48,6 +49,9 @@ export function CandidateFlow() {
   const { name = '' } = useParams()
   const summary = useResource(() => api.candidate(name), name)
   const found = summary.data?.name
+  // Employers who revealed you: told here, so you needn't open the board to find out.
+  const invitations = useResource(() => api.invitations(name), name)
+  const news = invitationNews(invitations.data)
   // Opening an account signs this browser in as it: there are no passwords yet.
   useEffect(() => {
     if (found) signIn('candidate', found)
@@ -68,7 +72,7 @@ export function CandidateFlow() {
     { to: 'profile', label: 'Profile', done: s.approved, locked: !s.has_profile },
     { to: 'dashboard', label: 'Dashboard', done: false, locked: !s.has_profile },
     // Anyone can read the board; connecting to a job needs an approved profile.
-    { to: 'jobs', label: 'Jobs', done: false },
+    { to: 'jobs', label: 'Jobs', done: false, count: news.unanswered + news.unread, countLabel: news.label },
   ]
   const context: CandidateContext = { name, summary: s, refresh: summary.reload }
   return (

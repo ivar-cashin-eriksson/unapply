@@ -10,6 +10,10 @@ export interface Step {
   done: boolean
   /** Not reachable yet; shown, but not a link. */
   locked?: boolean
+  /** A count to draw attention to, such as unanswered invitations; hidden when 0. */
+  count?: number
+  /** What the count means, for screen readers: "2 new invitations". */
+  countLabel?: string
 }
 
 /** Numbered steps across the top of a flow; the current one is highlighted. */
@@ -45,6 +49,12 @@ export function Steps({ steps, label }: { steps: Step[]; label: string }) {
                     <Bubble n={i + 1} done={s.done} active={isActive} />
                     {s.label}
                     {s.done && <span className="sr-only"> (done)</span>}
+                    {s.count ? (
+                      <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
+                        {s.count}
+                        <span className="sr-only"> {s.countLabel}</span>
+                      </span>
+                    ) : null}
                   </>
                 )}
               </NavLink>
