@@ -538,7 +538,10 @@ export interface ShortlistCandidate extends AnonymousCandidate {
 /** How far a job's candidates got. */
 export interface ListingCounts {
   connected: number
+  /** Connected candidates revealed: never more than `connected`. */
   revealed: number
+  /** Found in a search and revealed, not connected: they use reveals too. */
+  found: number
   /** Asked to apply, whatever they answered. */
   requested: number
   applied: number

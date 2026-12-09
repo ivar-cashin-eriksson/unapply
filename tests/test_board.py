@@ -472,7 +472,9 @@ def sortable(found) -> list[Listing]:
                 "closes_on": None if d is None else today + timedelta(d),
                 "counts": None
                 if c is None
-                else ListingCounts(connected=c, revealed=0, requested=0, applied=0),
+                else ListingCounts(
+                    connected=c, revealed=0, found=0, requested=0, applied=0
+                ),
             }
         )
         for x, d, c in zip(found[:5], days, connected, strict=True)

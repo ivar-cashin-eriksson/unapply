@@ -12,7 +12,7 @@ from uuid import uuid4
 import pytest
 from test_hiring import app, board, client, john_on, no_client, ok, repo  # noqa: F401
 
-from unapply.jobs.board import find_listing
+from unapply.jobs.board import count, find_listing
 from unapply.jobs.discovery import DiscoveryCriteria, fits
 from unapply.matching.audit import AuditKind
 from unapply.schemas import WorkMode
@@ -147,6 +147,9 @@ def test_reveal_invite_reply_and_connect(client, repo):
     progress = repo.progress(name, JOB)
     assert progress.source == "search" and progress.charge is not None
     assert any(e.kind == AuditKind.REVEAL for e in repo.audit_log(repo.job(JOB).id))
+    # A found reveal is counted apart: not revealed, and not connected.
+    counts = count(repo, JOB)
+    assert (counts.found, counts.revealed) == (1, 0)
     # Requesting an application and declining need the connection.
     ok(client.post(f"{url}/request-application"), 404)
     ok(client.post(f"{url}/decline"), 404)
@@ -170,6 +173,9 @@ def test_reveal_invite_reply_and_connect(client, repo):
     assert connection["stage"] == "revealed"
     after = repo.progress(name, JOB)
     assert after.invitation_answer == "connected"
+    # Once they accept, they join the connected funnel.
+    counts = count(repo, JOB)
+    assert (counts.found, counts.revealed) == (0, 1)
     assert (after.revealed_at, after.charge) == (progress.revealed_at, progress.charge)
     ok(client.delete(f"/candidates/{name}/connections/{JOB}"), 409)
     ok(client.post(f"/candidates/{name}/invitations/{JOB}/decline"), 409)

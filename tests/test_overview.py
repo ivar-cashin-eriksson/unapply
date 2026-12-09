@@ -249,6 +249,7 @@ def test_the_funnel_and_a_withdrawal(client):
     assert o["counts"] == {
         "connected": POOL_SIZE + 1,
         "revealed": 1,
+        "found": 0,
         "requested": 1,
         "applied": 0,
     }

@@ -180,7 +180,7 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
   const [matching, setMatching] = useState(false)
   const people = new Map(data.candidates.map((c) => [c.profile_id, c]))
   const criteria = new Map(data.rubric.criteria.map((c) => [c.id, c]))
-  const reveals = data.counts.revealed
+  const reveals = data.counts.revealed + data.counts.found
 
   async function match() {
     setMatching(true)

@@ -135,7 +135,7 @@ class Overview(BaseModel):
     other_skills : list of SkillCount
         The skills outside the rubric most candidates have, most common first.
     counts : ListingCounts
-        Connected, revealed, asked to apply and applied.
+        Connected, revealed, found in a search, asked to apply and applied.
     vacancies : int
         The job's vacancies.
     skill_categories : dict of str to SkillCategory

@@ -1,4 +1,4 @@
-import { Briefcase, Eye, FileText, Link2, Mail } from 'lucide-react'
+import { Briefcase, Eye, FileText, Link2, Mail, Search } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 import type { ListingCounts } from '@/lib/types'
@@ -19,6 +19,7 @@ export function Counts({
     ...(vacancies === undefined ? [] : [{ icon: Briefcase, text: vacancyText(vacancies), label: 'Vacancies' }]),
     { icon: Link2, text: `${counts.connected} connected`, label: 'Connected' },
     { icon: Eye, text: `${counts.revealed} revealed`, label: 'Revealed' },
+    ...(counts.found > 0 ? [{ icon: Search, text: `${counts.found} found in search`, label: 'Found in search' }] : []),
     { icon: Mail, text: `${counts.requested} asked to apply`, label: 'Asked to apply' },
     {
       icon: FileText,
