@@ -435,11 +435,9 @@ def test_editing_an_answer(client, repo, fake):
     assert client.put(url, json={"answer": "  "}).status_code == 422
     missing = "/candidates/jane/answers/10000"
     assert client.put(missing, json={"answer": "x"}).status_code == 404
-    # A profile extracted again no longer holds the answer.
+    # A profile extracted again keeps the answer if it still has the skill.
     ok(client.post("/candidates/jane/extract?allow_api=true"))
     ok(client.post("/candidates/jane/rebuild", json={"keep": []}))
-    response = client.put(url, json={"answer": "Hourly."})
-    assert response.status_code == 409
     [kept] = ok(client.get("/candidates/jane/questions"))["answered"]
     assert kept["answer"] == "Daily."
 

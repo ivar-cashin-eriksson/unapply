@@ -138,3 +138,36 @@ def test_own_notes_stay_and_matching_suggestions_go():
     notes = carry_over(current, draft).personal_notes
     assert [n.text for n in notes] == ["I climb", "I bake  sourdough"]
     assert notes[1] == own
+
+
+def test_a_skill_both_profiles_have_keeps_level_and_answers_not_estimate():
+    current = current_profile()
+    doc = document()
+    draft_estimate = SkillEstimate(
+        level=SkillLevel(3), confidence=0.6, rationale="", model="t"
+    )
+    quote = Evidence(source_id=doc.source.id, quote="Python")
+    draft = Profile(
+        sources=[doc.source],
+        evidence=[quote],
+        skills=[
+            Skill(name="sailing", evidence_ids=[quote.id], estimate=draft_estimate),
+            Skill(name="docker"),
+        ],
+    )
+    profile = carry_over(current, draft, [doc])
+    sailing = profile.skill("sailing")
+    assert sailing.estimate == draft_estimate
+    evidence = {e.id: e for e in profile.evidence}
+    assert [evidence[i].quote for i in sailing.evidence_ids] == [
+        "Python",
+        "I sail every summer.",
+    ]
+    assert profile.skill("docker").self_level == 4
+    assert profile.skill("docker").evidence_ids == []  # its quote is the CV's
+    assert profile.approved_by_candidate_at is None
+
+
+def test_the_draft_own_level_wins():
+    draft = Profile(skills=[Skill(name="docker", self_level=SkillLevel(2))])
+    assert carry_over(current_profile(), draft).skill("docker").self_level == 2
