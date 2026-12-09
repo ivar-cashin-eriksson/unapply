@@ -12,9 +12,9 @@ import { cn } from '@/lib/utils'
 /**
  * A search field for one skill: type, and pick one of the matching skills that show
  * below it, with the mouse or the arrow keys and Enter. A combobox by the ARIA
- * pattern, so screen readers hear the matches as they change. With `allowNew`, what
- * was typed can also be picked as it is, and when nothing matches it, the closest
- * skills are suggested first.
+ * pattern, so screen readers hear the matches as they change. When nothing matches, the
+ * closest skills are suggested first. With `allowNew`, what was typed can also be picked
+ * as it is.
  */
 export function SkillSearch({
   label,
@@ -48,8 +48,8 @@ export function SkillSearch({
   const matches = matchSkills(skills, text, aliases)
   const why = typed ? (unavailable?.(typed) ?? null) : null
   const asTyped = allowNew && !why && typed !== '' && !matches.some((s) => s.toLowerCase() === typed.toLowerCase())
-  // Only where the text could otherwise be added as it is: a likely typo.
-  const guessed = asTyped && matches.length === 0
+  // Only where the text could otherwise be used as it is: a likely typo, with or without `allowNew`.
+  const guessed = !why && typed !== '' && matches.length === 0
   const found = guessed ? closeSkills(skills, typed, aliases) : matches
   const options = [
     ...found.map((skill) => ({ skill, isNew: false })),
