@@ -78,6 +78,15 @@ def taxonomy():
         ),
         ("PRINCE2—Foundation", "prince2"),
         ("AZ-900", "azure fundamentals"),
+        # Trademark signs are ignored; a certificate's exam code is dropped.
+        ("PRINCE2® Practitioner", "prince2"),
+        ("PRINCE2™", "prince2"),
+        (
+            "AWS Certified Solutions Architect – Associate (SAA-C03)",
+            "aws certified solutions architect",
+        ),
+        # Other skills keep their parentheses.
+        ("Python (3.12)", "python (3.12)"),
         # Names the taxonomy doesn't know are only normalised.
         (" Open-Source  Contribution ", "open-source contribution"),
     ],

@@ -346,6 +346,9 @@ def test_the_skills_an_ad_names_come_through_the_taxonomy():
     # En dashes, as certificate names are written.
     ad = "AWS Certified Solutions Architect – Associate preferred."
     assert "aws certified solutions architect" in ad_skills(ad)
+    # A trademark sign inside or after a name.
+    assert "prince2" in ad_skills("PRINCE2® Practitioner required.")
+    assert "prince2" in ad_skills("PRINCE2™ required.")
     assert ad_skills("Nothing named here.") == []
 
 

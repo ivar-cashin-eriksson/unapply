@@ -67,8 +67,11 @@ def normalise_skill_name(name: str) -> str:
 
 
 def _key(name: str) -> str:
-    """Look-up key: also treats "-", "_" and en and em dashes as spaces."""
-    return " ".join(re.sub(r"[-_–—]", " ", name.lower()).split())
+    """Look-up key: treats "-", "_" and dashes as spaces, and ignores "®" and "™"."""
+    return " ".join(re.sub(r"[-_–—]", " ", re.sub(r"[®™]", "", name.lower())).split())
+
+
+_TRAILING_PAREN = re.compile(r"\s*\([^()]*\)\s*$")
 
 
 class TaxonomySkill(BaseModel):
@@ -256,10 +259,25 @@ class Taxonomy(BaseModel):
         str
             The canonical name if the name or one of its synonyms is in the taxonomy
             ("-", "_" and en and em dashes count as spaces), such as "radiotherapy
-            planning"; otherwise
-            the name lowercased with single spaces.
+            planning"; ignoring "®" and "™", and for a certification a trailing
+            parenthesis such as an exam code; otherwise the name lowercased with
+            single spaces.
         """
-        return self._by_key.get(_key(name), normalise_skill_name(name))
+        found = self._find(name)
+        return found if found is not None else normalise_skill_name(name)
+
+    def _find(self, name: str) -> str | None:
+        """Find the canonical name, also trying a certification without "(...)"."""
+        found = self._by_key.get(_key(name))
+        if found is not None:
+            return found
+        bare = _TRAILING_PAREN.sub("", name)
+        if bare != name:
+            found = self._by_key.get(_key(bare))
+            known = next((s for s in self.skills if s.name == found), None)
+            if known is not None and known.category == SkillCategory.CERTIFICATION:
+                return found
+        return None
 
     def get(self, name: str) -> TaxonomySkill | None:
         """Look up a skill by any of its names.
@@ -274,7 +292,7 @@ class Taxonomy(BaseModel):
         TaxonomySkill or None
             The skill, or None if the taxonomy doesn't know it.
         """
-        canonical = self._by_key.get(_key(name))
+        canonical = self._find(name)
         return next((s for s in self.skills if s.name == canonical), None)
 
     def implied(self, name: str) -> set[str]:
