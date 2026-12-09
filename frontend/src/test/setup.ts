@@ -1,8 +1,12 @@
 // Shared set-up for the component tests: jest-dom matchers, a clean DOM and mocks
 // after each test, and the browser APIs jsdom lacks that Radix UI uses.
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+
+// Pages load on first visit (React.lazy), and that first import is slow when many test files
+// run at once, so the default one second to find something is too short.
+configure({ asyncUtilTimeout: 5000 })
 
 afterEach(() => {
   cleanup()

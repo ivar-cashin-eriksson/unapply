@@ -1,6 +1,8 @@
 import { Briefcase, Building2, LogOut, MessagesSquare, UserRound } from 'lucide-react'
+import { Suspense } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 
+import { Loading } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { signOut, useAccount, type Side } from '@/lib/account'
@@ -51,7 +53,9 @@ export function Layout({ side }: { side?: Side }) {
         </div>
       </header>
       <main id="main" className="mx-auto max-w-5xl px-6 py-10">
-        <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </main>
       <Toaster position="top-right" offset={{ top: '4.5rem' }} richColors closeButton />
     </div>
