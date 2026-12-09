@@ -13,6 +13,7 @@ import { Stat } from '@/components/Stat'
 import { UnsavedGuard } from '@/components/UnsavedGuard'
 import { EmptyState, ErrorAlert, Loading, PageHeader } from '@/components/states'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { categoryBorder } from '@/lib/categoryColour'
@@ -230,6 +231,16 @@ function ExperienceGroup({ kind, experiences }: { kind: ExperienceKind; experien
               <p className="text-sm text-muted-foreground">{period(x.start, x.end, x.start_precision, x.end_precision)}</p>
             )}
             {x.summary && <p className="mt-1.5 text-sm leading-relaxed">{x.summary}</p>}
+            {x.track_record && x.track_record.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-2" aria-label={`Track record of ${x.title}`} role="group">
+                {x.track_record.map((item) => (
+                  <Badge key={item} variant="secondary">
+                    {item}
+                  </Badge>
+                ))}
+                <EditLink tab="experience" label={`Edit the track record of ${x.title}`} />
+              </div>
+            )}
           </li>
         ))}
       </ol>
