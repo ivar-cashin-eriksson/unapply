@@ -351,7 +351,7 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   `GET`/`POST /jobs/<name>/fill` lists the revealed candidates and fills the job.
 - **CV drafts** (`POST /candidates/<name>/applications/<job>/cv-draft`): once asked
   to apply, the candidate drafts a CV in Markdown from their reviewed profile
-  (skills by name only), either from a plain template or, with `?tailored=true`,
+  (skills by name only, or with `?levels=true` with your own level names), either from a plain template or, with `?tailored=true`,
   written by a model to suit the job ad. They edit it, and it is sent with their
   application as `CV.md`. The model never sees contact details, the rubric or the
   assessment. Nothing is stored. Tailoring is a paid call, except for the demo
