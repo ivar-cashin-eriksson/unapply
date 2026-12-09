@@ -1,5 +1,6 @@
 import { Loader2, Save, UserSearch } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 
 import { Field, ListInput, WorkModes } from '@/components/fields'
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { api } from '@/lib/api'
 import { day, SENIORITIES } from '@/lib/format'
+import { invitationNews } from '@/lib/invitations'
 import type { Discoverability, DiscoveryCriteria, Seniority } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 
@@ -26,6 +28,8 @@ interface Props {
 /** "Let employers find me": off by default, and for which jobs. Saved only on a button. */
 export function FindMeCard(props: Props) {
   const loaded = useResource(() => api.discoverability(props.candidate), props.candidate)
+  const invitations = useResource(() => api.invitations(props.candidate), props.candidate)
+  const news = invitationNews(invitations.data)
   return (
     <Card className="mt-8" role="region" aria-label="Let employers find me">
       <CardHeader>
@@ -42,6 +46,11 @@ export function FindMeCard(props: Props) {
           contact details, rank it for that job, and reveal you: then they see who you are and can invite you to connect.
           You can turn it off at any time. Employers who already revealed you keep what they saw and your messages.
         </p>
+        {news.label && (
+          <p className="font-medium" role="status">
+            Employers have found you: {news.label}. <Link to="../jobs" className="underline">See them on the Jobs page</Link>.
+          </p>
+        )}
         {loaded.data ? (
           <FindMeForm {...props} saved={loaded.data} onSaved={loaded.set} />
         ) : loaded.error ? (
