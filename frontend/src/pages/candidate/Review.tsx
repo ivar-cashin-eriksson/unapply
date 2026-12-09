@@ -274,15 +274,17 @@ function Skills({
   const addSection = useRef<HTMLDivElement>(null)
   const needle = filter.trim().toLowerCase()
   const flat = needle !== '' || view !== 'all'
+  // What each category counts in every view: its skills as the tree lists them.
+  const treeGroups = useMemo(() => byCategory(skillTree(skills)), [skills])
   const groups = useMemo(() => {
     // Flat lists have every match; otherwise subskills sit under each skill they
     // build on, and only skills with no parent in the list are at the top of
     // their category.
-    if (!flat) return byCategory(skillTree(skills))
+    if (!flat) return treeGroups
     const shown = (s: SkillEdit) =>
       s.name.includes(needle) && (view === 'all' || (view === 'unrated' ? unrated(s) : !s.keep))
     return byCategory(skills.flatMap((skill, index) => (shown(skill) ? [{ skill, index, children: [] }] : [])))
-  }, [skills, needle, view, flat])
+  }, [skills, treeGroups, needle, view, flat])
   const kept = skills.filter((s) => s.keep)
   const left = skills.filter(unrated).length
   const unticked = skills.length - kept.length
@@ -367,10 +369,13 @@ function Skills({
             : { all: 'No skills were found in your material.', unrated: 'Nothing left to rate.', unticked: 'Nothing is unticked.' }[view]}
         </p>
       )}
-      {groups.map(({ category, top, all }) => {
+      {groups.map(({ category, top }) => {
         const label = categoryLabel(category)
-        // A flat list only has the matches: progress still counts the whole category.
-        const counted = (flat ? skills.filter((s) => (s.category ?? null) === category) : all).filter((s) => s.keep)
+        // A flat list only has the matches: progress counts what the tree lists in the
+        // category, so it doesn't change while filtering. A category with no tree group
+        // (its skills all sit below other categories') counts its own skills.
+        const inTree = treeGroups.find((g) => g.category === category)?.all
+        const counted = (inTree ?? skills.filter((s) => (s.category ?? null) === category)).filter((s) => s.keep)
         const rated = counted.filter((s) => s.level !== null).length
         const open = flat || !folded.has(category)
         const listId = `skill-group-${category ?? 'other'}`
