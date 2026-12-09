@@ -10,7 +10,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -36,7 +36,7 @@ import { ACHIEVEMENT_KINDS, ACHIEVEMENT_ORDER } from '@/lib/achievementKind'
 import { categoryColour } from '@/lib/categoryColour'
 import { byKind, EXPERIENCE_KINDS, KIND_ORDER } from '@/lib/experienceKind'
 import { api, describeError } from '@/lib/api'
-import { CATEGORIES, categoryLabel } from '@/lib/format'
+import { CATEGORIES, categoryLabel, LEVELS } from '@/lib/format'
 import { PERSONAL_KINDS, PERSONAL_ORDER } from '@/lib/personalKind'
 import { type SkillNode, skillTree, treeSkills } from '@/lib/skillTree'
 import type {
@@ -286,8 +286,35 @@ function Skills({
   const kept = skills.filter((s) => s.keep)
   const left = skills.filter(unrated).length
   const unticked = skills.length - kept.length
-  const set = (i: number, patch: Partial<SkillEdit>) =>
-    onChange(skills.map((s, j) => (j === i ? { ...s, ...patch } : s)))
+  const latest = useRef(skills)
+  useEffect(() => {
+    latest.current = skills
+  })
+  // Where in the Unrated list a rating removed a row: focus goes to the row now there.
+  const keepPlace = useRef<number | null>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const change = (i: number, patch: Partial<SkillEdit>) =>
+    onChange(latest.current.map((s, j) => (j === i ? { ...s, ...patch } : s)))
+  const set = (i: number, patch: Partial<SkillEdit>) => {
+    const was = skills[i]
+    if (view === 'unrated' && !needle && unrated(was) && patch.level != null) {
+      keepPlace.current = groups.flatMap((g) => g.top).findIndex((n) => n.index === i)
+      const level = LEVELS.find((l) => l.value === patch.level)
+      toast(`Rated ${was.name} ${patch.level} ${level?.name ?? ''}`.trim(), {
+        action: { label: 'Undo', onClick: () => change(i, { level: null }) },
+      })
+    }
+    change(i, patch)
+  }
+  useEffect(() => {
+    const at = keepPlace.current
+    if (at === null) return
+    keepPlace.current = null
+    const dots = list.current?.querySelectorAll<HTMLElement>('ul [role="radio"][tabindex="0"]') ?? []
+    // The next row, or the one before it at the end; with none left, the view's chip.
+    const next = dots[Math.min(at, dots.length - 1)]
+    ;(next ?? list.current?.querySelector<HTMLElement>('[role="radio"][data-state="on"]'))?.focus()
+  }, [skills])
   const toggle = (category: SkillCategory | null) => {
     const next = new Set(folded)
     if (next.has(category)) next.delete(category)
@@ -300,7 +327,7 @@ function Skills({
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={list} className="space-y-4">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
