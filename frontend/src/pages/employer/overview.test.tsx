@@ -62,6 +62,13 @@ describe('overview', () => {
     ])
   })
 
+  it('counts the experience the rubric asks for, and who has the minimum years', async () => {
+    open()
+    await screen.findByLabelText('Candidates')
+    expect(meters("The rubric's experience")).toEqual([['retail', '2']])
+    expect(screen.getByText('1 with at least 5 years')).toBeInTheDocument()
+  })
+
   it("gives each skill its category's dot, and Other to one without a category", async () => {
     open()
     await screen.findByLabelText('Candidates')

@@ -155,6 +155,7 @@ function OverviewView({ data }: { data: OverviewData }) {
             <Requirements data={data} />
             <RubricSkills data={data} />
           </div>
+          {data.experiences.length > 0 && <Experiences data={data} />}
           <OtherSkills data={data} />
         </>
       )}
@@ -251,6 +252,31 @@ function RubricSkills({ data }: { data: OverviewData }) {
         ) : (
           <p className="text-sm text-muted-foreground">The rubric's criteria name no skills.</p>
         )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function Experiences({ data }: { data: OverviewData }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>The rubric's experience</CardTitle>
+        <CardDescription>Matched candidates with a role that shows each experience the rubric asks for.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <MeterList
+          label="The rubric's experience"
+          meters={data.experiences.map((e) => ({
+            label: e.experience,
+            value: e.candidates,
+            of: data.matched,
+            note:
+              e.min_years != null && e.meeting_years != null
+                ? `${e.meeting_years} with at least ${e.min_years} ${e.min_years === 1 ? 'year' : 'years'}`
+                : undefined,
+          }))}
+        />
       </CardContent>
     </Card>
   )

@@ -468,6 +468,7 @@ export function overview(patch: Partial<Overview> = {}): Overview {
       { skill: 'python', candidates: 3, related: 0 },
       { skill: 'sql', candidates: 2, related: 1 },
     ],
+    experiences: [{ experience: 'retail', candidates: 2, min_years: 5, meeting_years: 1 }],
     other_skills: [
       { skill: 'docker', candidates: 2 },
       { skill: 'git', candidates: 1 },
