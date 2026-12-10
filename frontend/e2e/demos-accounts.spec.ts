@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { HIDDEN_FROM_CANDIDATES, shot } from './helpers'
+import { HIDDEN_FROM_CANDIDATES, shot } from './helpers.js'
 
 // The second half of the end-to-end tests of the demos (see demos.spec.ts); it runs
 // as its own CI shard, against its own API and empty database.

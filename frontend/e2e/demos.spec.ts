@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { ASSESSMENT, HIDDEN_FROM_CANDIDATES, shot } from './helpers'
+import { ASSESSMENT, HIDDEN_FROM_CANDIDATES, shot } from './helpers.js'
 
 // Both demos end to end in a real browser, against the real API, for free: the
 // demos replay recorded answers. Screenshots of each step go to e2e/screenshots/.
