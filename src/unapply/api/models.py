@@ -1151,6 +1151,18 @@ class Thread(BaseModel):
     unread: int
 
 
+class EmployerUnread(BaseModel):
+    """How many messages a company hasn't read, over all its threads.
+
+    Parameters
+    ----------
+    unread : int
+        Candidates' unread messages on the company's jobs.
+    """
+
+    unread: int
+
+
 class CandidateThread(Thread):
     """One of a candidate's threads, with the job it is about.
 

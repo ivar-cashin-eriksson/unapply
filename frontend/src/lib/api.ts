@@ -283,6 +283,8 @@ export const api = {
   // Messages once an employer reveals a candidate: one thread per candidate and job
   employerThreads: (company: string) =>
     json<EmployerThread[]>('GET', `/employers/${encodeURIComponent(company)}/messages`),
+  employerUnread: (company: string) =>
+    json<{ unread: number }>('GET', `/employers/${encodeURIComponent(company)}/unread`),
   employerThread: (name: string, profileId: string) => json<Thread>('GET', employerThread(name, profileId)),
   employerSend: (name: string, profileId: string, text: string) =>
     json<Message>('POST', employerThread(name, profileId), { text }),

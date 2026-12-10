@@ -8,7 +8,7 @@ message is refused with 422. The employer's routes are under
 connected to their own job; the candidate's are under `/candidates/<name>/messages`.
 Reading a thread doesn't mark it read: the app does that with `POST .../read` once
 it shows the messages. `/employers/<company>/messages` lists the threads on all of a
-company's jobs. No email or notification is sent.
+company's jobs, and `/employers/<company>/unread` only counts what is unread. No email or notification is sent.
 """
 
 from __future__ import annotations
@@ -21,8 +21,15 @@ from fastapi import APIRouter, HTTPException, status
 
 from unapply.api.deps import Context, Ctx
 from unapply.api.hiring import contact
-from unapply.api.models import CandidateThread, EmployerThread, MessageForm, Thread
+from unapply.api.models import (
+    CandidateThread,
+    EmployerThread,
+    EmployerUnread,
+    MessageForm,
+    Thread,
+)
 from unapply.jobs.board import find_listing
+from unapply.jobs.employers import employer_jobs
 from unapply.jobs.hiring import NotOnJob, thread_candidate
 from unapply.jobs.messages import (
     BadMessage,
@@ -92,6 +99,13 @@ def list_employer_threads(company: str, ctx: Ctx) -> list[EmployerThread]:
             )
         )
     return found
+
+
+@router.get("/employers/{company:path}/unread")
+def employer_unread(company: str, ctx: Ctx) -> EmployerUnread:
+    """Count the messages a company hasn't read, without loading the threads."""
+    jobs = employer_jobs(ctx.repo, company)
+    return EmployerUnread(unread=ctx.repo.count_unread_messages("candidate", jobs))
 
 
 @router.get("/candidates/{name}/messages", tags=["candidates"])
