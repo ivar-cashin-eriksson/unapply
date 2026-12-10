@@ -438,8 +438,34 @@ def test_editing_an_answer(client, repo, fake):
     ok(client.post("/candidates/jane/extract?allow_api=true"))
     response = client.put(url, json={"answer": "Hourly."})
     assert response.status_code == 409
-    [kept] = ok(client.get("/candidates/jane/questions"))["answered"]
-    assert kept["answer"] == "Daily."
+    listed = ok(client.get("/candidates/jane/questions"))
+    assert listed["answered"] == []
+    assert [e["answer"] for e in listed["earlier"]] == ["Daily."]
+
+
+def test_deleting_an_earlier_answer(client, repo, fake):
+    """Only an answer the profile no longer holds can be deleted."""
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    ok(upload_john(client), 201)
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    review = ok(client.get("/candidates/jane/review"))
+    ok(client.put("/candidates/jane/review", json=with_john_edits(review)))
+    waiting = ok(client.post("/candidates/jane/questions?allow_api=true"))["waiting"]
+    ok(
+        client.post(
+            "/candidates/jane/answers",
+            json={"answers": {waiting[0]["skill"]: "Weekly."}},
+        )
+    )
+    [answered] = ok(client.get("/candidates/jane/questions"))["answered"]
+    url = f"/candidates/jane/answers/{answered['id']}"
+
+    assert client.delete(url).status_code == 409  # The profile holds it.
+    assert client.delete("/candidates/jane/answers/10000").status_code == 404
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    result = ok(client.delete(url))
+    assert result["answered"] == [] and result["earlier"] == []
+    assert client.delete(url).status_code == 404
 
 
 def test_questions_ask_about_skills_theirs_build_on(client, repo, fake):

@@ -1,4 +1,4 @@
-import { BadgeCheck, MessagesSquare, Pencil, Send, Wand2, X } from 'lucide-react'
+import { BadgeCheck, Copy, MessagesSquare, Pencil, Send, Trash2, Wand2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -224,8 +224,73 @@ export function Questions() {
             }}
           />
         )}
+        {data.earlier.length > 0 && (
+          <Earlier
+            data={data}
+            onDeleted={async (result) => {
+              loaded.set(result)
+              await refresh()
+            }}
+          />
+        )}
       </div>
     </>
+  )
+}
+
+/** Answers the profile no longer holds, kept until the candidate deletes them. */
+function Earlier({ data, onDeleted }: { data: QuestionsData; onDeleted: (result: QuestionsData) => Promise<void> }) {
+  const { name } = useCandidate()
+  const [error, setError] = useState<unknown>(null)
+
+  async function remove(q: AnsweredQuestion) {
+    setError(null)
+    try {
+      const result = await api.deleteAnswer(name, q.id)
+      toast.success('Answer deleted.')
+      await onDeleted(result)
+    } catch (e) {
+      setError(e)
+    }
+  }
+
+  async function copy(q: AnsweredQuestion) {
+    try {
+      await navigator.clipboard.writeText(q.answer)
+      toast.success('Answer copied.')
+    } catch {
+      toast.error("Couldn't copy. Select the text and copy it instead.")
+    }
+  }
+
+  return (
+    <details className="space-y-3">
+      <summary className="cursor-pointer text-lg font-semibold">Earlier answers, not in your profile ({data.earlier.length})</summary>
+      <p className="text-sm text-muted-foreground">
+        You gave these before, but your profile no longer holds them, for example after it was extracted again. They are still stored
+        until you delete them.
+      </p>
+      <ErrorAlert error={error} title="Couldn't delete the answer" />
+      {data.earlier.map((q) => (
+        <Card key={q.id} className="py-0">
+          <CardContent className="space-y-2 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <SkillBadge skill={q.skill} category={q.category} />
+              <div className="flex gap-1">
+                <Button variant="ghost" size="sm" aria-label={`Copy your earlier answer about ${q.skill}`} onClick={() => copy(q)}>
+                  <Copy aria-hidden /> Copy
+                </Button>
+                <Button variant="ghost" size="sm" aria-label={`Delete your earlier answer about ${q.skill}`} onClick={() => remove(q)}>
+                  <Trash2 aria-hidden /> Delete
+                </Button>
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">{q.text}</p>
+            <p className="whitespace-pre-line">{q.answer}</p>
+          </CardContent>
+        </Card>
+      ))}
+    </details>
   )
 }
 

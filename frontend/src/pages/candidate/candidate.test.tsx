@@ -709,6 +709,18 @@ describe('questions', () => {
     expect(screen.getByText(/You can ask for that assessment at any time/)).toBeInTheDocument()
   })
 
+  it('lists answers the profile no longer holds and deletes them', async () => {
+    const old = { id: 7, skill: 'go', text: 'About Go?', answer: 'Small services.', category: 'technology' as const, level: null }
+    const del = vi.spyOn(api, 'deleteAnswer').mockResolvedValue(questions({ waiting: [], answered: [], earlier: [] }))
+    const { user } = openQuestions(questions({ waiting: [], answered: [], earlier: [old] }), ['approved', 'interviewed'])
+    expect(await screen.findByText(/Earlier answers, not in your profile/)).toBeInTheDocument()
+    expect(screen.getByText('Small services.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Edit your answer/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete your earlier answer about go' }))
+    expect(del).toHaveBeenCalledWith('john-doe', 7)
+    expect(await screen.findByText('Answer deleted.')).toBeInTheDocument()
+  })
+
   it('edits an earlier answer', async () => {
     const answered = { id: 4, skill: 'sql', text: 'About SQL?', answer: 'Lots of it.', category: 'technology' as const, level: null }
     const edit = vi

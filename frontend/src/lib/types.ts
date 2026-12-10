@@ -247,6 +247,7 @@ export interface AnsweredQuestion {
 export interface Questions {
   waiting: Question[]
   answered: AnsweredQuestion[]
+  earlier: AnsweredQuestion[]
 }
 
 export interface Answers {
