@@ -70,7 +70,7 @@ describe('spider chart', () => {
     expect(container.querySelectorAll('circle[data-inferred]')).toHaveLength(1)
     const row = screen.getByRole('row', { name: /^pyspark/ })
     expect(within(row).getByRole('cell')).toHaveAccessibleName('estimated 3, inferred from python, spark')
-    expect(row).toHaveTextContent('inferred from python, spark')
+    expect(row).toHaveTextContent('from python, spark')
     expect(screen.getByRole('table')).toHaveTextContent('A dashed circle is inferred')
     fireEvent.mouseEnter(container.querySelectorAll('circle[fill="transparent"]')[2])
     expect(screen.getByRole('tooltip')).toHaveTextContent('Inferred from their python, spark; not in their profile')

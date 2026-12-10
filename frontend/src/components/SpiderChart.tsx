@@ -273,8 +273,8 @@ export function LevelsTable({ skills, series, view, categories = {} }: Props) {
                       </span>
                     )}
                     {inferred && (
-                      <span className="block text-xs whitespace-normal text-muted-foreground">
-                        inferred from {inferred}
+                      <span className="block min-w-[9rem] text-xs whitespace-normal text-muted-foreground">
+                        from {inferred}
                       </span>
                     )}
                   </td>
