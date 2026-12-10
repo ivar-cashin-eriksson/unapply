@@ -25,6 +25,7 @@ if (!process.env.UNAPPLY_E2E_DATA) {
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
   outputDir: './test-results',
   // The demos share one server and database, so one test at a time.
   workers: 1,
