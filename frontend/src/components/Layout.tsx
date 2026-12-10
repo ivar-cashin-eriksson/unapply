@@ -1,20 +1,31 @@
-import { Briefcase, Building2, LogOut, MessagesSquare, UserRound } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import {
+  Briefcase,
+  Building2,
+  LogOut,
+  MessagesSquare,
+  UserRound,
+} from "lucide-react";
+import { Suspense } from "react";
+import { Link, NavLink, Outlet, useNavigate } from "react-router";
 
-import { Button } from '@/components/ui/button'
-import { Toaster } from '@/components/ui/sonner'
-import { signOut, useAccount, type Side } from '@/lib/account'
-import { cn } from '@/lib/utils'
+import { Loading } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
+import { signOut, useAccount, type Side } from "@/lib/account";
+import { cn } from "@/lib/utils";
 
 const NAV = [
-  { to: '/candidates', label: 'Candidates', icon: UserRound },
-  { to: '/jobs', label: 'Employers', icon: Briefcase },
-]
+  { to: "/candidates", label: "Candidates", icon: UserRound },
+  { to: "/jobs", label: "Employers", icon: Briefcase },
+];
 
-const SIDES: Record<Side, { home: string; label: string; icon: typeof UserRound }> = {
-  candidate: { home: '/candidates', label: 'for candidates', icon: UserRound },
-  employer: { home: '/jobs', label: 'for employers', icon: Building2 },
-}
+const SIDES: Record<
+  Side,
+  { home: string; label: string; icon: typeof UserRound }
+> = {
+  candidate: { home: "/candidates", label: "for candidates", icon: UserRound },
+  employer: { home: "/jobs", label: "for employers", icon: Building2 },
+};
 
 /**
  * The page frame: a header, and the page below.
@@ -45,17 +56,28 @@ export function Layout({ side }: { side?: Side }) {
               u
             </span>
             unapply
-            {side && <span className="font-normal text-muted-foreground">{SIDES[side].label}</span>}
+            {side && (
+              <span className="font-normal text-muted-foreground">
+                {SIDES[side].label}
+              </span>
+            )}
           </Link>
           {side ? <AccountMenu side={side} /> : <SideNav />}
         </div>
       </header>
       <main id="main" className="mx-auto max-w-5xl px-6 py-10">
-        <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </main>
-      <Toaster position="top-right" offset={{ top: '4.5rem' }} richColors closeButton />
+      <Toaster
+        position="top-right"
+        offset={{ top: "4.5rem" }}
+        richColors
+        closeButton
+      />
     </div>
-  )
+  );
 }
 
 /** The way in to each side, on the start page. */
@@ -68,10 +90,10 @@ function SideNav() {
           to={to}
           className={({ isActive }) =>
             cn(
-              'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50',
+              "flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
               isActive
-                ? 'bg-accent font-medium text-accent-foreground'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                ? "bg-accent font-medium text-accent-foreground"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )
           }
         >
@@ -80,18 +102,18 @@ function SideNav() {
         </NavLink>
       ))}
     </nav>
-  )
+  );
 }
 
 /** Who is signed in on this side, and the way out. */
 function AccountMenu({ side }: { side: Side }) {
-  const account = useAccount(side)
-  const navigate = useNavigate()
-  const { home, icon: Icon } = SIDES[side]
-  if (!account) return null
+  const account = useAccount(side);
+  const navigate = useNavigate();
+  const { home, icon: Icon } = SIDES[side];
+  if (!account) return null;
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {side === 'employer' && (
+      {side === "employer" && (
         <Button asChild variant="ghost" size="sm">
           <NavLink to="/jobs/messages">
             <MessagesSquare aria-hidden />
@@ -111,12 +133,12 @@ function AccountMenu({ side }: { side: Side }) {
         variant="ghost"
         size="sm"
         onClick={() => {
-          signOut(side)
-          navigate(home)
+          signOut(side);
+          navigate(home);
         }}
       >
         <LogOut aria-hidden /> Sign out
       </Button>
     </div>
-  )
+  );
 }
