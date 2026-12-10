@@ -117,7 +117,8 @@ npm run dev                   # http://localhost:5173
   profile** to a job with one click, from its card on the board or the listing. The
   listing helps them **prepare for an interview**: the employer's links to read, and
   once connected the questions they might be asked, written without a model from
-  the skills the ad names and their own profile. Connecting is the candidate's consent for that
+  the skills the ad names and their own profile, and questions they could ask
+  the employer, from what the ad leaves open and their preferences. Connecting is the candidate's consent for that
   job, recorded with its time: only connected candidates are on a job's shortlist.
   On their profile they can also turn on **Let employers find me**; employers who find
   and reveal them appear as **invitations** on the board, which they can answer,
@@ -297,7 +298,8 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   listing has its counts: connected, revealed, asked to apply, applied.
 - **Interview prep** (`/candidates/<name>/prep/<job>`): questions to prepare for a
   job the candidate connected to (`jobs/prep.py`), from the ad's skills and their
-  own profile; never the rubric or the assessment. A listing also has the
+  own profile, and `to_ask`: questions for them to ask the employer; never the
+  rubric or the assessment. The answer is `{asked, to_ask}`. A listing also has the
   employer's `links`, set with the ad.
 - **Fit** (`/candidates/<name>/fit`, `/candidates/<name>/fit/<job>`): how well the
   candidate fits each job on the board: a band ("Strong", "Good", "Partial" or "Low

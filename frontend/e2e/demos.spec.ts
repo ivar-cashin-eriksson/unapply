@@ -601,6 +601,7 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   const prep = page.getByRole('region', { name: 'Prepare for an interview' })
   await expect(prep.getByRole('link', { name: 'How we forecast demand' })).toBeVisible()
   await expect(prep).toContainText('Why Lynfjord Power A/S?')
+  await expect(prep).toContainText('Questions you could ask them')
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '18-job-listing-connected')
   const profile = await (await page.request.get(`/api/candidates/${candidate}/profile`)).json()

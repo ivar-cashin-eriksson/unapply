@@ -269,6 +269,12 @@ export interface PrepQuestion {
   experiences: string[]
 }
 
+/** What you may be asked in an interview, and what you could ask. */
+export interface Prep {
+  asked: PrepQuestion[]
+  to_ask: PrepQuestion[]
+}
+
 export interface JobAd {
   ad: string
   company: string | null

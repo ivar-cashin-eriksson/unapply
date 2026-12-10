@@ -1,10 +1,12 @@
-"""Interview preparation: questions a candidate might be asked about a job.
+"""Interview preparation: questions a candidate might be asked, and might ask.
 
 Written without a model, from what the candidate can already see: the skills the ad
 names (`Listing.skills`) and the candidate's own profile (their own levels and
 experiences). Never the rubric, which is hidden from candidates, and never the
 estimated levels or claim support, which are the assessment. So the questions say
-nothing about what the job scores or how the candidate was judged.
+nothing about what the job scores or how the candidate was judged. The same goes for
+the questions to ask them: they come from what the ad leaves open and from the
+candidate's own preferences.
 """
 
 from __future__ import annotations
@@ -28,6 +30,9 @@ MAX_QUESTIONS = 8
 
 MIN_NEW = 2
 """Places kept for skills the candidate doesn't list, when there are many others."""
+
+MAX_ASK = 4
+"""The most questions suggested for the candidate to ask."""
 
 MAX_ROLES = 3
 """The most roles one question points to."""
@@ -110,6 +115,92 @@ def prep_questions(
     places = MAX_QUESTIONS - len(general)
     new = new[: max(MIN_NEW, places - len(held))]
     return held[: places - len(new)] + new + general
+
+
+def ask_questions(
+    profile: Profile | None, listing: Listing, taxonomy: Taxonomy | None = None
+) -> list[PrepQuestion]:
+    """Suggest questions the candidate could ask the employer.
+
+    In order: a dealbreaker the candidate named, the work mode if the ad states
+    none, how the team uses the first skill the ad names, and the set-up of the
+    team (mentioning the number of openings when there are several). Only the
+    listing and `Profile.preferences` are read: never the rubric, the assessment
+    or the salary the job pays.
+
+    Parameters
+    ----------
+    profile : Profile or None
+        The candidate's profile; only their preferences are read.
+    listing : Listing
+        The job as the candidate sees it.
+    taxonomy : Taxonomy or None, optional
+        Unused for now; kept so it matches `prep_questions`.
+
+    Returns
+    -------
+    list of PrepQuestion
+        At most `MAX_ASK`. `experiences` is always empty.
+    """
+    found: list[PrepQuestion] = []
+    prefs = profile.preferences if profile is not None else None
+    if prefs is not None and prefs.dealbreakers:
+        found.append(
+            PrepQuestion(
+                question=(
+                    f"You rule out {prefs.dealbreakers[0]}: does this job involve it?"
+                ),
+                why="You named it as a dealbreaker, and the ad doesn't say.",
+            )
+        )
+    if not listing.work_modes:
+        wanted = prefs.work_modes if prefs is not None else []
+        mine = " or ".join(m.value for m in wanted)
+        found.append(
+            PrepQuestion(
+                question=(
+                    "Is the work on-site, hybrid or remote"
+                    + (f", and is {mine} possible?" if mine else "?")
+                ),
+                why="The ad doesn't state a work mode"
+                + (f", and you prefer {mine}." if mine else "."),
+            )
+        )
+    skill = next(
+        (
+            s
+            for s in listing.skills
+            if listing.skill_categories.get(s)
+            not in (SkillCategory.LANGUAGE, SkillCategory.SOFT_SKILL)
+        ),
+        None,
+    )
+    if skill is not None:
+        found.append(
+            PrepQuestion(
+                question=f"How does the team use {skill} day to day?",
+                skill=skill,
+                why=f"The ad names {skill}, but not what the work with it looks like.",
+            )
+        )
+    if listing.vacancies > 1:
+        found.append(
+            PrepQuestion(
+                question=(
+                    f"The ad has {listing.vacancies} openings: how is the team set "
+                    "up, and who would I work with?"
+                ),
+                why="The ad hires several people at once.",
+            )
+        )
+    else:
+        found.append(
+            PrepQuestion(
+                question="How is the team set up, and who would I work with?",
+                why="The ad doesn't describe the team.",
+            )
+        )
+    return found[:MAX_ASK]
 
 
 def _held(

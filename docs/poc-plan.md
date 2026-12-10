@@ -204,6 +204,8 @@ Pydantic models for Profile, Evidence, SkillRating, Rubric and Match (`src/unapp
 - Done (issue #162): **interview prep** on the listing: links the employer gives
   with the ad, and once connected, template questions from the ad's skills and the
   candidate's own profile (`src/unapply/jobs/prep.py`, no model).
+- Done (issue #207): the same card suggests **questions to ask the employer**,
+  from what the ad leaves open and the candidate's preferences (`ask_questions`).
 - Done (task 15): the **fit** on each board card and listing
   (`src/unapply/jobs/fit.py`, `GET /candidates/<name>/fit[/<job>]`): a band from
   the baseline on the candidate's own levels only (on the profile without estimates

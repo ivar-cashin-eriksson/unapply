@@ -776,8 +776,10 @@ def test_interview_questions_once_connected(client):
     assert client.get(f"/candidates/nobody/prep/{jobs[1]}").status_code == 404
     assert client.get(f"/candidates/{name}/prep/nothing").status_code == 404
     ok(client.put(f"/candidates/{name}/connections/{jobs[1]}"))
-    questions = ok(client.get(url))
-    assert_no_rubric(questions)
+    prep = ok(client.get(url))
+    assert_no_rubric(prep)
+    assert prep["to_ask"]
+    questions = prep["asked"]
     assert questions[0]["skill"] and questions[0]["why"]
     assert questions[-1]["question"].startswith("Walk us through")
     links = ok(client.get(f"/board/{jobs[1]}"))["links"]

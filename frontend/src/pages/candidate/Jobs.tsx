@@ -1313,32 +1313,50 @@ function PrepCard({ candidate, listing, connected }: { candidate: string; listin
 }
 
 function PrepQuestions({ candidate, listing }: { candidate: string; listing: Listing }) {
-  const questions = useResource(() => api.prep(candidate, listing.name), `${candidate}:${listing.name}`)
-  if (questions.error) return <ErrorAlert error={questions.error} title="Couldn't load the questions" />
-  if (!questions.data) return <Loading label="Loading the questions" />
-  if (!questions.data.length) return null
+  const prep = useResource(() => api.prep(candidate, listing.name), `${candidate}:${listing.name}`)
+  if (prep.error) return <ErrorAlert error={prep.error} title="Couldn't load the questions" />
+  if (!prep.data) return <Loading label="Loading the questions" />
+  const { asked, to_ask } = prep.data
   return (
-    <div className="space-y-2">
-      <p className="font-medium">Questions you might be asked</p>
-      <p className="text-muted-foreground">From the skills the ad names and your own profile.</p>
-      <ol className="space-y-3">
-        {questions.data.map((q) => (
-          <li key={q.question} className="space-y-1 border-l-2 pl-3">
-            <p>{q.question}</p>
-            {q.skill && (
-              <Badge variant="outline" className="gap-1.5">
-                <CategoryDot category={listing.skill_categories[q.skill] ?? null} />
-                {q.skill}
-              </Badge>
-            )}
-            <p className="text-xs text-muted-foreground">{q.why}</p>
-            {q.experiences.length > 0 && (
-              <p className="text-xs text-muted-foreground">Draw on: {q.experiences.join('; ')}</p>
-            )}
-          </li>
-        ))}
-      </ol>
-    </div>
+    <>
+      {asked.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-medium">Questions you might be asked</p>
+          <p className="text-muted-foreground">From the skills the ad names and your own profile.</p>
+          <ol className="space-y-3">
+            {asked.map((q) => (
+              <li key={q.question} className="space-y-1 border-l-2 pl-3">
+                <p>{q.question}</p>
+                {q.skill && (
+                  <Badge variant="outline" className="gap-1.5">
+                    <CategoryDot category={listing.skill_categories[q.skill] ?? null} />
+                    {q.skill}
+                  </Badge>
+                )}
+                <p className="text-xs text-muted-foreground">{q.why}</p>
+                {q.experiences.length > 0 && (
+                  <p className="text-xs text-muted-foreground">Draw on: {q.experiences.join('; ')}</p>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {to_ask.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-medium">Questions you could ask them</p>
+          <p className="text-muted-foreground">From what the ad leaves open and your own preferences.</p>
+          <ul className="space-y-3">
+            {to_ask.map((q) => (
+              <li key={q.question} className="space-y-1 border-l-2 pl-3">
+                <p>{q.question}</p>
+                <p className="text-xs text-muted-foreground">{q.why}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   )
 }
 
