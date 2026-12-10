@@ -225,7 +225,10 @@ def compare(levels: list[SkillLevel]) -> Comparison | None:
 
 
 def demand(repo: Repository, taxonomy: Taxonomy) -> Counter[str]:
-    """Count how many jobs on the board ask for each skill.
+    """Count how many open jobs on the board ask for each skill.
+
+    Closed jobs are left out: they take no new connections, so candidates can't
+    act on them.
 
     Parameters
     ----------
@@ -237,11 +240,13 @@ def demand(repo: Repository, taxonomy: Taxonomy) -> Counter[str]:
     Returns
     -------
     Counter of str
-        Canonical skill name to the number of jobs whose current, approved rubric
-        has a criterion on it.
+        Canonical skill name to the number of open jobs whose current, approved
+        rubric has a criterion on it.
     """
     counts: Counter[str] = Counter()
     for x in listings(repo):
+        if x.closed:
+            continue
         job = repo.job(x.name)
         if job is not None:
             counts.update(rubric_skills(job.rubric, taxonomy))
