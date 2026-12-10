@@ -622,8 +622,20 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '20-job-listing-place')
 
-  // Back on the board, the job is marked as connected.
+  // A listing opens at the top, and "All jobs" returns to the place on the board.
+  expect(await page.evaluate<number>('window.scrollY')).toBe(0)
+  await page.setViewportSize({ width: 1280, height: 500 })
   await page.getByRole('link', { name: 'All jobs' }).click()
+  await expect(jobs.getByRole('listitem').last()).toBeVisible()
+  await page.evaluate('window.scrollTo(0, document.body.scrollHeight)')
+  expect(await page.evaluate<number>('window.scrollY')).toBeGreaterThan(0)
+  await jobs.getByRole('listitem').last().getByRole('link').first().click()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await page.evaluate<number>('window.scrollY')).toBe(0)
+  await page.getByRole('link', { name: 'All jobs' }).click()
+  await expect.poll(() => page.evaluate<number>('window.scrollY')).toBeGreaterThan(0)
+
+  // Back on the board, the job is marked as connected.
   const card = jobs.getByRole('listitem').filter({ hasText: 'Lynfjord Power' })
   await expect(card.getByText('Connected', { exact: true })).toBeVisible()
 
