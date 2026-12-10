@@ -145,14 +145,25 @@ describe('shortlist', () => {
     expect(screen.queryByRole('list', { name: "Don't meet the requirements" })).toBeNull()
   })
 
-  it('explains each criterion, with how many quotes support it but not the quotes, before a reveal', async () => {
+  it('explains each criterion, without the quotes, before a reveal', async () => {
     const { user } = open()
     await user.click(within(await screen.findByRole('heading', { name: 'Candidate A1A1' }).then((h) => h.closest('li') as HTMLElement)).getByRole('button', { name: /Why/ }))
     const reasons = screen.getByRole('region', { name: 'Reasons for Candidate A1A1' })
     expect(within(reasons).getByText('python: level used for a1a1.')).toBeInTheDocument()
-    expect(within(reasons).getByText(/1 quote supports this, shown once you reveal the candidate/)).toBeInTheDocument()
+    // The baseline's reason already counts its quotes, so this line doesn't repeat the number.
+    expect(within(reasons).getByText('Quotes are shown once you reveal the candidate')).toBeInTheDocument()
+    expect(within(reasons).queryByText(/quote supports this/)).toBeNull()
     expect(within(reasons).queryByText(/Built forecasts/)).toBeNull()
     expect(document.body.textContent).not.toMatch(/Built forecasts|Forecasts demand/)
+  })
+
+  it('keeps the number of quotes for an AI reason, which may not state it', async () => {
+    const data = shortlist()
+    data.ranking.candidates[0].model = 'claude-sonnet-5-5'
+    const { user } = open(data)
+    await user.click(within(await screen.findByRole('heading', { name: 'Candidate A1A1' }).then((h) => h.closest('li') as HTMLElement)).getByRole('button', { name: /Why/ }))
+    const reasons = screen.getByRole('region', { name: 'Reasons for Candidate A1A1' })
+    expect(within(reasons).getByText(/1 quote supports this, shown once you reveal the candidate/)).toBeInTheDocument()
   })
 
   it('explains each criterion with the quotes it cites, once revealed', async () => {

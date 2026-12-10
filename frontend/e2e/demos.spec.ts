@@ -268,7 +268,7 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   await first.getByRole('button', { name: /^Why for/ }).click()
   const reasons = page.getByRole('region', { name: /^Reasons for/ })
   await expect(reasons.getByRole('meter').first()).toBeVisible()
-  await expect(reasons.getByText(/quotes? supports? this, shown once you reveal the candidate/).first()).toBeVisible()
+  await expect(reasons.getByText('Quotes are shown once you reveal the candidate').first()).toBeVisible()
   await expect(reasons.locator('blockquote')).toHaveCount(0)
   await reasons.scrollIntoViewIfNeeded()
   await shot(page, '12-shortlist-reasons', { fullPage: false })
