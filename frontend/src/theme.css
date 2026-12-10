@@ -1,0 +1,87 @@
+/*
+ * The theme: every colour, font and the corner radius in the app.
+ *
+ * This is the only file to change to restyle the app. It uses shadcn's variable
+ * names, so a theme exported from tweakcn (or the shadcn themes page) can be pasted
+ * over the :root and .dark blocks as it is. Components never name a colour or a
+ * font themselves: they use these variables, through Tailwind classes such as
+ * bg-primary, text-muted-foreground or font-heading.
+ *
+ * The fonts are loaded in index.css; change the imports there together with the
+ * font names here.
+ */
+
+:root {
+  --background: #F4F7FA;
+  --foreground: #171B1F;
+  --card: #FDFDFE;
+  --card-foreground: #171B1F;
+  --popover: #FDFDFE;
+  --popover-foreground: #171B1F;
+  --primary: #22272C;
+  --primary-foreground: #FFFFFF;
+  --secondary: #ECEFF3;
+  --secondary-foreground: #171B1F;
+  --muted: #ECEFF3;
+  --muted-foreground: #606468;
+  --accent: #E7F5D1;
+  --accent-foreground: #425900;
+  --destructive: #D73431;
+  --destructive-foreground: #FFFFFF;
+  --border: #DDE0E3;
+  --input: #DDE0E3;
+  --ring: #8BB705;
+  --chart-1: #8BB705;
+  --chart-2: #3C8DDA;
+  --chart-3: #D06454;
+  --chart-4: #009CA3;
+  --chart-5: #9773D0;
+  --sidebar: #181D23;
+  --sidebar-foreground: #F6F7F8;
+  --sidebar-primary: #8BB705;
+  --sidebar-primary-foreground: #171B1F;
+  --sidebar-accent: #22272C;
+  --sidebar-accent-foreground: #F6F7F8;
+  --sidebar-border: #2E3133;
+  --sidebar-ring: #8BB705;
+  --font-sans: 'Inter Variable', Inter, sans-serif;
+  --font-serif: 'Inter Variable', Inter, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', monospace;
+  --font-heading: 'Space Grotesk Variable', 'Space Grotesk', sans-serif;
+  --radius: 0.625rem;
+}
+
+.dark {
+  --background: #0C0F12;
+  --foreground: #EBEDEF;
+  --card: #16191C;
+  --card-foreground: #EBEDEF;
+  --popover: #16191C;
+  --popover-foreground: #EBEDEF;
+  --primary: #A5ACB2;
+  --primary-foreground: #141619;
+  --secondary: #202326;
+  --secondary-foreground: #EBEDEF;
+  --muted: #202326;
+  --muted-foreground: #A2A5A8;
+  --accent: #2A3515;
+  --accent-foreground: #C4E192;
+  --destructive: #F66D67;
+  --destructive-foreground: #141619;
+  --border: #2E3133;
+  --input: #2E3133;
+  --ring: #9AC72B;
+  --chart-1: #9AC72B;
+  --chart-2: #73B6FA;
+  --chart-3: #F49383;
+  --chart-4: #30C8CF;
+  --chart-5: #BD9FF2;
+  --sidebar: #050709;
+  --sidebar-foreground: #EBEDEF;
+  --sidebar-primary: #9AC72B;
+  --sidebar-primary-foreground: #0C0F12;
+  --sidebar-accent: #202326;
+  --sidebar-accent-foreground: #EBEDEF;
+  --sidebar-border: #2E3133;
+  --sidebar-ring: #9AC72B;
+}
