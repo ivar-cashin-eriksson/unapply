@@ -504,6 +504,31 @@ class Repository:
                 raise NotFound(f"no answered question {question_id}")
             q.answer = answer.strip()
 
+    def delete_answer(self, name: str, question_id: int) -> None:
+        """Delete an answered question and its answer.
+
+        The profile is not touched.
+
+        Parameters
+        ----------
+        name : str
+            The candidate.
+        question_id : int
+            The question's `id`, from `answered_questions`.
+
+        Raises
+        ------
+        NotFound
+            If there is no such candidate, or no answered question of theirs with
+            that id.
+        """
+        with self.transaction() as s:
+            row = _candidate(s, name)
+            q = s.get(InterviewQuestionRow, question_id)
+            if q is None or q.candidate_id != row.id or q.answer is None:
+                raise NotFound(f"no answered question {question_id}")
+            s.delete(q)
+
     # Jobs
 
     def create_job(self, name: str, **settings: Any) -> None:  # noqa: ANN401

@@ -552,11 +552,15 @@ class Questions(BaseModel):
     waiting : list of Question
         Questions waiting for answers.
     answered : list of AnsweredQuestion
-        Questions answered before, oldest first.
+        Questions answered before whose answers the profile holds, oldest first.
+    earlier : list of AnsweredQuestion
+        Answers the profile no longer holds, such as after a new extraction. They
+        can be read and deleted, not edited.
     """
 
     waiting: list[Question]
     answered: list[AnsweredQuestion]
+    earlier: list[AnsweredQuestion] = []
 
 
 class Answers(BaseModel):

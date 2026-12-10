@@ -157,6 +157,45 @@ def apply_interview_sheet(profile: Profile, sheet_text: str) -> tuple[Profile, i
     return Profile.model_validate(updated.model_dump()), len(answered)
 
 
+def find_answer(
+    profile: Profile, skill: str, question: str, answer: str
+) -> Evidence | None:
+    """Find the evidence an interview answer left in the profile.
+
+    Parameters
+    ----------
+    profile : Profile
+        The profile to look in.
+    skill : str
+        The skill the question asked about.
+    question : str
+        The question.
+    answer : str
+        The answer as stored.
+
+    Returns
+    -------
+    Evidence or None
+        The answer's evidence, or None if the profile doesn't hold it, such as
+        after it was extracted again.
+    """
+    interviews = {s.id for s in profile.sources if s.kind == SourceKind.INTERVIEW}
+    target = profile.skill(skill)
+    linked = set(target.evidence_ids) if target else set()
+    locator = " ".join(question.split())
+    return next(
+        (
+            e
+            for e in profile.evidence
+            if e.id in linked
+            and e.source_id in interviews
+            and e.locator == locator
+            and e.quote == answer.strip()
+        ),
+        None,
+    )
+
+
 def replace_answer(
     profile: Profile, skill: str, question: str, old: str, new: str
 ) -> Profile:
@@ -188,21 +227,7 @@ def replace_answer(
         If the profile doesn't hold that answer, such as after it was extracted
         again.
     """
-    interviews = {s.id for s in profile.sources if s.kind == SourceKind.INTERVIEW}
-    target = profile.skill(skill)
-    linked = set(target.evidence_ids) if target else set()
-    locator = " ".join(question.split())
-    found = next(
-        (
-            e
-            for e in profile.evidence
-            if e.id in linked
-            and e.source_id in interviews
-            and e.locator == locator
-            and e.quote == old.strip()
-        ),
-        None,
-    )
+    found = find_answer(profile, skill, question, old)
     if found is None:
         raise InterviewError(f"the profile doesn't hold this answer about {skill}")
     updated = profile.model_copy(

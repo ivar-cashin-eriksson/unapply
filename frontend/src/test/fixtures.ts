@@ -141,6 +141,7 @@ export function questions(patch: Partial<Questions> = {}): Questions {
         builds_on: [],
       },
     ],
+    earlier: [],
     answered: [],
     ...patch,
   }

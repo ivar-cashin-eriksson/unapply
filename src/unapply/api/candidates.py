@@ -54,6 +54,7 @@ from unapply.interview.questions import (
 from unapply.interview.sheet import (
     InterviewError,
     apply_interview_sheet,
+    find_answer,
     replace_answer,
 )
 from unapply.llm import LLMError, StructuredLLM
@@ -369,6 +370,29 @@ def edit_answer(
     return questions(ctx, name)
 
 
+@router.delete("/{name}/answers/{question_id}")
+def delete_answer(name: str, question_id: int, ctx: Ctx) -> Questions:
+    """Delete an answer the profile no longer holds.
+
+    Answers in the profile can't be deleted here: they are the evidence of a skill.
+    """
+    profile = ctx.repo.profile(name)
+    old = next(
+        (q for q in ctx.repo.answered_questions(name) if q["id"] == question_id), None
+    )
+    if old is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such answer.")
+    if (
+        profile is not None
+        and find_answer(profile, old["skill"], old["text"], old["answer"]) is not None
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This answer is part of your profile."
+        )
+    ctx.repo.delete_answer(name, question_id)
+    return questions(ctx, name)
+
+
 @router.get("/{name}/profile")
 def get_profile(name: str, ctx: Ctx) -> CandidateProfile:
     """Show the profile as the candidate sees it, without the assessment.
@@ -502,6 +526,22 @@ def questions(ctx: Context, name: str) -> Questions:
             if parent in taxonomy.parents(s.name)
         ]
 
+    rows = []
+    for q in ctx.repo.answered_questions(name):
+        held = (
+            profile is not None
+            and find_answer(profile, q["skill"], q["text"], q["answer"]) is not None
+        )
+        item = AnsweredQuestion(
+            id=q["id"],
+            skill=q["skill"],
+            text=q["text"],
+            answer=q["answer"],
+            category=category.get(q["skill"]),
+            level=level.get(q["skill"]),
+        )
+        rows.append((item, held))
+
     return Questions(
         waiting=[
             Question(
@@ -516,17 +556,8 @@ def questions(ctx: Context, name: str) -> Questions:
             )
             for q in ctx.repo.pending_questions(name) or []
         ],
-        answered=[
-            AnsweredQuestion(
-                id=q["id"],
-                skill=q["skill"],
-                text=q["text"],
-                answer=q["answer"],
-                category=category.get(q["skill"]),
-                level=level.get(q["skill"]),
-            )
-            for q in ctx.repo.answered_questions(name)
-        ],
+        answered=[a for a, held in rows if held],
+        earlier=[a for a, held in rows if not held],
     )
 
 
