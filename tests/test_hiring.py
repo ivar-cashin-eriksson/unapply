@@ -624,6 +624,31 @@ def test_an_employer_lists_the_threads_of_all_their_jobs(client, repo):
     assert [t["job"] for t in ok(client.get(url))] == [second, first]
 
 
+def test_an_employer_counts_unread_messages_without_the_threads(client, repo):
+    first, second, third = board(client)[:3]
+    for job in (first, second):
+        move_to(repo, job, "Nordlys A/S")
+    move_to(repo, third, "Another ApS")
+    name, profile_id = john_on(client, first, second, third)
+    url = "/employers/nordlys%20a%2Fs/unread"
+    assert ok(client.get(url)) == {"unread": 0}
+    for job in (first, second, third):
+        ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+    for job in (first, first, second, third):
+        ok(client.post(f"/candidates/{name}/messages/{job}", json={"text": "Hi"}), 201)
+    # The employer's own messages and other companies' threads don't count.
+    ok(
+        client.post(
+            f"/jobs/{second}/candidates/{profile_id}/messages", json={"text": "Hello"}
+        ),
+        201,
+    )
+    assert ok(client.get(url)) == {"unread": 3}
+    ok(client.post(f"/jobs/{first}/candidates/{profile_id}/messages/read"))
+    assert ok(client.get(url)) == {"unread": 1}
+    assert ok(client.get("/employers/Nobody%20ApS/unread")) == {"unread": 0}
+
+
 def test_a_company_without_jobs_has_no_threads(client):
     assert ok(client.get("/employers/Nobody%20ApS/messages")) == []
 

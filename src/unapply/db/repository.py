@@ -1570,6 +1570,36 @@ class Repository:
                 )
             return {(c, j): n for c, j, n in s.execute(query).all()}
 
+    def count_unread_messages(self, sender: Sender, jobs: list[str]) -> int:
+        """Count one side's unread messages on some jobs, with one query.
+
+        Parameters
+        ----------
+        sender : {"candidate", "employer"}
+            Whose messages, as in `unread_messages`.
+        jobs : list of str
+            The jobs' names; names that don't exist count for nothing.
+
+        Returns
+        -------
+        int
+            How many are unread, over all threads on those jobs.
+        """
+        if not jobs:
+            return 0
+        with self.transaction() as s:
+            query = (
+                select(func.count())
+                .select_from(MessageRow)
+                .join(JobRow, JobRow.id == MessageRow.job_id)
+                .where(
+                    MessageRow.sender == sender,
+                    MessageRow.read_at.is_(None),
+                    JobRow.name.in_(jobs),
+                )
+            )
+            return s.execute(query).scalar_one()
+
     # Skill taxonomy
 
     def save_taxonomy(self, taxonomy: Taxonomy) -> None:

@@ -89,6 +89,7 @@ describe("the employer's messages", () => {
     const asked = message(1, 'candidate', 'When can we talk?')
     let unread = 1
     vi.spyOn(api, 'employerThreads').mockImplementation(async () => [thread({ messages: [asked], unread })])
+    const count = vi.spyOn(api, 'employerUnread').mockImplementation(async () => ({ unread }))
     vi.spyOn(api, 'employerThread').mockResolvedValue({ messages: [asked], unread: 1 })
     vi.spyOn(api, 'employerRead').mockImplementation(async () => {
       unread = 0
@@ -99,6 +100,7 @@ describe("the employer's messages", () => {
     expect(await screen.findByRole('link', { name: 'Messages, 1 unread' })).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: /^Open the thread with John Doe/ }))
     expect(await screen.findByRole('link', { name: 'Messages' })).toBeInTheDocument()
+    expect(count).toHaveBeenCalledWith(COMPANY)
   })
 
   it('says when there are none, and is linked from the employer header only', async () => {

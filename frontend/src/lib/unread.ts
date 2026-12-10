@@ -32,18 +32,18 @@ export function useUnread(company: string | null): number {
 }
 
 /**
- * Reload the unread count of a company from its threads.
+ * Reload the unread count of a company from the server, which counts it without the threads.
  *
  * A failed load keeps the count shown before: the count is a convenience in the header,
  * and the Messages page reports its own errors.
  */
 export async function refreshUnread(company: string): Promise<void> {
-  let threads
+  let unread
   try {
-    threads = await api.employerThreads(company)
+    ;({ unread } = await api.employerUnread(company))
   } catch {
     return
   }
-  current = { company, count: threads.reduce((sum, t) => sum + t.unread, 0) }
+  current = { company, count: unread }
   for (const listener of listeners) listener()
 }
