@@ -13,9 +13,15 @@ const HIDDEN_FROM_CANDIDATES = /estimat|confidence|claim support|overclaim|rubri
 
 /** A screenshot of the whole page; of the window only where a bar is fixed at the bottom. */
 async function shot(page: Page, name: string, { fullPage = true } = {}) {
-  // Let toasts and transitions settle so the pictures are stable.
+  // Scroll to the top, so a full-page capture doesn't catch the sticky header mid-page.
+  await page.evaluate('window.scrollTo(0, 0)')
+  // Hide the toasts, which would otherwise sit over the content in the picture.
+  const hidden = await page.addStyleTag({ content: '[data-sonner-toaster] { display: none !important; }' })
+  // Let transitions settle so the pictures are stable.
   await page.waitForTimeout(300)
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage })
+  // Show the toasts again: the test may still expect them.
+  await hidden.evaluate((style) => style.remove())
 }
 
 test('the John Doe demo: material, review, questions, profile and dashboard', async ({ page }) => {
