@@ -16,6 +16,7 @@ const CANDIDATE_STEPS = [
 export function Home() {
   return (
     <div className="space-y-12">
+      <title>unapply</title>
       <section className="space-y-4 pt-6">
         <p className="text-sm font-medium text-primary">Apply without applying</p>
         <h1 className="max-w-2xl text-4xl font-semibold tracking-tight">

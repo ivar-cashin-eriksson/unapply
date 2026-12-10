@@ -990,6 +990,14 @@ test('a real candidate is refused paid calls, and told about the demo', async ({
   await expect(page.getByText('No files yet. Your CV is a good start.')).toBeVisible()
 })
 
+test('each page has its own browser title', async ({ page }) => {
+  await page.goto('/')
+  await expect(page).toHaveTitle('unapply')
+  await page.goto('/candidates')
+  await expect(page).toHaveTitle(/ · unapply$/)
+  await expect(page).not.toHaveTitle('unapply')
+})
+
 test('the keyboard reaches the main actions', async ({ page }) => {
   await page.goto('/')
   await page.keyboard.press('Tab')
