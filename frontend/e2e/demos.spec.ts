@@ -27,6 +27,8 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(page).toHaveURL(/\/candidates\/john-doe-demo[-\d]*\/material$/)
   await expect(page.getByText('This is the John Doe demo')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Upload files' })).toHaveCount(0)
+  // John's synthetic GitHub profile is read from a fixture, not the network.
+  await expect(page.getByLabel('GitHub username')).toHaveValue('john-doe-demo')
   await shot(page, '02-candidate-material')
   // John's own files can be downloaded as uploaded, even in the demo.
   const cv = page.waitForEvent('download')

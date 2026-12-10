@@ -1,0 +1,48 @@
+{
+  "repos": [
+    {
+      "name": "cph-bikeshare",
+      "html_url": "https://github.com/john-doe-demo/cph-bikeshare",
+      "language": "Python",
+      "stargazers_count": 3,
+      "topics": [
+        "streamlit",
+        "forecasting",
+        "open-data"
+      ],
+      "created_at": "2024-03-02T10:00:00Z",
+      "pushed_at": "2024-06-18T18:30:00Z",
+      "description": "Predicts bike-share availability in Copenhagen from open data.",
+      "fork": false,
+      "archived": false
+    },
+    {
+      "name": "ab-test-notes",
+      "html_url": "https://github.com/john-doe-demo/ab-test-notes",
+      "language": "Jupyter Notebook",
+      "stargazers_count": 0,
+      "topics": [],
+      "created_at": "2023-09-10T10:00:00Z",
+      "pushed_at": "2023-11-05T12:00:00Z",
+      "description": "Notebooks on power analysis for pricing tests.",
+      "fork": false,
+      "archived": false
+    },
+    {
+      "name": "forecasting-lib",
+      "html_url": "https://github.com/john-doe-demo/forecasting-lib",
+      "language": "Python",
+      "stargazers_count": 0,
+      "topics": [],
+      "created_at": "2022-01-01T10:00:00Z",
+      "pushed_at": "2022-02-01T10:00:00Z",
+      "description": "A fork with documentation fixes.",
+      "fork": true,
+      "archived": false
+    }
+  ],
+  "readmes": {
+    "cph-bikeshare": "# cph-bikeshare\n\nA small Streamlit app that forecasts how many bikes are free at each Copenhagen station.\n\nThe forecasts use open data and a gradient boosting model, and the code is covered by pytest tests.\n\n## Run it\n\n`docker build -t bikeshare . && docker run -p 8501:8501 bikeshare`\n",
+    "ab-test-notes": "# ab-test-notes\n\nNotebooks on sample sizes and power analysis for A/B tests of price changes.\n"
+  }
+}

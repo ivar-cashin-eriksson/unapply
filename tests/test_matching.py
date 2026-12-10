@@ -22,7 +22,6 @@ from unapply.db.models import AuditEntryRow
 from unapply.db.repository import Repository, RubricLocked
 from unapply.estimation.claims import claim_support
 from unapply.estimation.skills import estimate_skills, skills_without_estimate
-from unapply.ingest.documents import load_path
 from unapply.ingest.extract import extract_profile
 from unapply.interview.questions import select_topics, write_questions
 from unapply.interview.sheet import apply_interview_sheet
@@ -108,7 +107,7 @@ def _estimated(profile: Profile, recording: str) -> Profile:
 def john() -> Profile:
     """John's approved, interviewed and re-estimated profile, from his recordings."""
     draft = extract_profile(
-        load_path(JOHN / "material"), ReplayLLM(JOHN / "extraction.json")
+        demo.john_documents(), ReplayLLM(JOHN / "extraction.json")
     ).profile
     from unapply.review import apply_review_sheet
 

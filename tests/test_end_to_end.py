@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from unapply.app import demo
 from unapply.cli import main
 from unapply.schemas import Profile, SkillLevel, SourceKind
 
@@ -61,7 +62,11 @@ def run(*args: object) -> int:
     return main([str(a) for a in args])
 
 
-def test_john_doe_from_material_to_estimated_profile(out, capsys):
+def test_john_doe_from_material_to_estimated_profile(out, capsys, monkeypatch):
+    # His synthetic GitHub profile comes from a fixture, never the network.
+    monkeypatch.setattr(
+        "unapply.cli.cached_fetcher", lambda _dir: demo.github_fetcher()
+    )
     edits = yaml.safe_load((FIXTURE / "review_edits.yaml").read_text(encoding="utf-8"))
     draft, sheet, reviewed = (
         out / "profile.draft.json",
@@ -75,9 +80,20 @@ def test_john_doe_from_material_to_estimated_profile(out, capsys):
         if LIVE
         else ["--replay", FIXTURE / "extraction.json"]
     )
-    assert run("ingest", FIXTURE / "material", *model, "--out", draft) == 0
+    assert (
+        run(
+            "ingest",
+            FIXTURE / "material",
+            *("--github", demo.GITHUB_USER),
+            *model,
+            "--out",
+            draft,
+        )
+        == 0
+    )
     printed = capsys.readouterr().out
     assert "source: cv         cv.md" in printed
+    assert "source: github" in printed
     assert "rejected quotes (not found in their source): 0" in printed
     assert "dropped for lack of evidence: 0" in printed
 

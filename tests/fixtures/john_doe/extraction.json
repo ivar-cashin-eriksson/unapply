@@ -717,6 +717,17 @@
             "quote": "German (basic)"
           }
         ]
+      },
+      {
+        "name": "pytest",
+        "category": "technology",
+        "self_level": null,
+        "evidence": [
+          {
+            "source": "S3",
+            "quote": "the code is covered by pytest tests."
+          }
+        ]
       }
     ],
     "preferences": {

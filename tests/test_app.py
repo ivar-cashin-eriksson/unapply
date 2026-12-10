@@ -88,12 +88,12 @@ def test_john_doe_demo_hides_the_assessment_from_the_candidate():
 
     # Material: extract (replayed); the app moves on to the review.
     click(at, "extract")
-    assert "Found 7 experiences and 45 skills" in flash(at)
+    assert "Found 7 experiences and 46 skills" in flash(at)
     assert at.session_state["step"] == "Review"
 
     # Review: John's edits, approved; the app moves on to the questions.
     click(at, "john_review")
-    assert "Approved: 30 skills, 26 with your level" in flash(at)
+    assert "Approved: 31 skills, 26 with your level" in flash(at)
     assert at.session_state["step"] == "Questions"
     assert_no_assessment(at)
 
