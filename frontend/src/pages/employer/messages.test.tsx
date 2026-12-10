@@ -64,6 +64,29 @@ describe("the employer's messages", () => {
     expect(within(open).getAllByRole('listitem')).toHaveLength(2)
   })
 
+  it('keeps an unsent message when the thread is closed, and drops it once sent', async () => {
+    signIn('employer', COMPANY)
+    vi.spyOn(api, 'employerThreads').mockResolvedValue([thread()])
+    vi.spyOn(api, 'employerThread').mockResolvedValue({ messages: [], unread: 0 })
+    const send = vi.spyOn(api, 'employerSend').mockResolvedValue(message(1, 'employer', 'Tuesday?'))
+    const { user, unmount } = renderApp('/jobs/messages')
+
+    let row = await screen.findByRole('article', { name: 'John Doe, Senior Data Scientist' })
+    await user.click(within(row).getByRole('button', { name: /^Open the thread/ }))
+    await user.type(await within(row).findByLabelText('Message to John Doe'), 'Tuesday?')
+    unmount()
+
+    const again = renderApp('/jobs/messages')
+    row = await screen.findByRole('article', { name: 'John Doe, Senior Data Scientist' })
+    await again.user.click(within(row).getByRole('button', { name: /^Open the thread/ }))
+    const box = await within(row).findByLabelText('Message to John Doe')
+    expect(box).toHaveValue('Tuesday?')
+    await again.user.click(within(row).getByRole('button', { name: 'Send' }))
+    expect(send).toHaveBeenCalledWith('data-scientist', 'p-1', 'Tuesday?')
+    await waitFor(() => expect(box).toHaveValue(''))
+    expect(window.sessionStorage.length).toBe(0)
+  })
+
   it('says that the first message to a found candidate is the invitation', async () => {
     signIn('employer', COMPANY)
     vi.spyOn(api, 'employerThreads').mockResolvedValue([thread({ found: true, invitation_pending: true })])

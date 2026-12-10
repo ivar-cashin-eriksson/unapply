@@ -37,7 +37,14 @@ interface Props {
 export function MessageThread({ label, me, other, threadKey, load, markRead, send, onRead, sendLabel = 'Send' }: Props) {
   const thread = useResource(load, threadKey)
   const [fresh, setFresh] = useState<Set<number>>(new Set())
-  const [text, setText] = useState('')
+  const draftKey = `unapply:draft:${me}:${threadKey}`
+  const [text, setText] = useState(() => readDraft(draftKey))
+  const [draftFor, setDraftFor] = useState(draftKey)
+  if (draftFor !== draftKey) {
+    // Another thread: show its unsent text, not this one's.
+    setDraftFor(draftKey)
+    setText(readDraft(draftKey))
+  }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const list = useRef<HTMLOListElement>(null)
@@ -65,6 +72,11 @@ export function MessageThread({ label, me, other, threadKey, load, markRead, sen
     if (el) el.scrollTop = el.scrollHeight
   }, [count])
 
+  function edit(value: string) {
+    setText(value)
+    writeDraft(draftKey, value)
+  }
+
   async function submit(e?: React.FormEvent) {
     e?.preventDefault()
     if (!text.trim() || busy) return
@@ -74,7 +86,7 @@ export function MessageThread({ label, me, other, threadKey, load, markRead, sen
       const sent = await send(text)
       const messages = thread.data?.messages ?? []
       thread.set({ messages: [...messages, sent], unread: 0 })
-      setText('')
+      edit('')
     } catch (err) {
       setError(err)
     } finally {
@@ -131,7 +143,7 @@ export function MessageThread({ label, me, other, threadKey, load, markRead, sen
           value={text}
           rows={3}
           placeholder={`Write to ${other}…`}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => edit(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void submit()
           }}
@@ -168,4 +180,23 @@ export function UnreadBadge({ count }: { count: number }) {
       <MessagesSquare aria-hidden /> {count} new message{count === 1 ? '' : 's'}
     </Badge>
   )
+}
+
+/** The unsent text of a thread kept for this browser session, or an empty string. */
+function readDraft(key: string): string {
+  try {
+    return sessionStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/** Keep the unsent text of a thread for this browser session; an empty text removes it. */
+function writeDraft(key: string, value: string) {
+  try {
+    if (value) sessionStorage.setItem(key, value)
+    else sessionStorage.removeItem(key)
+  } catch {
+    // Storage is unavailable: the text is only kept while the thread is open.
+  }
 }

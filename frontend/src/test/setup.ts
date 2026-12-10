@@ -9,6 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   // Who is signed in is kept in local storage; each test starts signed out.
   window.localStorage.clear()
+  window.sessionStorage.clear()
 })
 
 class ResizeObserverStub {
