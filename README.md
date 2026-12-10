@@ -67,6 +67,12 @@ uv sync
 uv run pytest
 ```
 
+On Windows, `uv sync` and `uv run` can't replace `.venv\Scripts\unapply.exe` while
+`uv run unapply api` is running (`os error 32`). After the first `uv sync`, run
+commands with `uv run --no-sync` while a server is up, for example
+`uv run --no-sync pytest`, and set `UV_NO_SYNC=1` before `npm` scripts that call
+`uv`.
+
 To call the Claude API, copy `.env.example` to `.env` and add your key. `.env` is
 gitignored; variables already set in your environment take precedence over it.
 
