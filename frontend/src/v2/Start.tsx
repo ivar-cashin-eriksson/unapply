@@ -47,7 +47,7 @@ export function Start() {
               <Link to="/v2/candidate/setup/account">Create an account <ArrowRight aria-hidden /></Link>
             </Button>
             <Button asChild size="lg" variant="outline">
-              <Link to="/v2/candidate">Sign in</Link>
+              <Link to="/v2/sign-in">Sign in</Link>
             </Button>
           </div>
         ) : (

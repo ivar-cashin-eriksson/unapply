@@ -118,29 +118,61 @@ class Repository:
 
     # Candidates
 
-    def create_candidate(self, name: str, **settings: Any) -> None:  # noqa: ANN401
+    def create_candidate(
+        self,
+        name: str,
+        email: str | None = None,
+        **settings: Any,  # noqa: ANN401
+    ) -> None:
         """Add a candidate without a profile.
 
         Parameters
         ----------
         name : str
             Lowercase letters, digits, "-" and "_", at most 64, as for workspaces.
+        email : str or None
+            The email they registered with and sign in by, stored lowercase.
         **settings
             Initial settings, such as `demo=True` or `github="johndoe"`.
 
         Raises
         ------
         ValueError
-            If the name isn't valid or is taken.
+            If the name isn't valid, or the name or email is taken.
         """
         _check_name(name)
+        email = email.strip().lower() if email else None
         with self.transaction() as s:
             if _candidate(s, name, missing_ok=True) is not None:
                 raise ValueError(f"a candidate called {name!r} already exists")
+            if email and s.scalar(select(CandidateRow.id).filter_by(email=email)):
+                raise ValueError(f"{email} is already registered")
             s.add(
                 CandidateRow(
-                    id=uuid4(), name=name, settings=settings, created_at=datetime.now()
+                    id=uuid4(),
+                    name=name,
+                    email=email,
+                    settings=settings,
+                    created_at=datetime.now(),
                 )
+            )
+
+    def candidate_by_email(self, email: str) -> str | None:
+        """Find who registered with an email.
+
+        Parameters
+        ----------
+        email : str
+            The email, in any case.
+
+        Returns
+        -------
+        str or None
+            The candidate's name, or None if nobody registered with it.
+        """
+        with self.transaction() as s:
+            return s.scalar(
+                select(CandidateRow.name).filter_by(email=email.strip().lower())
             )
 
     def candidate_names(self) -> list[str]:

@@ -149,6 +149,11 @@ export const api = {
   createCandidate: (name: string, github: string | null) =>
     json<CandidateSummary>('POST', '/candidates', { name, github }),
   createDemoCandidate: () => json<CandidateSummary>('POST', '/demos/candidate'),
+  /** Register a candidate: for now a John Doe demo under their username and email. */
+  registerCandidate: (name: string, email: string) =>
+    json<CandidateSummary>('POST', '/accounts/candidates', { name, email }),
+  /** Sign a candidate in by email (no passwords yet). Returns their username. */
+  signInCandidate: (email: string) => json<{ name: string }>('POST', '/accounts/sign-in', { email }),
   candidate: (name: string) => json<CandidateSummary>('GET', c(name)),
   setGithub: (name: string, github: string | null) =>
     json<CandidateSummary>('PATCH', c(name), { github }),

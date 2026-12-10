@@ -147,3 +147,7 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   employers see it, and certification criteria, beside the spider chart as yes/no,
   years and number of roles, without organisations, names or quotes. Industries are
   track record items (`config/track_record.yaml`); domain skills stay skills.
+- **Make-believe accounts for the demo app** (2026-12-10): in the v2 UI a candidate
+  registers with a username and email and signs in with the email alone: no passwords
+  or sessions yet. Every registered candidate is a John Doe demo under their own name
+  (John's material, recorded answers), so the demo never makes paid calls.

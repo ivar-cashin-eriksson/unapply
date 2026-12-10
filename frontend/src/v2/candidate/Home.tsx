@@ -2,11 +2,12 @@ import { ArrowRight, BookOpen, CircleHelp, Gauge, PartyPopper } from 'lucide-rea
 import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
+import { useAccount } from '@/lib/account'
 import { FeedItem } from '@/v2/components/activity'
 import { CompanyMark } from '@/v2/components/brand'
 import { RankPill, JourneyCounts, StageBadge } from '@/v2/components/journey'
 import { EmptyState, PageHeader, Panel, Section } from '@/v2/components/layout'
-import { CANDIDATE, FEED, JOBS, SUGGESTIONS } from '@/v2/dummy'
+import { FEED, JOBS, SUGGESTIONS } from '@/v2/dummy'
 import { STAGE_NEXT, YOUR_TURN, type Stage } from '@/v2/journey'
 
 const ACTION: Partial<Record<Stage, string>> = {
@@ -19,13 +20,14 @@ const SUGGESTION_ICON = { question: CircleHelp, rate: Gauge, learn: BookOpen }
 
 /** Home: what needs you now, what changed, and how to improve your chances. */
 export function Home() {
+  const name = useAccount('candidate')
   const turn = JOBS.filter((j) => YOUR_TURN.has(j.stage))
   const counts: Partial<Record<Stage, number>> = {}
   for (const j of JOBS) counts[j.stage] = (counts[j.stage] ?? 0) + 1
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="Wednesday 10 December" title={`Hi ${CANDIDATE.name.split(' ')[0]}`} description="Here's what's happening with your jobs." />
+      <PageHeader eyebrow="Wednesday 10 December" title={`Hi ${name}`} description="Here's what's happening with your jobs." />
 
       <Section title="Your turn" description="Jobs waiting for you to act.">
         {turn.length === 0 ? (

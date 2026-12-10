@@ -25,10 +25,12 @@ import { cn } from '@/lib/utils'
 export type Level = 1 | 2 | 3 | 4 | 5
 export type LevelSize = 'default' | 'compact' | 'mini'
 
-const level = (n: number) => LEVELS.find((l) => l.value === n)!
+/** 0 stands for a skill not rated yet. */
+const UNRATED = { value: 0, name: 'Not rated', meaning: 'Not rated yet: pick the level that fits.' }
+const level = (n: number) => LEVELS.find((l) => l.value === n) ?? UNRATED
 
 /** "4 Advanced" */
-const levelLabel = (n: number) => `${n} ${level(n).name}`
+const levelLabel = (n: number) => (n ? `${n} ${level(n).name}` : UNRATED.name)
 
 /** The look of a changeable meter: a field, like an input. */
 const FIELD =
@@ -212,7 +214,7 @@ function Ring({ value, estimated }: { value: number; estimated?: number }) {
       />
       {estimated && <circle cx={12 + out * Math.cos(angle)} cy={12 + out * Math.sin(angle)} r="1.4" className="fill-foreground/70" />}
       <text x="12" y="12" textAnchor="middle" dominantBaseline="central" className="fill-foreground font-mono text-[9px] font-semibold">
-        {value}
+        {value || '–'}
       </text>
     </svg>
   )
@@ -224,14 +226,15 @@ function Ring({ value, estimated }: { value: number; estimated?: number }) {
  * `label` names the skill for screen readers ("Python level").
  */
 export function LevelMeter({
-  self,
+  self: given,
   estimated,
   size = 'default',
   onChange,
   label,
   showName = size === 'default',
 }: {
-  self: Level | number
+  /** Null (or 0) for a skill not rated yet. */
+  self: Level | number | null
   estimated?: Level | number
   size?: LevelSize
   onChange?: (level: Level) => void
@@ -240,6 +243,7 @@ export function LevelMeter({
   showName?: boolean
 }) {
   const [hover, setHover] = useState<number>()
+  const self = given ?? 0
   const name = label ? `${label} level` : 'Level'
   const described = `${name}: ${levelLabel(self)}${estimated ? `, evidence ${levelLabel(estimated)}` : ''}`
 
@@ -250,7 +254,7 @@ export function LevelMeter({
     ) : (
       <>
         <Bars value={self} estimated={estimated} size="compact" />
-        <span className="font-mono text-xs tabular-nums">{showName ? levelLabel(self) : self}</span>
+        <span className="font-mono text-xs tabular-nums">{showName ? levelLabel(self) : self || '–'}</span>
       </>
     )
     const shape = mini ? 'inline-flex rounded-full' : 'inline-flex h-7 items-center gap-1.5 rounded-md px-1.5'

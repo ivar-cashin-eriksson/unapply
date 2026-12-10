@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { signIn } from '@/lib/account'
 import { LevelMeter, type Level, type LevelSize } from '@/v2/components/level'
 import { renderApp } from '@/test/render'
 
@@ -58,6 +59,7 @@ describe('LevelMeter', () => {
   })
 
   it('keeps profile level changes waiting until confirmed', async () => {
+    signIn('candidate', 'alex')
     const { user } = renderApp('/v2/candidate/profile')
     const sql = await screen.findAllByRole('radiogroup', { name: 'SQL level' })
     expect(screen.queryByText(/changes? waiting/)).not.toBeInTheDocument()

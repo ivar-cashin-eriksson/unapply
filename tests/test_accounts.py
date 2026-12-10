@@ -1,0 +1,74 @@
+"""Registering and signing in: make-believe accounts that are John Doe demos."""
+
+import anthropic
+import pytest
+from fastapi.testclient import TestClient
+
+from unapply.api.app import create_app
+from unapply.db.engine import database_url, init_db
+from unapply.db.repository import Repository
+
+
+@pytest.fixture(autouse=True)
+def no_client(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("the API created an Anthropic client")
+
+    monkeypatch.setattr(anthropic, "Anthropic", refuse)
+
+
+@pytest.fixture
+def client(tmp_path):
+    init_db()
+    repo = Repository.from_url(database_url())
+    yield TestClient(create_app(repo=repo, uploads=tmp_path / "uploads"))
+    repo.engine.dispose()
+
+
+def register(client, name="alex", email="alex@example.com"):
+    return client.post("/accounts/candidates", json={"name": name, "email": email})
+
+
+def test_registering_creates_a_demo_candidate_with_johns_material(client):
+    r = register(client)
+    assert r.status_code == 201, r.text
+    assert r.json()["name"] == "alex"
+    files = client.get("/candidates/alex/material").json()
+    assert {f["name"] for f in files} == {"cv.md", "notes.md"}
+    # John's material is fixed, so the recorded answers fit it.
+    assert client.post("/candidates/alex/material", files=[]).status_code != 201
+
+
+def test_a_registered_candidate_builds_a_profile_without_paid_calls(client):
+    register(client)
+    r = client.post("/candidates/alex/extract")
+    assert r.status_code == 200, r.text
+    assert client.get("/candidates/alex").json()["has_profile"]
+
+
+def test_signing_in_finds_the_candidate_by_email_in_any_case(client):
+    register(client)
+    r = client.post("/accounts/sign-in", json={"email": " Alex@Example.com "})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"name": "alex"}
+
+
+def test_signing_in_with_an_unknown_email_is_refused(client):
+    r = client.post("/accounts/sign-in", json={"email": "nobody@example.com"})
+    assert r.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("name", "email"),
+    [("alex", "other@example.com"), ("other", "ALEX@example.com")],
+)
+def test_a_taken_username_or_email_is_refused(client, name, email):
+    register(client)
+    assert register(client, name, email).status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("name", "email"), [("Alex Smith", "alex@example.com"), ("alex", "not-an-email")]
+)
+def test_an_invalid_username_or_email_is_refused(client, name, email):
+    assert register(client, name, email).status_code == 422

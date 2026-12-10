@@ -1,12 +1,12 @@
 import { Briefcase, House, LogOut, Sprout, UserRound } from 'lucide-react'
 import { Suspense } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
 
 import { Loading } from '@/components/states'
 import { Button } from '@/components/ui/button'
+import { signOut, useAccount } from '@/lib/account'
 import { cn } from '@/lib/utils'
 import { Avatar, Logo, ThemeToggle } from '@/v2/components/brand'
-import { CANDIDATE } from '@/v2/dummy'
 
 const NAV = [
   { to: '/v2/candidate', label: 'Home', icon: House, end: true },
@@ -18,6 +18,8 @@ const NAV = [
 /** The candidate app's frame for everyday use: Home · Jobs · Grow · Profile. */
 export function CandidateShell() {
   const navigate = useNavigate()
+  const name = useAccount('candidate')
+  if (!name) return <Navigate to="/v2/sign-in" replace />
   return (
     <div className="min-h-svh">
       {/* No blur on phones: it would trap the fixed bottom nav inside the header. */}
@@ -44,11 +46,14 @@ export function CandidateShell() {
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
-            <span className="flex items-center gap-2 px-2 text-sm font-medium" aria-label={`Signed in as ${CANDIDATE.name}`}>
-              <Avatar initials={CANDIDATE.initials} />
-              <span className="max-md:sr-only">{CANDIDATE.name}</span>
+            <span className="flex items-center gap-2 px-2 text-sm font-medium" aria-label={`Signed in as ${name}`}>
+              <Avatar initials={name.slice(0, 2).toUpperCase()} />
+              <span className="max-md:sr-only">{name}</span>
             </span>
-            <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => navigate('/v2')}>
+            <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => {
+                signOut('candidate')
+                navigate('/v2')
+              }}>
               <LogOut aria-hidden />
             </Button>
           </div>

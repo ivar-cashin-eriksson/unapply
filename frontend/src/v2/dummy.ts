@@ -227,7 +227,8 @@ export type Support = 'strong' | 'some' | 'self'
 
 export interface Claim {
   text: string
-  support: Support
+  /** How well the evidence backs it; left out where it isn't known yet. */
+  support?: Support
   evidence: { source: string; quote: string }[]
 }
 
