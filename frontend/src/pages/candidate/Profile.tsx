@@ -243,6 +243,7 @@ function ExperienceGroup({ kind, experiences }: { kind: ExperienceKind; experien
  */
 function Statistics({ profile }: { profile: CandidateProfile }) {
   const rated = profile.skills.filter((s) => s.self_level !== null).length
+  const unrated = profile.skills.length - rated
   const kinds = KIND_ORDER.map((kind) => {
     const n = profile.experiences.filter((x) => x.kind === kind).length
     return n ? `${n} ${(n === 1 ? EXPERIENCE_KINDS[kind].label : EXPERIENCE_KINDS[kind].plural).toLowerCase()}` : null
@@ -281,6 +282,13 @@ function Statistics({ profile }: { profile: CandidateProfile }) {
             Your level by area
           </p>
           <AreaSpider areas={skillsByArea(profile.skills)} />
+          {unrated > 0 && (
+            <p className="mt-2 text-sm">
+              <Link to="../review?tab=skills&view=unrated" className="text-primary underline-offset-4 hover:underline">
+                Rate the {unrated} without a level
+              </Link>
+            </p>
+          )}
         </section>
       </CardContent>
     </Card>
