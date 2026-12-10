@@ -266,7 +266,7 @@ export function JobBoard() {
             </Button>
           }
         >
-          Jobs appear here once an employer approves what they match on. Add eleven invented demo
+          Jobs appear here once an employer approves what they match on. Add twelve invented demo
           jobs to try the board: it costs nothing.
         </EmptyState>
         <div className="mt-4">

@@ -126,8 +126,8 @@ def folders() -> list[str]:
     return [entry["folder"] for entry in spec["jobs"]]
 
 
-def test_the_board_lists_eleven_jobs_each_with_its_files():
-    assert len(folders()) == 11
+def test_the_board_lists_twelve_jobs_each_with_its_files():
+    assert len(folders()) == 12
     assert folders()[0] == "fjord_grocery"
     assert sorted(folders()) == sorted(
         p.name for p in JOBS.iterdir() if p.is_dir() and p.name != "__pycache__"
@@ -208,6 +208,7 @@ BEST = {
     "oresund_academy": "ida-thorsen",
     "bogreol_online": "mikkel-lund",
     "smoerblomst_dairy": "astrid-holm",
+    "skaerm_embedded": "nadia-kowal",
 }
 
 
@@ -355,7 +356,7 @@ def test_search_by_words_location_work_mode_and_seniority(found):
 
     everything = search(found)
     assert [x.name for x in everything.listings] == [x.name for x in found]
-    assert everything.total == 11
+    assert everything.total == 12
     assert everything.locations == ["Aarhus", "Bengaluru", "Berlin", "Copenhagen"]
     assert everything.work_modes == list(WorkMode)
     assert everything.seniorities == [Seniority.JUNIOR, Seniority.MID, Seniority.SENIOR]
@@ -373,7 +374,7 @@ def test_search_by_words_location_work_mode_and_seniority(found):
         "Tidevand Software GmbH",
         "Kaveri Retail Pvt Ltd",
     ]
-    assert len(titles(location="Copenhagen")) == 10
+    assert len(titles(location="Copenhagen")) == 11
     # A country finds the jobs in its cities, by any name the gazetteer knows.
     assert titles(location="Danmark") == titles(location="Copenhagen")
     assert titles(location="India") == titles(location="Bangalore")
@@ -403,7 +404,7 @@ def test_search_by_work_permit_vacancies_and_skills(found):
     assert {"python", "sql", "pytorch", "danish"} <= set(everything.skills)
     # A permit finds the jobs open to its holder: a member state's covers "EU".
     assert titles(work_permit="IN") == ["Kaveri Retail Pvt Ltd"]
-    assert len(titles(work_permit="eu")) == len(titles(work_permit="DK")) == 10
+    assert len(titles(work_permit="eu")) == len(titles(work_permit="DK")) == 11
     assert "Kaveri Retail Pvt Ltd" not in titles(work_permit="DK")
     assert titles(min_vacancies=3) == ["Havnelys Logistics ApS"]
     assert len(titles(min_vacancies=2)) == 6
@@ -548,12 +549,12 @@ def test_only_jobs_with_an_approved_rubric_are_listed(repo, board):
 def test_the_board_demo_stores_every_job_once(client, repo):
     names = board_demo(client)
     assert names[0] == "board-fjord-grocery"
-    assert len(names) == 11
+    assert len(names) == 12
     assert board_demo(client) == names  # Again: nothing new.
     assert sorted(repo.job_names()) == sorted(names)
     found = ok(client.get("/board"))
     assert [x["name"] for x in found["listings"]] == names  # Newest first.
-    assert found["total"] == 11
+    assert found["total"] == 12
     assert all(x["demo"] for x in found["listings"])
     settings = repo.job_settings("board-kornmod-foods")
     assert (settings["board"], settings["llm"], settings["vacancies"]) == (

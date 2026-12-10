@@ -195,7 +195,7 @@ npm run dev                   # http://localhost:5173
 - **Demos:** "Try the John Doe demo", "Try the Fjord Grocery demo" and "Try the
   shortlist demo" (Fjord Grocery with its rubric approved and the 12 synthetic
   candidates of `tests/fixtures/pool`) replay recorded answers, so they cost
-  nothing. On the job board, "Add the demo jobs" posts eleven invented jobs
+  nothing. On the job board, "Add the demo jobs" posts twelve invented jobs
   (`tests/fixtures/jobs`, listed in `board.yaml`) with the pool connected to each. A real candidate or job needs paid model calls,
   which the frontend never asks for: they work only if the API runs with
   `UNAPPLY_ALLOW_API_CALLS=1`.
@@ -373,7 +373,7 @@ uv run unapply api            # http://127.0.0.1:8000, interactive docs at /docs
   the free demo questions (pool candidates only; 404 before a reveal). Nothing is
   stored.
 - **Demos** (`/demos/candidate`, `/demos/job`, `/demos/shortlist`, `/demos/board`):
-  John Doe, Fjord Grocery, Fjord Grocery with the synthetic pool, and the eleven
+  John Doe, Fjord Grocery, Fjord Grocery with the synthetic pool, and the twelve
   demo jobs on the board, which replay recorded answers for free. The pool's
   candidates are stored once, aren't listed under `/candidates`, and count as
   connected to every demo job. Only Fjord Grocery has the pool's recorded LLM

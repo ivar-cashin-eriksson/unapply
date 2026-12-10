@@ -253,7 +253,7 @@ def test_fit_before_connecting(client, repo):
     name = approved_demo(client)
     consents, audit = len(repo.consents(FJORD)), len(repo.audit_log())
     fits = ok(client.get(f"/candidates/{name}/fit"))
-    assert len(fits) == 11
+    assert len(fits) == 12
     assert_hidden(fits)
     by_job = {f["job"]: f for f in fits}
     assert by_job[FJORD] == {
@@ -422,11 +422,11 @@ def test_the_board_by_fit_in_johns_demo(client):
     name = approved_demo(client)
     by_job = {f["job"]: f for f in ok(client.get(f"/candidates/{name}/fit"))}
     board = [x["name"] for x in ok(client.get("/board"))["listings"]]
-    assert len(board) == 11
+    assert len(board) == 12
 
     def names(**params):
         body = ok(client.get("/board", params={"candidate": name, **params}))
-        assert body["total"] == 11
+        assert body["total"] == 12
         assert_hidden(body["listings"])
         return [x["name"] for x in body["listings"]]
 
@@ -435,7 +435,9 @@ def test_the_board_by_fit_in_johns_demo(client):
     for b in BAND_ORDER:
         assert names(fit=b) == [n for n in board if by_job[n]["band"] == b]
     assert names(fit="strong")[0] == FJORD
-    assert "board-kloevermark-supermarkets" in names(fit="low")
+    # An embedded firmware job, far from John's profile, keeps the "Low fit" band shown.
+    assert by_job["board-skaerm-embedded"]["band"] == "low"
+    assert "board-skaerm-embedded" in names(fit="low")
     unmet = names(fit="not_met")
     assert "board-kaveri-retail" in unmet
     assert unmet == [n for n in board if by_job[n]["missed"]]
