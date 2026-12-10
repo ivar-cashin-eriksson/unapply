@@ -141,7 +141,7 @@ function RubricEditor({ rubric }: { rubric: RubricData }) {
               {(id) => <ListInput id={id} value={filters.locations} onChange={(locations) => setFilters({ locations })} />}
             </Field>
             <div className="space-y-1.5">
-              <span className="text-sm font-medium">Work modes</span>
+              <span className="block text-sm font-medium">Work modes</span>
               <WorkModes value={filters.work_modes} label="Work modes offered" onChange={(work_modes) => setFilters({ work_modes })} />
               <p className="text-xs text-muted-foreground">None chosen means any.</p>
             </div>
@@ -342,7 +342,7 @@ function CriterionCard({
               )}
             </Field>
             <div className="space-y-1.5">
-              <span className="text-sm font-medium">Lowest level</span>
+              <span className="block text-sm font-medium">Lowest level</span>
               <LevelPicker
                 value={c.min_level}
                 none="No minimum"
@@ -354,7 +354,7 @@ function CriterionCard({
             </>
           )}
           <div className="space-y-1.5">
-            <span className="text-sm font-medium">Weight</span>
+            <span className="block text-sm font-medium">Weight</span>
             <ToggleGroup
               type="single"
               variant="outline"
@@ -421,7 +421,7 @@ function ExperienceFields({
       <div className="space-y-1.5">
         {c.experience ? (
           <>
-            <span className="text-sm font-medium">Experience</span>
+            <span className="block text-sm font-medium">Experience</span>
             <div className="flex items-center gap-2">
               <Badge variant="secondary">{c.experience}</Badge>
               <Button
