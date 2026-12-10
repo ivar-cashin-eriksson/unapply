@@ -149,8 +149,11 @@ describe('shortlist', () => {
     const { user } = open()
     await user.click(within(await screen.findByRole('heading', { name: 'Candidate A1A1' }).then((h) => h.closest('li') as HTMLElement)).getByRole('button', { name: /Why/ }))
     const reasons = screen.getByRole('region', { name: 'Reasons for Candidate A1A1' })
-    expect(within(reasons).getByText('python: level used for a1a1.')).toBeInTheDocument()
-    expect(within(reasons).getByText(/1 quote supports this, shown once you reveal the candidate/)).toBeInTheDocument()
+    const reason = within(reasons).getByText(/^python: level used for a1a1\./).textContent ?? ''
+    // The reason's own count must agree with the quote line shown beneath it.
+    const count = reason.match(/Backed by (\d+) quotes? from their documents\./)?.[1]
+    expect(count).toBe('1')
+    expect(within(reasons).getByText(new RegExp(`^${count} quote supports this, shown once you reveal the candidate$`))).toBeInTheDocument()
     expect(within(reasons).queryByText(/Built forecasts/)).toBeNull()
     expect(document.body.textContent).not.toMatch(/Built forecasts|Forecasts demand/)
   })
@@ -166,7 +169,7 @@ describe('shortlist', () => {
     expect(why).toHaveAttribute('aria-expanded', 'true')
     const reasons = screen.getByRole('region', { name: 'Reasons for Candidate A1A1' })
     expect(within(reasons).getByText('Strong Python')).toBeInTheDocument()
-    expect(within(reasons).getByText('python: level used for a1a1.')).toBeInTheDocument()
+    expect(within(reasons).getByText('python: level used for a1a1. Backed by 1 quote from their documents.')).toBeInTheDocument()
     expect(within(reasons).getByText(/Built forecasts in Python \(a1a1\)/)).toBeInTheDocument()
     expect(within(reasons).queryByText(/shown once you reveal/)).toBeNull()
     expect(within(reasons).getByRole('meter', { name: 'Strong Python: score' })).toHaveAttribute('aria-valuenow', '90')
