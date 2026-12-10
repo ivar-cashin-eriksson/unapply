@@ -36,7 +36,8 @@ jobs:
 
   frontend:
     name: Frontend checks
-    runs-on: ubuntu-latest
+    # Pinned: the browser's system packages come from this image's apt mirror.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
@@ -72,7 +73,15 @@ jobs:
         run: npm test
 
       - name: Install the Playwright browser
-        run: npx playwright install --with-deps chromium
+        # A stale package index made `apt` miss the font packages once, so refresh
+        # it first and try the install a second time before failing.
+        run: |
+          sudo apt-get update
+          npx playwright install --with-deps chromium || {
+            sleep 20
+            sudo apt-get update
+            npx playwright install --with-deps chromium
+          }
 
       - name: End-to-end tests of the demos
         run: npm run e2e
