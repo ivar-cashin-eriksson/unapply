@@ -13,6 +13,7 @@ whole candidate flow end to end in `tests/test_end_to_end.py`.
 | `questions.json` | Recorded interview questions (written by Sonnet 5.5) |
 | `interview_answers.yaml` | John's answers (detailed, vague, honest, skipped) and what re-estimation should conclude |
 | `estimation_after_interview.json` | Recorded re-estimate of the four skills he answered about |
+| `cited_quotes.json` | The quote each evidence id in the recordings points to; `tests/test_demo_citations.py` fails if one shifts (regenerate with `UNAPPLY_UPDATE_CITED=1`) |
 
 ## Running it
 
