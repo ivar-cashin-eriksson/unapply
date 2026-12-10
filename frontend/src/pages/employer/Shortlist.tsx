@@ -824,12 +824,16 @@ function Reasons({
 }) {
   const quotes = new Map(candidate.evidence.map((e) => [e.id, e]))
   const scores = new Map(ranked.criterion_scores.map((s) => [s.criterion_id, s]))
+  // Skills the candidate doesn't have, estimated from others. Certifications aren't among
+  // `candidate.skills`, so a criterion met by one is never marked.
+  const inferred = new Map(candidate.skills.filter((l) => l.inferred_from).map((l) => [l.skill, l.inferred_from ?? []]))
   return (
     <section className="space-y-3" aria-label={`Reasons for ${candidate.alias}`}>
       <h4 className="text-sm font-medium">Per criterion</h4>
       <ul className="space-y-4">
         {[...criteria.values()].map((c) => {
           const s = scores.get(c.id)
+          const from = c.skill ? inferred.get(c.skill) : undefined
           return (
             <li key={c.id} className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -839,6 +843,15 @@ function Reasons({
                   {c.kind === 'must_have' ? 'Must-have' : 'Nice-to-have'}
                 </Badge>
                 <span className="text-xs text-muted-foreground">weight {c.weight}</span>
+                {from && s && (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs text-primary"
+                    title={`Estimated from ${from.join(', ')}; the candidate has no quote about ${c.skill} itself.`}
+                  >
+                    <span className="size-3 rounded-full border border-dashed border-primary" aria-hidden />
+                    Inferred
+                  </span>
+                )}
               </div>
               {s ? (
                 <>
@@ -847,7 +860,12 @@ function Reasons({
                   {!revealed && s.evidence_ids.length > 0 && (
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <EyeOff className="size-3.5" aria-hidden />
-                      {quoteCount(s.evidence_ids.length)}, shown once you reveal the candidate
+                      {quoteCount(s.evidence_ids.length, !!from)}, shown once you reveal the candidate
+                    </p>
+                  )}
+                  {revealed && from && s.evidence_ids.length > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      {quoteCount(s.evidence_ids.length, true)}: {from.join(', ')}.
                     </p>
                   )}
                   {s.evidence_ids.map((id) => {
@@ -944,8 +962,12 @@ function Roles({ candidate }: { candidate: ShortlistCandidate }) {
   )
 }
 
-/** "1 quote supports this", "3 quotes support this". */
-function quoteCount(n: number): string {
+/**
+ * "1 quote supports this", "3 quotes support this"; for an inferred criterion, "2 quotes
+ * on the skills it is inferred from", as none is about the skill asked for.
+ */
+function quoteCount(n: number, inferred = false): string {
+  if (inferred) return `${n} ${n === 1 ? 'quote' : 'quotes'} on the skills it is inferred from`
   return n === 1 ? '1 quote supports this' : `${n} quotes support this`
 }
 

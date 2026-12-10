@@ -155,6 +155,24 @@ describe('shortlist', () => {
     expect(document.body.textContent).not.toMatch(/Built forecasts|Forecasts demand/)
   })
 
+  it('marks a criterion scored from an inferred level, and words its quotes accordingly', async () => {
+    const data = shortlist()
+    const python = data.candidates[0].skills.find((s) => s.skill === 'python')
+    if (python) python.inferred_from = ['rust', 'go']
+    const { user } = open(data)
+    await user.click(within(await screen.findByRole('heading', { name: 'Candidate A1A1' }).then((h) => h.closest('li') as HTMLElement)).getByRole('button', { name: /Why/ }))
+    const reasons = screen.getByRole('region', { name: 'Reasons for Candidate A1A1' })
+    expect(within(reasons).getByText('Inferred')).toBeInTheDocument()
+    expect(within(reasons).getByText(/1 quote on the skills it is inferred from, shown once/)).toBeInTheDocument()
+    expect(within(reasons).queryByText(/supports this/)).toBeNull()
+  })
+
+  it('does not mark a criterion whose skill is held', async () => {
+    const { user } = open()
+    await user.click(within(await screen.findByRole('heading', { name: 'Candidate A1A1' }).then((h) => h.closest('li') as HTMLElement)).getByRole('button', { name: /Why/ }))
+    expect(within(screen.getByRole('region', { name: 'Reasons for Candidate A1A1' })).queryByText('Inferred')).toBeNull()
+  })
+
   it('explains each criterion with the quotes it cites, once revealed', async () => {
     const data = shortlist()
     data.candidates[0] = revealed(data.candidates[0])
