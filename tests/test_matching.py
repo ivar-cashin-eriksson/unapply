@@ -484,6 +484,19 @@ def test_level_blends_own_and_estimated_by_confidence():
     assert [level(s, "estimated") for s in profile.skills] == [3.0, 3.0, 1.0, 1.0]
 
 
+def test_the_baseline_counts_only_evidence_ids_in_the_documents():
+    profile = _with_skills(("python", 4, 2, 0.9), quotes=("One.", "Two."))
+    skill = profile.skills[0]
+    stray = skill.model_copy(
+        update={"evidence_ids": [*skill.evidence_ids, uuid4()]}  # not in the documents
+    )
+    profile = profile.model_copy(update={"skills": [stray]})
+    rationale = (
+        BaselineScorer().score_criterion(profile, _criterion("python", 4)).rationale
+    )
+    assert rationale.endswith("Backed by 2 quotes from their documents.")
+
+
 def test_the_baseline_on_own_or_estimated_levels_only(john, fjord):
     profile = _with_skills(("python", 4, 2, 0.9), quotes=("One.", "Two."))
     criterion = _criterion("python", 4)
