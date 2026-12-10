@@ -303,7 +303,7 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   // Own levels are never inferred.
   await page.getByRole('radio', { name: 'Own' }).click()
   await expect(page.getByRole('table').filter({ hasText: 'Levels (own)' })).toBeVisible()
-  await expect(page.getByText('inferred from machine learning')).toHaveCount(0)
+  await expect(page.getByText('from machine learning')).toHaveCount(0)
   await page.getByRole('radio', { name: 'Estimated' }).click()
 
   // No one is named before a reveal, and asking to apply comes only after one.
