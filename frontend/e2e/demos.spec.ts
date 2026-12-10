@@ -57,8 +57,12 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   const missing = page.getByRole('region', { name: 'Skills you add' })
   await missing.getByRole('button', { name: 'Remove looker' }).click()
   await expect(missing.getByRole('button', { name: 'Remove looker' })).toHaveCount(0)
-  await missing.getByRole('combobox', { name: 'Add a skill' }).fill('look')
-  await missing.getByRole('option', { name: 'looker', exact: true }).click()
+  // A near miss ("lookr") is offered the closest known skill, marked "Did you mean" (issue #112).
+  await missing.getByRole('combobox', { name: 'Add a skill' }).fill('lookr')
+  const suggestion = missing.getByRole('option', { name: /looker/ })
+  await expect(suggestion).toHaveCount(1)
+  await expect(suggestion).toContainText('Did you mean')
+  await suggestion.click()
   await missing.getByRole('combobox', { name: 'Your level in looker' }).click()
   await page.getByRole('option', { name: /^3 / }).click()
   await missing
