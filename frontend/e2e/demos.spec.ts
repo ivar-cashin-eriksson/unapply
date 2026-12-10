@@ -466,11 +466,11 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   // Demo candidates can add the demo jobs. The board may already list the Fjord
   // Grocery demo jobs that earlier tests approved; adding twice changes nothing.
   await page.getByRole('button', { name: 'Add the demo jobs' }).click()
-  await expect(page.getByText('11 demo jobs are on the board.')).toBeVisible()
+  await expect(page.getByText('12 demo jobs are on the board.')).toBeVisible()
   const jobs = page.getByRole('list', { name: 'Jobs' })
   await expect(jobs.getByRole('link', { name: 'Senior Machine Learning Engineer' })).toBeVisible()
   const total = await jobs.getByRole('listitem').count()
-  expect(total).toBeGreaterThanOrEqual(11)
+  expect(total).toBeGreaterThanOrEqual(12)
   await expect(page.getByText(`${total} jobs`, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Add the demo jobs' }).click()
   await expect(jobs.getByRole('listitem')).toHaveCount(total)
@@ -482,7 +482,7 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await expect(missed).toContainText('Location: Bengaluru')
   await expect(missed).toContainText('Work permit: IN required')
   await expect(
-    jobs.getByRole('listitem').filter({ hasText: 'Kløvermark' }).getByRole('group', { name: 'Your fit' }),
+    jobs.getByRole('listitem').filter({ hasText: 'Skærmlys' }).getByRole('group', { name: 'Your fit' }),
   ).toContainText('Low fit')
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '16-job-board')
@@ -496,7 +496,7 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await expect(page.getByText(/· searching…/)).toHaveCount(0)
   await expect(page.getByText(new RegExp(`^[0-9]+ of ${total} jobs$`))).toBeVisible()
   await expect(lynfjord).toBeVisible()
-  await expect(jobs.getByRole('listitem').filter({ hasText: 'Kløvermark' })).toHaveCount(0)
+  await expect(jobs.getByRole('listitem').filter({ hasText: 'Skærmlys' })).toHaveCount(0)
   expect(new Set(await fitOf())).toEqual(new Set([0]))
   await page.getByLabel('Fit', { exact: true }).selectOption('not_met')
   await expect(kaveri).toBeVisible()
@@ -511,7 +511,7 @@ test('the job board in John Doe\'s demo: search, read, connect and withdraw', as
   await expect(jobs.getByRole('listitem')).toHaveCount(total)
   const ordered = await fitOf()
   expect(ordered).toEqual([...ordered].sort((a, b) => a - b))
-  expect(ordered.at(-1)).toBe(3) // Kløvermark is a low fit.
+  expect(ordered.at(-1)).toBe(3) // Skærmlys is a low fit.
   expect(await page.locator('main').textContent()).not.toMatch(HIDDEN_FROM_CANDIDATES)
   await shot(page, '16b-job-board-best-fit-first')
   // Closing soonest first (Tidevand closes in 5 days), then the other way round.

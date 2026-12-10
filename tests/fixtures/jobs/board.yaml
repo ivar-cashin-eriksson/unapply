@@ -54,3 +54,6 @@ jobs:
   vacancies: 1
 - folder: smoerblomst_dairy
   vacancies: 2
+- folder: skaerm_embedded
+  vacancies: 1
+  closes_in: 25
