@@ -83,15 +83,30 @@ foreach ($name in $DisablePlugins) { $plugins[$name] = $false }
 
 # --- Picking the task (docs/autonomous.md) ----------------------------------------
 
-function Get-LatestActivity($Issue, $Pr) {
-    # The newest comment or review on the issue and its pull request.
+function Get-Activity($Issue, $Pr) {
+    # Every comment and review on the issue and its pull request, oldest first.
     $items = @()
     foreach ($c in @($Issue.comments)) { if ($c) { $items += [pscustomobject]@{ At = [datetime]$c.createdAt; Body = [string]$c.body } } }
     if ($Pr) {
         foreach ($c in @($Pr.comments)) { if ($c) { $items += [pscustomobject]@{ At = [datetime]$c.createdAt; Body = [string]$c.body } } }
         foreach ($r in @($Pr.reviews)) { if ($r -and $r.submittedAt) { $items += [pscustomobject]@{ At = [datetime]$r.submittedAt; Body = [string]$r.body } } }
     }
-    $items | Sort-Object At | Select-Object -Last 1
+    @($items | Sort-Object At)
+}
+
+function Get-LatestActivity($Issue, $Pr) {
+    # The newest comment or review on the issue and its pull request.
+    Get-Activity $Issue $Pr | Select-Object -Last 1
+}
+
+function Test-WaitingForReview($Items, $Pr) {
+    # Handed over for review, and nobody without a marker (Ivar) has written since.
+    # The session's summary on the issue comes after the hand-over, so the newest
+    # comment alone isn't enough.
+    if (-not $Pr) { return $false }
+    $handOver = @($Items | Where-Object { $_.Body -match $ReviewMarker }) | Select-Object -Last 1
+    if (-not $handOver) { return $false }
+    -not ($Items | Where-Object { $_.At -gt $handOver.At -and $_.Body -notmatch $AnyMarker })
 }
 
 $ClosedCache = @{}
@@ -114,11 +129,12 @@ function Get-Queue {
         if ($labels -contains "idea") { continue }
 
         $pr = $prs | Where-Object { @($_.closingIssuesReferences | ForEach-Object number) -contains $issue.number } | Select-Object -First 1
-        $latest = Get-LatestActivity $issue $pr
+        $activity = Get-Activity $issue $pr
+        $latest = $activity | Select-Object -Last 1
         $ivarSpokeLast = $latest -and ($latest.Body -notmatch $AnyMarker)
 
         # Waiting for Ivar's review: handed over, and Ivar hasn't written since.
-        if ($pr -and $latest -and $latest.Body -match $ReviewMarker) { continue }
+        if (Test-WaitingForReview $activity $pr) { continue }
 
         if ($labels -contains "blocked") {
             $unblocked = $ivarSpokeLast
