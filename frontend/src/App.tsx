@@ -1,25 +1,53 @@
-import { Compass } from 'lucide-react'
-import { Link, Navigate, Route, Routes } from 'react-router'
+import { Compass } from "lucide-react";
+import { lazy, type ComponentType } from "react";
+import { Link, Navigate, Route, Routes } from "react-router";
 
-import { Layout } from '@/components/Layout'
-import { EmptyState } from '@/components/states'
-import { Button } from '@/components/ui/button'
-import { TooltipProvider } from '@/components/ui/tooltip'
-import { CandidateFlow, CandidateHome } from '@/pages/candidate/CandidateFlow'
-import { Dashboard } from '@/pages/candidate/Dashboard'
-import { JobBoard, JobListing } from '@/pages/candidate/Jobs'
-import { Material } from '@/pages/candidate/Material'
-import { Profile } from '@/pages/candidate/Profile'
-import { Questions } from '@/pages/candidate/Questions'
-import { Review } from '@/pages/candidate/Review'
-import { Home } from '@/pages/Home'
-import { JobAd } from '@/pages/employer/JobAd'
-import { Messages } from '@/pages/employer/Messages'
-import { Find } from '@/pages/employer/Find'
-import { EmployerHome, JobFlow } from '@/pages/employer/JobFlow'
-import { Overview } from '@/pages/employer/Overview'
-import { Rubric } from '@/pages/employer/Rubric'
-import { Shortlist } from '@/pages/employer/Shortlist'
+import { Layout } from "@/components/Layout";
+import { EmptyState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Home } from "@/pages/Home";
+
+/** Each side's pages load when first visited, so a visitor only fetches their own side. */
+function page<T extends string>(
+  load: () => Promise<Record<T, ComponentType>>,
+  name: T,
+) {
+  return lazy(async () => ({ default: (await load())[name] }));
+}
+
+const CandidateFlow = page(
+  () => import("@/pages/candidate/CandidateFlow"),
+  "CandidateFlow",
+);
+const CandidateHome = page(
+  () => import("@/pages/candidate/CandidateFlow"),
+  "CandidateHome",
+);
+const Dashboard = page(
+  () => import("@/pages/candidate/Dashboard"),
+  "Dashboard",
+);
+const JobBoard = page(() => import("@/pages/candidate/Jobs"), "JobBoard");
+const JobListing = page(() => import("@/pages/candidate/Jobs"), "JobListing");
+const Material = page(() => import("@/pages/candidate/Material"), "Material");
+const Profile = page(() => import("@/pages/candidate/Profile"), "Profile");
+const Questions = page(
+  () => import("@/pages/candidate/Questions"),
+  "Questions",
+);
+const Review = page(() => import("@/pages/candidate/Review"), "Review");
+const JobAd = page(() => import("@/pages/employer/JobAd"), "JobAd");
+const Messages = page(() => import("@/pages/employer/Messages"), "Messages");
+const Find = page(() => import("@/pages/employer/Find"), "Find");
+const EmployerHome = page(
+  () => import("@/pages/employer/JobFlow"),
+  "EmployerHome",
+);
+const JobFlow = page(() => import("@/pages/employer/JobFlow"), "JobFlow");
+const Overview = page(() => import("@/pages/employer/Overview"), "Overview");
+const Rubric = page(() => import("@/pages/employer/Rubric"), "Rubric");
+const Shortlist = page(() => import("@/pages/employer/Shortlist"), "Shortlist");
 
 /** The app's pages. A data router around it (browser, or in memory in tests) is needed. */
 export function AppRoutes() {
@@ -62,7 +90,7 @@ export function AppRoutes() {
         </Route>
       </Routes>
     </TooltipProvider>
-  )
+  );
 }
 
 function NotFound() {
@@ -76,5 +104,5 @@ function NotFound() {
         </Button>
       }
     />
-  )
+  );
 }
