@@ -1,0 +1,298 @@
+import { Bell, Inbox, Info, Plus } from 'lucide-react'
+import type { ReactNode } from 'react'
+
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { FeedItem, MessageThread } from '@/v2/components/activity'
+import { Avatar, CompanyMark, Logo, ThemeToggle } from '@/v2/components/brand'
+import { FitMeter, JobCard, JourneyCounts, JourneyTrack, RankPill, StageBadge } from '@/v2/components/journey'
+import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/components/layout'
+import { LaterBadge, LaterPanel } from '@/v2/components/later'
+import { ClaimItem, LevelMeter, SupportBadge } from '@/v2/components/profile'
+import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
+import { EXPERIENCES, JOBS, MESSAGES } from '@/v2/dummy'
+import { STAGES } from '@/v2/journey'
+
+const COLOURS = [
+  'background', 'foreground', 'card', 'primary', 'primary-foreground', 'secondary', 'muted', 'muted-foreground',
+  'accent', 'accent-foreground', 'destructive', 'border', 'ring', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5',
+]
+
+const GROUPS = ['Theme', 'Primitives', 'Layout', 'Jobs', 'Profile', 'Activity', 'Setup'] as const
+
+/** Every component in one place, in light and dark, to keep them looking the same everywhere. */
+export function Gallery() {
+  return (
+    <div className="min-h-svh">
+      <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-6">
+          <Logo suffix="components" />
+          <nav aria-label="Groups" className="flex flex-1 gap-1 overflow-x-auto">
+            {GROUPS.map((g) => (
+              <a key={g} href={`#${g.toLowerCase()}`} className="rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+                {g}
+              </a>
+            ))}
+          </nav>
+          <ThemeToggle />
+        </div>
+      </header>
+      <main id="main" className="mx-auto max-w-6xl space-y-16 px-6 py-10">
+        <PageHeader
+          title="Component library"
+          description="Pages build from these and nothing else. To restyle the app, change src/theme.css; to change a component, change it here once."
+        />
+
+        <Group id="theme" title="Theme" source="src/theme.css">
+          <Item name="Colours">
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+              {COLOURS.map((c) => (
+                <div key={c} className="space-y-1">
+                  <div className="h-12 rounded-lg border" style={{ backgroundColor: `var(--${c})` }} />
+                  <div className="font-mono text-xs">{c}</div>
+                </div>
+              ))}
+            </div>
+          </Item>
+          <Item name="Type">
+            <div className="space-y-2">
+              <div className="font-heading text-5xl font-semibold tracking-tight">Space Grotesk, headings</div>
+              <h2 className="text-2xl font-semibold">A section heading</h2>
+              <p>Inter, body text. Candidates upload material once and opt in to the jobs they want.</p>
+              <p className="text-sm text-muted-foreground">Muted text for hints and metadata.</p>
+              <p className="font-mono text-sm">JetBrains Mono, for numbers and code: #4 of 23</p>
+            </div>
+          </Item>
+          <Item name="Radius">
+            <div className="flex gap-3">
+              {['rounded-sm', 'rounded-md', 'rounded-lg', 'rounded-xl', 'rounded-2xl', 'rounded-full'].map((r) => (
+                <div key={r} className="space-y-1 text-center">
+                  <div className={`size-14 border-2 border-ring bg-accent ${r}`} />
+                  <div className="font-mono text-xs">{r.replace('rounded-', '')}</div>
+                </div>
+              ))}
+            </div>
+          </Item>
+        </Group>
+
+        <Group id="primitives" title="Primitives" source="src/components/ui (shadcn)">
+          <Item name="Button">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button>Default</Button>
+              <Button variant="secondary">Secondary</Button>
+              <Button variant="outline">Outline</Button>
+              <Button variant="ghost">Ghost</Button>
+              <Button variant="destructive">Destructive</Button>
+              <Button variant="link">Link</Button>
+              <Button disabled>Disabled</Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="xs">Extra small</Button>
+              <Button size="sm">Small</Button>
+              <Button>Default</Button>
+              <Button size="lg">Large</Button>
+              <Button size="icon" aria-label="Add"><Plus aria-hidden /></Button>
+            </div>
+          </Item>
+          <Item name="Badge">
+            <div className="flex flex-wrap gap-2">
+              <Badge>Default</Badge>
+              <Badge variant="secondary">Secondary</Badge>
+              <Badge variant="outline">Outline</Badge>
+              <Badge variant="destructive">Destructive</Badge>
+            </div>
+          </Item>
+          <Item name="Form fields">
+            <div className="grid max-w-md gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="g-input">Input</Label>
+                <Input id="g-input" placeholder="Placeholder" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="g-text">Textarea</Label>
+                <Textarea id="g-text" placeholder="Write something" />
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox id="g-check" defaultChecked />
+                <Label htmlFor="g-check">Checkbox</Label>
+              </div>
+            </div>
+          </Item>
+          <Item name="Tabs and toggle group">
+            <Tabs defaultValue="a">
+              <TabsList>
+                <TabsTrigger value="a">My jobs</TabsTrigger>
+                <TabsTrigger value="b">Find jobs</TabsTrigger>
+              </TabsList>
+              <TabsContent value="a" className="text-sm text-muted-foreground">First tab</TabsContent>
+              <TabsContent value="b" className="text-sm text-muted-foreground">Second tab</TabsContent>
+            </Tabs>
+            <ToggleGroup type="single" defaultValue="one" variant="outline">
+              <ToggleGroupItem value="one">One</ToggleGroupItem>
+              <ToggleGroupItem value="two">Two</ToggleGroupItem>
+            </ToggleGroup>
+          </Item>
+          <Item name="Alert, tooltip, skeleton, separator">
+            <Alert>
+              <Info aria-hidden />
+              <AlertTitle>Heads up</AlertTitle>
+              <AlertDescription>Alerts tell people something they need to know now.</AlertDescription>
+            </Alert>
+            <div className="flex items-center gap-4">
+              <Tooltip>
+                <TooltipTrigger asChild><Button variant="outline">Hover me</Button></TooltipTrigger>
+                <TooltipContent>A tooltip</TooltipContent>
+              </Tooltip>
+              <Skeleton className="h-8 w-40" />
+            </div>
+            <Separator />
+          </Item>
+        </Group>
+
+        <Group id="layout" title="Layout and brand" source="src/v2/components/layout.tsx, brand.tsx, later.tsx">
+          <Item name="Logo, CompanyMark, Avatar, ThemeToggle">
+            <div className="flex flex-wrap items-center gap-4">
+              <Logo />
+              <CompanyMark name="Northwind Analytics" size="sm" />
+              <CompanyMark name="Fjord Energy" />
+              <CompanyMark name="Lumen Health" size="lg" />
+              <Avatar initials="AL" />
+              <ThemeToggle />
+            </div>
+          </Item>
+          <Item name="PageHeader">
+            <PageHeader eyebrow="Eyebrow" title="Page title" description="A line saying what the page is for." actions={<Button>Action</Button>} />
+          </Item>
+          <Item name="Section and Panel">
+            <Section title="Section title" description="With a description" link={{ to: '#', label: 'See all' }}>
+              <Panel>A panel: the one card style every page uses.</Panel>
+            </Section>
+          </Item>
+          <Item name="StatTile">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <StatTile label="Opted in" value={24} />
+              <StatTile label="Revealed" value={7} hint="29% of opt-ins" />
+            </div>
+          </Item>
+          <Item name="EmptyState">
+            <EmptyState icon={Inbox} title="Nothing here yet">Explains why, and what to do.</EmptyState>
+          </Item>
+          <Item name="Later: placeholders for planned features">
+            <div className="flex items-center gap-2 text-sm">Inline marker <LaterBadge /></div>
+            <LaterPanel title="A planned feature">What it will do, so the page is complete without pretending it works.</LaterPanel>
+          </Item>
+        </Group>
+
+        <Group id="jobs" title="Jobs and the journey" source="src/v2/components/journey.tsx">
+          <Item name="StageBadge">
+            <div className="flex flex-wrap gap-2">
+              {STAGES.filter((s) => s !== 'outcome').map((s) => <StageBadge key={s} stage={s} />)}
+              <StageBadge stage="outcome" outcome="offer" />
+              <StageBadge stage="outcome" outcome="not_this_time" />
+            </div>
+          </Item>
+          <Item name="JourneyTrack">
+            <Panel><JourneyTrack stage="material" /></Panel>
+          </Item>
+          <Item name="JourneyCounts">
+            <JourneyCounts counts={{ opted_in: 4, ranked: 3, revealed: 1, material: 1, interview: 1, outcome: 2 }} />
+          </Item>
+          <Item name="FitMeter and RankPill">
+            <div className="flex items-center gap-4">
+              <FitMeter fit={84} />
+              <RankPill position={4} of={23} />
+            </div>
+          </Item>
+          <Item name="JobCard">
+            <div className="space-y-2">
+              <JobCard job={JOBS[0]} />
+              <JobCard job={JOBS[7]} showStage={false} action={<Button>Opt in</Button>} />
+            </div>
+          </Item>
+        </Group>
+
+        <Group id="profile" title="Profile" source="src/v2/components/profile.tsx">
+          <Item name="SupportBadge">
+            <div className="flex gap-2">
+              <SupportBadge support="strong" />
+              <SupportBadge support="some" />
+              <SupportBadge support="self" />
+            </div>
+          </Item>
+          <Item name="ClaimItem (click to see evidence)">
+            <ul className="max-w-xl space-y-2">
+              {EXPERIENCES[0].claims.map((c) => <ClaimItem key={c.text} claim={c} />)}
+            </ul>
+          </Item>
+          <Item name="LevelMeter">
+            <div className="space-y-2">
+              <LevelMeter self={4} estimated={3} />
+              <LevelMeter self={2} />
+            </div>
+          </Item>
+        </Group>
+
+        <Group id="activity" title="Activity" source="src/v2/components/activity.tsx">
+          <Item name="FeedItem">
+            <Panel className="max-w-xl p-2">
+              <FeedItem kind="stage" text="Northwind Analytics revealed you" when="2 h ago" to="#" />
+              <FeedItem kind="message" text="New message from Fjord Energy" when="5 h ago" />
+              <FeedItem kind="job" text="3 new jobs match your profile" when="today" />
+            </Panel>
+          </Item>
+          <Item name="MessageThread">
+            <Panel className="max-w-xl">
+              <MessageThread messages={MESSAGES['fjord-data-engineer']} them="Fjord Energy" />
+            </Panel>
+          </Item>
+        </Group>
+
+        <Group id="setup" title="Setup" source="src/v2/components/setup.tsx">
+          <Item name="Stepper">
+            <Stepper steps={['Account', 'Material', 'Review profile', 'Questions']} current={2} />
+          </Item>
+          <Item name="DropZone">
+            <DropZone onAdd={() => undefined} />
+          </Item>
+          <Item name="SourceTile">
+            <div className="grid max-w-xl gap-3 sm:grid-cols-2">
+              <SourceTile icon={Bell} name="Not connected" description="Click to connect" connected={false} onToggle={() => undefined} />
+              <SourceTile icon={Bell} name="Connected" description="Click to disconnect" connected onToggle={() => undefined} />
+            </div>
+          </Item>
+        </Group>
+      </main>
+    </div>
+  )
+}
+
+function Group({ id, title, source, children }: { id: string; title: string; source: string; children: ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-20 space-y-6">
+      <div className="border-b pb-2">
+        <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+        <div className="font-mono text-xs text-muted-foreground">{source}</div>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Item({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-3 md:grid-cols-[12rem_1fr]">
+      <div className="text-sm font-medium text-muted-foreground">{name}</div>
+      <div className="min-w-0 space-y-3">{children}</div>
+    </div>
+  )
+}

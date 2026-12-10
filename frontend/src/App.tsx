@@ -1,8 +1,9 @@
 import { Compass } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router'
 
 import { Layout } from '@/components/Layout'
-import { EmptyState } from '@/components/states'
+import { EmptyState, Loading } from '@/components/states'
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { CandidateFlow, CandidateHome } from '@/pages/candidate/CandidateFlow'
@@ -21,11 +22,22 @@ import { Overview } from '@/pages/employer/Overview'
 import { Rubric } from '@/pages/employer/Rubric'
 import { Shortlist } from '@/pages/employer/Shortlist'
 
+// The new UI, being built next to the current one (see src/v2/routes.tsx).
+const V2Routes = lazy(() => import('@/v2/routes').then((m) => ({ default: m.V2Routes })))
+
 /** The app's pages. A data router around it (browser, or in memory in tests) is needed. */
 export function AppRoutes() {
   return (
     <TooltipProvider>
       <Routes>
+        <Route
+          path="v2/*"
+          element={
+            <Suspense fallback={<Loading />}>
+              <V2Routes />
+            </Suspense>
+          }
+        />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="*" element={<NotFound />} />
