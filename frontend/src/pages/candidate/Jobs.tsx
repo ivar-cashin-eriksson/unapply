@@ -141,7 +141,10 @@ export function JobBoard() {
   // (and keep focus) instead of making way for a loading state on every change.
   const [last, setLast] = useState<Board | undefined>(undefined)
   // How well you fit each job; the board works without it if it can't load.
-  const fits = useResource(() => api.fits(name), `${name}:${last?.total ?? 0}`)
+  // They load once when the board opens, and again only when the number of jobs changes
+  // from one known number to another (such as after adding the demo jobs).
+  const [boardChanges, setBoardChanges] = useState(0)
+  const fits = useResource(() => api.fits(name), `${name}:${boardChanges}`)
   // Without a profile there is no band, so nothing to filter or sort by.
   const byFit = (fits.data ?? []).some((f) => f.band)
   const order: BoardSort = sort === 'fit' && !byFit ? 'newest' : sort
@@ -154,7 +157,10 @@ export function JobBoard() {
     ...(fitFilter || order === 'fit' ? { candidate: name, fit: fitFilter || undefined } : {}),
   }
   const loaded = useResource(() => api.board(query), JSON.stringify(query))
-  if (loaded.data && loaded.data !== last) setLast(loaded.data)
+  if (loaded.data && loaded.data !== last) {
+    if (last && last.total !== loaded.data.total) setBoardChanges(boardChanges + 1)
+    setLast(loaded.data)
+  }
   const board = { ...loaded, data: loaded.data ?? (loaded.error ? undefined : last) }
   const connections = useResource(() => api.connections(name), name)
   const invitations = useResource(() => api.invitations(name), name)

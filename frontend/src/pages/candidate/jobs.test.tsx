@@ -461,11 +461,23 @@ describe('the job board', () => {
     expect(await screen.findByText('No jobs match')).toBeInTheDocument()
   })
 
+  it('works out the fits once when the board opens', async () => {
+    approved()
+    vi.spyOn(api, 'board').mockResolvedValue(board())
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    const fits = vi.spyOn(api, 'fits').mockResolvedValue([])
+    renderApp('/candidates/john-doe/jobs')
+    await screen.findByRole('list', { name: 'Jobs' })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(fits).toHaveBeenCalledOnce()
+  })
+
   it('offers the demo jobs on an empty board', async () => {
     approved()
     const load = vi.spyOn(api, 'board').mockResolvedValueOnce(board({ listings: [], total: 0 }))
     load.mockResolvedValue(board())
     vi.spyOn(api, 'connections').mockResolvedValue([])
+    const fits = vi.spyOn(api, 'fits').mockResolvedValue([])
     const demo = vi.spyOn(api, 'createBoardDemo').mockResolvedValue({ jobs: ['board-fjord-grocery'] })
     const { user } = renderApp('/candidates/john-doe/jobs')
 
@@ -473,6 +485,8 @@ describe('the job board', () => {
     await user.click(screen.getByRole('button', { name: 'Add the demo jobs' }))
     expect(demo).toHaveBeenCalledOnce()
     expect(await screen.findByRole('list', { name: 'Jobs' })).toBeInTheDocument()
+    // The fits are asked again, now that there are jobs.
+    await waitFor(() => expect(fits).toHaveBeenCalledTimes(2))
   })
 
   it('connects and withdraws from a card, as on the listing', async () => {
