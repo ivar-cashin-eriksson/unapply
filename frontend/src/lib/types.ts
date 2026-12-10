@@ -313,6 +313,8 @@ export interface Employer {
   jobs: string[]
   /** Those of `jobs` that are filled, and so closed for good. */
   filled: string[]
+  /** The title of each job that has one, by name. */
+  titles: Record<string, string>
 }
 
 export interface HardFilters {

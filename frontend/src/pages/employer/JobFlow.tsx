@@ -28,9 +28,11 @@ async function listedJobs(company: string): Promise<StartItem[]> {
   const [jobs, employers] = await Promise.all([api.jobs(company), api.employers()])
   // Job names are unique, so no need to find the company among the accounts.
   const filled = new Set(employers.flatMap((e) => e.filled))
+  const titles = Object.assign({}, ...employers.map((e) => e.titles))
+  const item = (name: string, badge?: string): StartItem => ({ name, title: titles[name], badge })
   return [
-    ...jobs.filter((name) => !filled.has(name)),
-    ...jobs.filter((name) => filled.has(name)).map((name) => ({ name, badge: 'Filled' })),
+    ...jobs.filter((name) => !filled.has(name)).map((name) => item(name)),
+    ...jobs.filter((name) => filled.has(name)).map((name) => item(name, 'Filled')),
   ]
 }
 

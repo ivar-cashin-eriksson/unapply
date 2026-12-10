@@ -8,6 +8,7 @@ them too, so the tests check when a paid call would be made without making one.
 import json
 from datetime import datetime
 from pathlib import Path
+from unittest.mock import ANY
 
 import anthropic
 import pytest
@@ -1150,7 +1151,13 @@ def test_matching_needs_an_approved_rubric(client):
 
 def test_employer_accounts_group_jobs_by_company(client):
     # Created by an account: it belongs to that account, whatever the ad says.
-    ok(client.post("/jobs", json={"name": "acme-analyst", "employer": "Acme"}), 201)
+    ok(
+        client.post(
+            "/jobs",
+            json={"name": "acme-analyst", "employer": "Acme", "title": "Analyst"},
+        ),
+        201,
+    )
     # Created before accounts, with a company: it belongs to that company.
     body = {"name": "acme-engineer", "company": " acme ", "title": None}
     ok(client.post("/jobs", json=body), 201)
@@ -1169,8 +1176,14 @@ def test_employer_accounts_group_jobs_by_company(client):
             "name": "Acme",
             "jobs": ["acme-analyst", "acme-engineer", mine["name"]],
             "filled": [],
+            "titles": {"acme-analyst": "Analyst"},
         },
-        {"name": "Fjord Grocery ApS", "jobs": [demo["name"], shortlist], "filled": []},
+        {
+            "name": "Fjord Grocery ApS",
+            "jobs": [demo["name"], shortlist],
+            "filled": [],
+            "titles": ANY,
+        },
     ]
     assert ok(client.get("/jobs", params={"employer": "ACME"})) == [
         "acme-analyst",

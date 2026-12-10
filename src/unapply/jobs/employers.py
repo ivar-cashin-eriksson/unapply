@@ -32,11 +32,14 @@ class Employer(BaseModel):
         The names of its jobs, sorted.
     filled : list of str
         Those of `jobs` that are filled, and so closed for good.
+    titles : dict of str to str
+        The title of each job that has one (the setting, else the rubric's), by name.
     """
 
     name: str
     jobs: list[str]
     filled: list[str]
+    titles: dict[str, str] = {}
 
 
 def employer_key(name: str) -> str:
@@ -97,12 +100,16 @@ def employers(repo: Repository) -> list[Employer]:
     """
     found: dict[str, Employer] = {}
     for name in repo.job_names():
-        employer = job_employer(repo.job_settings(name), repo.job(name))
+        settings, job = repo.job_settings(name), repo.job(name)
+        employer = job_employer(settings, job)
         if employer is None:
             continue
         key = employer_key(employer)
         account = found.setdefault(key, Employer(name=employer, jobs=[], filled=[]))
         account.jobs.append(name)
+        title = settings.get("title") or (job.title if job else None)
+        if title:
+            account.titles[name] = title
         if repo.filled_at(name) is not None:
             account.filled.append(name)
     return [found[k] for k in sorted(found)]

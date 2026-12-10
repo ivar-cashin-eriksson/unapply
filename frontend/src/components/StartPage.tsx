@@ -11,8 +11,8 @@ import { Label } from '@/components/ui/label'
 import { NAME_PATTERN, typedName } from '@/lib/format'
 import { useResource } from '@/lib/useResource'
 
-/** One in the list: its name, and a badge if it has something to say. */
-export type StartItem = string | { name: string; badge?: string }
+/** One in the list: its name, a title to lead with, and a badge if it has something to say. */
+export type StartItem = string | { name: string; title?: string; badge?: string }
 
 interface Props {
   title: string
@@ -77,7 +77,7 @@ export function StartPage(props: Props) {
           ) : items.data?.length ? (
             <ul className="grid gap-2 sm:grid-cols-2">
               {items.data.map((item) => {
-                const { name: n, badge } = typeof item === 'string' ? { name: item, badge: undefined } : item
+                const { name: n, title: heading, badge } = typeof item === 'string' ? { name: item } : item
                 return (
                   <li key={n}>
                     <Link
@@ -87,7 +87,14 @@ export function StartPage(props: Props) {
                       <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-primary">
                         <Icon className="size-4" aria-hidden />
                       </span>
-                      <span className="flex-1 truncate font-medium">{n}</span>
+                      {heading ? (
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate font-medium">{heading}</span>
+                          <span className="truncate text-xs text-muted-foreground">{n}</span>
+                        </span>
+                      ) : (
+                        <span className="flex-1 truncate font-medium">{n}</span>
+                      )}
                       {badge && <Badge variant="secondary">{badge}</Badge>}
                       <ArrowRight
                         className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
