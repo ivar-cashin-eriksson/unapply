@@ -298,7 +298,11 @@ test('the shortlist demo: ranked, explained, compared, revealed', async ({ page 
   await expect(inferred).toHaveCount(1)
   await expect(levels).toContainText('A dashed circle is inferred from related skills')
   await expect(page.locator('circle[data-inferred]')).toHaveCount(1)
-  await inferred.scrollIntoViewIfNeeded()
+  // Bring the table into view, then its own overflow wrapper back to the left edge, so the skill names show.
+  await levels.scrollIntoViewIfNeeded()
+  await levels.evaluate((table) => {
+    table.parentElement!.scrollLeft = 0
+  })
   await shot(page, '13c-shortlist-inferred', { fullPage: false })
   // Own levels are never inferred.
   await page.getByRole('radio', { name: 'Own' }).click()
