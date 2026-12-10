@@ -847,7 +847,10 @@ function Reasons({
                   {!revealed && s.evidence_ids.length > 0 && (
                     <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <EyeOff className="size-3.5" aria-hidden />
-                      {quoteCount(s.evidence_ids.length)}, shown once you reveal the candidate
+                      {/* The baseline's rationale already counts its quotes; an AI reason may not. */}
+                      {ranked.model === BASELINE_MODEL
+                        ? 'Quotes are shown once you reveal the candidate'
+                        : `${quoteCount(s.evidence_ids.length)}, shown once you reveal the candidate`}
                     </p>
                   )}
                   {s.evidence_ids.map((id) => {
@@ -943,6 +946,9 @@ function Roles({ candidate }: { candidate: ShortlistCandidate }) {
     </section>
   )
 }
+
+/** `Match.model` of the baseline scorer (src/unapply/matching/baseline.py). */
+const BASELINE_MODEL = 'baseline-v1'
 
 /** "1 quote supports this", "3 quotes support this". */
 function quoteCount(n: number): string {
