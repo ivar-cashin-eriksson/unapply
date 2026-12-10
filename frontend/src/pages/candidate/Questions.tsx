@@ -20,7 +20,7 @@ import { interviewed, TRANSPARENCY, useCandidate } from '@/pages/candidate/conte
 /** Step 3: answer questions about skills the documents don't show enough of. */
 export function Questions() {
   const { name, summary, refresh } = useCandidate()
-  const loaded = useResource(() => api.questions(name), `${name}:${summary.history.length}`)
+  const loaded = useResource(() => api.questions(name), name)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<'prepare' | 'send' | null>(null)
   const [error, setError] = useState<unknown>(null)
@@ -97,7 +97,7 @@ export function Questions() {
   async function discard() {
     try {
       await api.discardQuestions(name)
-      await refresh()
+      await Promise.all([refresh(), loaded.reload()])
     } catch (e) {
       toast.error(describeError(e))
     }
