@@ -51,24 +51,3 @@ export function ClaimItem({ claim }: { claim: Claim }) {
     </li>
   )
 }
-
-/**
- * A skill level from 1 to 5: what the candidate says (filled) and what the evidence
- * supports (the outlined mark), side by side.
- */
-export function LevelMeter({ self, estimated }: { self: number; estimated?: number }) {
-  return (
-    <div className="flex items-center gap-1" aria-label={`You say level ${self}${estimated ? `, evidence supports ${estimated}` : ''}`}>
-      {[1, 2, 3, 4, 5].map((n) => (
-        <span
-          key={n}
-          className={cn(
-            'h-2 w-5 rounded-full',
-            n <= self ? 'bg-ring' : 'bg-muted',
-            estimated === n && 'outline-2 outline-offset-1 outline-foreground/70',
-          )}
-        />
-      ))}
-    </div>
-  )
-}

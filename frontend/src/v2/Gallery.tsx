@@ -1,5 +1,5 @@
 import { Bell, Inbox, Info, Plus } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -18,7 +18,8 @@ import { Avatar, CompanyMark, Logo, ThemeToggle } from '@/v2/components/brand'
 import { FitMeter, JobCard, JourneyCounts, JourneyTrack, RankPill, StageBadge } from '@/v2/components/journey'
 import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/components/layout'
 import { LaterBadge, LaterPanel } from '@/v2/components/later'
-import { ClaimItem, LevelMeter, SupportBadge } from '@/v2/components/profile'
+import { LevelHelp, LevelMeter, LevelScale, type Level } from '@/v2/components/level'
+import { ClaimItem, SupportBadge } from '@/v2/components/profile'
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
 import { EXPERIENCES, JOBS, MESSAGES } from '@/v2/dummy'
 import { STAGES } from '@/v2/journey'
@@ -234,11 +235,28 @@ export function Gallery() {
               {EXPERIENCES[0].claims.map((c) => <ClaimItem key={c.text} claim={c} />)}
             </ul>
           </Item>
-          <Item name="LevelMeter">
-            <div className="space-y-2">
-              <LevelMeter self={4} estimated={3} />
-              <LevelMeter self={2} />
+          <Item name="LevelMeter (hover or focus to explain)">
+            <div className="space-y-3">
+              <LevelMeter self={4} estimated={3} label="Python" />
+              <LevelMeter self={2} label="Kubernetes" />
             </div>
+          </Item>
+          <Item name="LevelMeter, changeable (click a bar, or arrow keys)">
+            <EditableLevels />
+          </Item>
+          <Item name="LevelMeter, compact">
+            <div className="flex flex-wrap items-center gap-3">
+              <LevelMeter size="compact" self={4} estimated={3} label="Python" />
+              <LevelMeter size="compact" self={2} label="Kubernetes" />
+              <LevelMeter size="compact" self={5} label="SQL" showName />
+            </div>
+          </Item>
+          <Item name="LevelMeter, compact and changeable (click to open)">
+            <EditableLevels compact />
+          </Item>
+          <Item name="LevelScale and LevelHelp">
+            <div className="flex items-center gap-1 text-sm font-medium">Skills <LevelHelp /></div>
+            <Panel className="max-w-sm p-1.5"><LevelScale current={3} estimated={4} /></Panel>
           </Item>
         </Group>
 
@@ -293,6 +311,16 @@ function Item({ name, children }: { name: string; children: ReactNode }) {
     <div className="grid gap-3 md:grid-cols-[12rem_1fr]">
       <div className="text-sm font-medium text-muted-foreground">{name}</div>
       <div className="min-w-0 space-y-3">{children}</div>
+    </div>
+  )
+}
+
+function EditableLevels({ compact }: { compact?: boolean }) {
+  const [level, setLevel] = useState<Level>(3)
+  return (
+    <div className="flex items-center gap-3">
+      <LevelMeter size={compact ? 'compact' : 'default'} self={level} estimated={4} onChange={setLevel} label="dbt" />
+      <span className="text-xs text-muted-foreground">Set to {level}</span>
     </div>
   )
 }

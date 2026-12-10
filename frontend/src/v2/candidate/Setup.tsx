@@ -8,7 +8,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Logo, ThemeToggle } from '@/v2/components/brand'
 import { Panel } from '@/v2/components/layout'
-import { ClaimItem, LevelMeter } from '@/v2/components/profile'
+import { LevelHelp, LevelMeter } from '@/v2/components/level'
+import { ClaimItem } from '@/v2/components/profile'
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
 import { EXPERIENCES, QUESTIONS, SKILLS } from '@/v2/dummy'
 
@@ -125,6 +126,7 @@ function Material() {
 }
 
 function Review() {
+  const [levels, setLevels] = useState<Record<string, number>>(Object.fromEntries(SKILLS.map((s) => [s.name, s.self])))
   return (
     <div className="space-y-6">
       <StepTitle title="Is this you?">
@@ -141,11 +143,12 @@ function Review() {
           </ul>
         </div>
       ))}
+      <div className="flex items-center gap-1 font-medium">Your skills <LevelHelp /></div>
       <Panel className="divide-y p-0">
         {SKILLS.slice(0, 4).map((s) => (
           <div key={s.name} className="flex items-center justify-between px-5 py-3">
             <span className="text-sm font-medium">{s.name}</span>
-            <LevelMeter self={s.self} estimated={s.estimated} />
+            <LevelMeter self={levels[s.name]} estimated={s.estimated} label={s.name} onChange={(l) => setLevels({ ...levels, [s.name]: l })} />
           </div>
         ))}
       </Panel>

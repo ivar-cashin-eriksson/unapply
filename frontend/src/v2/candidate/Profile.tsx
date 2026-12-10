@@ -1,8 +1,10 @@
 import { CircleCheck, FileText, Link2, Pencil, Plus } from 'lucide-react'
+import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { PageHeader, Panel, Section } from '@/v2/components/layout'
-import { ClaimItem, LevelMeter } from '@/v2/components/profile'
+import { LevelHelp, LevelMeter, type Level } from '@/v2/components/level'
+import { ClaimItem } from '@/v2/components/profile'
 import { CANDIDATE, EXPERIENCES, PREFERENCES, SKILLS, SOURCES } from '@/v2/dummy'
 
 /** Profile: everything employers' rankings are based on, with the evidence behind it. */
@@ -48,17 +50,7 @@ export function Profile() {
             </div>
           </Section>
 
-          <Section title="Skills" description="Filled: what you say. Outlined: what the evidence supports.">
-            <Panel className="divide-y p-0">
-              {SKILLS.map((s) => (
-                <div key={s.name} className="flex items-center gap-4 px-5 py-3">
-                  <span className="flex-1 text-sm font-medium">{s.name}</span>
-                  <span className="text-xs text-muted-foreground max-sm:hidden">{s.area}</span>
-                  <LevelMeter self={s.self} estimated={s.estimated} />
-                </div>
-              ))}
-            </Panel>
-          </Section>
+          <Skills />
         </div>
 
         <div className="space-y-10">
@@ -98,5 +90,47 @@ export function Profile() {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Your skills, with levels you can change. Changes wait until you confirm them all
+ * at once, since the profile then needs approving again (docs/decisions.md).
+ */
+function Skills() {
+  const saved = Object.fromEntries(SKILLS.map((s) => [s.name, s.self]))
+  const [levels, setLevels] = useState<Record<string, number>>(saved)
+  const changed = SKILLS.filter((s) => levels[s.name] !== saved[s.name]).length
+  const set = (name: string) => (l: Level) => setLevels({ ...levels, [name]: l })
+
+  return (
+    <Section
+      title={<span className="flex items-center gap-1">Skills <LevelHelp /></span>}
+      description="Click a level to change it. Filled: what you say. Outlined: what the evidence supports."
+    >
+      <Panel className="divide-y p-0">
+        {SKILLS.map((s) => (
+          <div key={s.name} className="flex items-center gap-4 px-5 py-3">
+            <span className="flex-1 text-sm font-medium">{s.name}</span>
+            <span className="text-xs text-muted-foreground max-sm:hidden">{s.area}</span>
+            <span className="max-sm:hidden">
+              <LevelMeter self={levels[s.name]} estimated={s.estimated} onChange={set(s.name)} label={s.name} />
+            </span>
+            <span className="sm:hidden">
+              <LevelMeter size="compact" self={levels[s.name]} estimated={s.estimated} onChange={set(s.name)} label={s.name} />
+            </span>
+          </div>
+        ))}
+      </Panel>
+      {changed > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-ring/50 bg-accent/40 px-4 py-3 text-sm">
+          <span className="flex-1">
+            {changed} {changed === 1 ? 'change' : 'changes'} waiting. Confirming sends your profile for approval again.
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setLevels(saved)}>Undo</Button>
+          <Button size="sm">Confirm changes</Button>
+        </div>
+      )}
+    </Section>
   )
 }
