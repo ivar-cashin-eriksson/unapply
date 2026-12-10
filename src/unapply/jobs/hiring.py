@@ -299,8 +299,8 @@ def fill_job(repo: Repository, job: str, hired: Sequence[UUID]) -> datetime:
     NotOnJob
         If no candidate on the job has one of the profile ids.
     HiringError
-        If the job is already filled or has no rubric yet, nobody is named, or one
-        of those named isn't revealed.
+        If the job is already filled, has no rubric yet or an unapproved one, nobody
+        is named, or one of those named isn't revealed.
     NotFound
         If there is no such job.
     """
@@ -308,6 +308,8 @@ def fill_job(repo: Repository, job: str, hired: Sequence[UUID]) -> datetime:
     found = repo.job(job)
     if found is None:
         raise HiringError("the job has no rubric yet")
+    if found.rubric.approved_at is None:
+        raise HiringError("approve the rubric first")
     if not hired:
         raise HiringError("name at least one candidate you hired")
     # Everyone is checked before anything is written. Two ids of one candidate
