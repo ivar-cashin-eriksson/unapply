@@ -568,6 +568,23 @@ def test_the_board_demo_stores_every_job_once(client, repo):
     assert all(repo.consents(name) == [] for name in names)
 
 
+def test_adding_the_demo_jobs_again_reopens_passed_closing_dates(client, repo):
+    from datetime import date, timedelta
+
+    names = board_demo(client)
+    dated = [n for n in names if repo.job_settings(n).get("closes_on")]
+    assert len(dated) >= 2
+    past, ahead = dated[0], dated[1]
+    far = (date.today() + timedelta(days=400)).isoformat()
+    for name, day in ((past, "2020-01-01"), (ahead, far)):
+        settings = repo.job_settings(name)
+        settings["closes_on"] = day
+        repo.save_job_settings(name, settings)
+    assert board_demo(client) == names
+    assert repo.job_settings(past)["closes_on"] > date.today().isoformat()
+    assert repo.job_settings(ahead)["closes_on"] == far
+
+
 def test_board_routes_search_and_read_without_the_rubric(client):
     board_demo(client)
     found = ok(client.get("/board", params={"q": "statistics", "seniority": "mid"}))
