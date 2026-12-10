@@ -9,10 +9,11 @@ import pytest
 
 from unapply.evaluation.pool import load_board, load_pool
 from unapply.jobs.board import listing
-from unapply.jobs.prep import MAX_QUESTIONS, prep_questions
+from unapply.jobs.prep import MAX_ASK, MAX_QUESTIONS, ask_questions, prep_questions
 from unapply.schemas import (
     ClaimSupport,
     Experience,
+    Preferences,
     Profile,
     Skill,
     SkillEstimate,
@@ -106,3 +107,39 @@ def test_nothing_hidden_changes_the_questions(job):
     rubric = job.rubric.model_copy(update={"criteria": job.rubric.criteria[:1]})
     other = listing("job", job.model_copy(update={"rubric": rubric}))
     assert prep_questions(astrid, other) == before
+
+
+def test_questions_to_ask_come_from_what_the_ad_leaves_open(job):
+    found = listing("job", job).model_copy(update={"work_modes": [], "vacancies": 3})
+    me = profile().model_copy(
+        update={
+            "preferences": Preferences(
+                work_modes=["remote"], dealbreakers=["weekend shifts"]
+            )
+        }
+    )
+    asks = ask_questions(me, found)
+    assert 1 < len(asks) <= MAX_ASK
+    assert "weekend shifts" in asks[0].question
+    assert "remote" in asks[1].question and "remote" in asks[1].why
+    assert "3 openings" in asks[-1].question
+    assert all(not q.experiences for q in asks)
+
+
+def test_questions_to_ask_skip_what_the_ad_states(job):
+    found = listing("job", job).model_copy(
+        update={"work_modes": ["hybrid"], "vacancies": 1}
+    )
+    asks = ask_questions(None, found)
+    assert not any("on-site" in q.question for q in asks)
+    assert asks[-1].question.startswith("How is the team set up")
+
+
+def test_nothing_hidden_changes_the_questions_to_ask(job):
+    astrid = load_pool().candidates["astrid-holm"].profile
+    found = listing("job", job)
+    before = ask_questions(astrid, found)
+    assert before
+    rubric = job.rubric.model_copy(update={"criteria": job.rubric.criteria[:1]})
+    other = listing("job", job.model_copy(update={"rubric": rubric}))
+    assert ask_questions(astrid, other) == before

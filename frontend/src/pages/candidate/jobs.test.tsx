@@ -13,7 +13,7 @@ const HIDDEN = /rubric|criteri|weight|min.?level|estimat|confidence|claim suppor
 beforeEach(() => {
   vi.spyOn(api, 'fits').mockResolvedValue([])
   vi.spyOn(api, 'fit').mockResolvedValue(fit())
-  vi.spyOn(api, 'prep').mockResolvedValue([])
+  vi.spyOn(api, 'prep').mockResolvedValue({ asked: [], to_ask: [] })
   // A revealed listing shows the thread with the employer; messages.test.tsx tests it.
   vi.spyOn(api, 'candidateThread').mockResolvedValue({ messages: [], unread: 0 })
 })
@@ -635,14 +635,24 @@ describe('a listing', () => {
     const connections = vi.spyOn(api, 'connections').mockResolvedValueOnce([])
     connections.mockResolvedValue([connection()])
     vi.spyOn(api, 'connect').mockResolvedValue(connection())
-    const prep = vi.spyOn(api, 'prep').mockResolvedValue([
-      {
-        question: 'Tell us about a time you used python.',
-        skill: 'python',
-        why: "The ad names python, and it's in your profile.",
-        experiences: ['Data Scientist at Newco'],
-      },
-    ])
+    const prep = vi.spyOn(api, 'prep').mockResolvedValue({
+      asked: [
+        {
+          question: 'Tell us about a time you used python.',
+          skill: 'python',
+          why: "The ad names python, and it's in your profile.",
+          experiences: ['Data Scientist at Newco'],
+        },
+      ],
+      to_ask: [
+        {
+          question: 'How is the team set up, and who would I work with?',
+          skill: null,
+          why: "The ad doesn't describe the team.",
+          experiences: [],
+        },
+      ],
+    })
     const { user } = renderApp('/candidates/john-doe/jobs/board-fjord-grocery')
 
     const card = await screen.findByRole('region', { name: 'Prepare for an interview' })
@@ -655,6 +665,8 @@ describe('a listing', () => {
     await user.click(await screen.findByRole('button', { name: 'Connect my profile' }))
     expect(await screen.findByText('Tell us about a time you used python.')).toBeInTheDocument()
     expect(screen.getByText('Draw on: Data Scientist at Newco')).toBeInTheDocument()
+    expect(screen.getByText('Questions you could ask them')).toBeInTheDocument()
+    expect(screen.getByText('How is the team set up, and who would I work with?')).toBeInTheDocument()
     expect(prep).toHaveBeenCalledWith('john-doe', 'board-fjord-grocery')
   })
 

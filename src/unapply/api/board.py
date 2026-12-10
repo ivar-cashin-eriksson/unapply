@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
+from pydantic import BaseModel
 
 from unapply.api.candidates import demos
 from unapply.api.deps import Context, Ctx
@@ -35,7 +36,7 @@ from unapply.jobs.board import (
 )
 from unapply.jobs.fit import BoardSort, Fit, FitFilter, arrange, fit, fits
 from unapply.jobs.outcomes import CandidateJobs, candidate_jobs
-from unapply.jobs.prep import PrepQuestion, prep_questions
+from unapply.jobs.prep import PrepQuestion, ask_questions, prep_questions
 from unapply.schemas import WorkMode
 
 router = APIRouter(tags=["job board"])
@@ -185,14 +186,22 @@ def read_fit(name: str, job: str, ctx: Ctx) -> Fit:
     return found
 
 
-@router.get("/candidates/{name}/prep/{job}", tags=["candidates"])
-def read_prep(name: str, job: str, ctx: Ctx) -> list[PrepQuestion]:
-    """Questions the candidate might prepare for an interview for this job.
+class Prep(BaseModel):
+    """Interview preparation: what the candidate may be asked, and may ask."""
 
-    Written without a model from the skills the ad names and the candidate's own
+    asked: list[PrepQuestion]
+    to_ask: list[PrepQuestion]
+
+
+@router.get("/candidates/{name}/prep/{job}", tags=["candidates"])
+def read_prep(name: str, job: str, ctx: Ctx) -> Prep:
+    """Questions to prepare for an interview for this job, and to ask in it.
+
+    `asked` are questions the candidate might be asked, `to_ask` questions they
+    could ask. Written without a model from the ad and the candidate's own
     profile; nothing from the rubric or the assessment. Free, and nothing is
-    stored. Refused (409) unless the candidate is connected to the job; empty
-    without a profile.
+    stored. Refused (409) unless the candidate is connected to the job; without a
+    profile `asked` is empty.
     """
     ctx.repo.settings(name)  # NotFound if there is no such candidate.
     found = _listing(ctx, job)
@@ -202,8 +211,11 @@ def read_prep(name: str, job: str, ctx: Ctx) -> list[PrepQuestion]:
         )
     profile = ctx.repo.profile(name)
     if profile is None:
-        return []
-    return prep_questions(candidate_view(profile), found)
+        return Prep(asked=[], to_ask=ask_questions(None, found))
+    return Prep(
+        asked=prep_questions(candidate_view(profile), found),
+        to_ask=ask_questions(profile, found),
+    )
 
 
 @router.put("/candidates/{name}/connections/{job}", tags=["candidates"])
