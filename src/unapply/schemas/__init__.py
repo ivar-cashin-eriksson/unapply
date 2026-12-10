@@ -1,3 +1,5 @@
+"""Pydantic schemas for profiles, jobs, rubrics and matches."""
+
 from unapply.schemas.job import (
     Criterion,
     CriterionKind,
@@ -8,12 +10,19 @@ from unapply.schemas.job import (
     Rubric,
 )
 from unapply.schemas.profile import (
+    Achievement,
+    AchievementKind,
     ClaimSupport,
+    DatePrecision,
     Evidence,
     Experience,
+    ExperienceKind,
+    PersonalKind,
+    PersonalNote,
     Preferences,
     Profile,
     Skill,
+    SkillCategory,
     SkillEstimate,
     SkillLevel,
     Source,
@@ -22,19 +31,26 @@ from unapply.schemas.profile import (
 )
 
 __all__ = [
+    "Achievement",
+    "AchievementKind",
     "ClaimSupport",
     "Criterion",
     "CriterionKind",
     "CriterionScore",
+    "DatePrecision",
     "Evidence",
     "Experience",
+    "ExperienceKind",
     "HardFilters",
     "Job",
     "Match",
+    "PersonalKind",
+    "PersonalNote",
     "Preferences",
     "Profile",
     "Rubric",
     "Skill",
+    "SkillCategory",
     "SkillEstimate",
     "SkillLevel",
     "Source",

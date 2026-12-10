@@ -1,0 +1,68 @@
+{
+  "model": "hand-written placeholder, not a model answer: re-record with --record",
+  "answer": {
+    "summary": "Data scientist with six years in retail and logistics analytics, focused on demand forecasting in Python with LightGBM, and on statistics and A/B testing.",
+    "roles": [
+      {
+        "role": "R1",
+        "bullets": [
+          {
+            "text": "Built a LightGBM demand forecasting model for 4,000 products across 120 stores, reducing forecast error by 18% against a moving-average baseline.",
+            "evidence": [
+              "E1",
+              "E2"
+            ]
+          },
+          {
+            "text": "Designed and analysed A/B tests of pricing and promotion changes, from power analysis to the final recommendation.",
+            "evidence": [
+              "E3"
+            ]
+          }
+        ]
+      },
+      {
+        "role": "R2",
+        "bullets": [
+          {
+            "text": "Automated weekly reporting with Airflow and Python, saving about a day of analyst time per week.",
+            "evidence": [
+              "E8"
+            ]
+          },
+          {
+            "text": "Developed a churn model for business customers with scikit-learn and presented the results to the sales leadership.",
+            "evidence": [
+              "E6",
+              "E7"
+            ]
+          }
+        ]
+      },
+      {
+        "role": "R4",
+        "bullets": [
+          {
+            "text": "Wrote the thesis \"Forecasting parcel volumes with gradient boosting\".",
+            "evidence": [
+              "E11",
+              "E12"
+            ]
+          }
+        ]
+      }
+    ],
+    "skills": [
+      "time series forecasting",
+      "demand forecasting",
+      "python",
+      "statistics",
+      "lightgbm",
+      "sql",
+      "pandas",
+      "scikit-learn",
+      "stakeholder communication",
+      "a/b testing"
+    ]
+  }
+}
