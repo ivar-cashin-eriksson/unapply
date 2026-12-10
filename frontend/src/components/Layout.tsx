@@ -1,5 +1,5 @@
 import { Briefcase, Building2, LogOut, MessagesSquare, UserRound } from 'lucide-react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, ScrollRestoration, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
@@ -53,6 +53,14 @@ export function Layout({ side }: { side?: Side }) {
       <main id="main" className="mx-auto max-w-5xl px-6 py-10">
         <Outlet />
       </main>
+      {/* A new page opens at the top; going back, or to the job board by its link,
+          returns to the place in it. The board is keyed by its path alone, so a
+          filter or a sort doesn't make it a different place. */}
+      <ScrollRestoration
+        getKey={(location) =>
+          /^\/candidates\/[^/]+\/jobs\/?$/.test(location.pathname) ? location.pathname : location.key
+        }
+      />
       <Toaster position="top-right" offset={{ top: '4.5rem' }} richColors closeButton />
     </div>
   )

@@ -123,7 +123,7 @@ export function JobBoard() {
   }, [params])
   function setParams(next: URLSearchParams | Record<string, string>) {
     latest.current = new URLSearchParams(next)
-    setSearchParams(latest.current, { replace: true })
+    setSearchParams(latest.current, { replace: true, preventScrollReset: true })
   }
   const active = activeFilters(params)
   const fitFilter = (params.get('fit') as FitFilter | null) ?? ''
