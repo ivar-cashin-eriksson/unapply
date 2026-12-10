@@ -391,7 +391,7 @@ def test_questions_and_answers_without_allow(client, fake):
             json={"answers": {skill: "I used it every day for three years."}},
         )
     )
-    assert answered == {"answered": 1}
+    assert answered["answered"] == 1
     assert len(fake.calls) == 3  # No re-assessment without allow.
     summary = ok(client.get("/candidates/jane"))
     assert summary["history"][-1] == "interviewed"
@@ -479,7 +479,10 @@ def test_questions_ask_about_skills_theirs_build_on(client, repo, fake):
     assert_no_assessment(waiting)
 
     answer = "Built a CNN for defect detection from scratch."
-    ok(client.post("/candidates/jane/answers", json={"answers": {"python": answer}}))
+    result = ok(
+        client.post("/candidates/jane/answers", json={"answers": {"python": answer}})
+    )
+    assert result["added"] == ["python"]
     skills = {
         s["name"]: s for s in ok(client.get("/candidates/jane/profile"))["skills"]
     }
@@ -559,9 +562,8 @@ def test_john_doe_demo_journey(client, fake):
         "kubernetes",
         "pandas",
     ]
-    assert ok(client.post(f"/candidates/{name}/answers", json=answers)) == {
-        "answered": 4
-    }
+    result = ok(client.post(f"/candidates/{name}/answers", json=answers))
+    assert result["answered"] == 4
     after = ok(client.get(f"/candidates/{name}/questions"))
     assert after["waiting"] == []
     assert [q["skill"] for q in after["answered"]] == [
@@ -767,7 +769,7 @@ def test_answer_errors(client):
     assert response.status_code == 422
     # Nothing answered: nothing changes, and the questions keep waiting.
     blank = {"answers": {"git": "  "}}
-    assert ok(client.post(f"/candidates/{name}/answers", json=blank)) == {"answered": 0}
+    assert ok(client.post(f"/candidates/{name}/answers", json=blank))["answered"] == 0
     assert ok(client.get(f"/candidates/{name}"))["questions_waiting"] == 8
     ok(client.delete(f"/candidates/{name}/questions"), 204)
     assert ok(client.get(f"/candidates/{name}"))["questions_waiting"] == 0

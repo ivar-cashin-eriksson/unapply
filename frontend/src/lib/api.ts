@@ -173,7 +173,7 @@ export const api = {
   prepareQuestions: (name: string) => json<Questions>('POST', `${c(name)}/questions`),
   discardQuestions: (name: string) => json<void>('DELETE', `${c(name)}/questions`),
   answer: (name: string, answers: Answers) =>
-    json<{ answered: number }>('POST', `${c(name)}/answers`, answers),
+    json<{ answered: number; added: string[] }>('POST', `${c(name)}/answers`, answers),
   editAnswer: (name: string, id: number, answer: string) =>
     json<Questions>('PUT', `${c(name)}/answers/${id}`, { answer }),
   demoAnswers: (name: string) => json<Answers>('GET', `${c(name)}/demo/answers`),

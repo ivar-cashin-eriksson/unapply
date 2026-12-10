@@ -637,7 +637,7 @@ describe('questions', () => {
   }
 
   it('sends only the questions answered', async () => {
-    const answer = vi.spyOn(api, 'answer').mockResolvedValue({ answered: 1 })
+    const answer = vi.spyOn(api, 'answer').mockResolvedValue({ answered: 1, added: [] })
     const { user, location } = openQuestions()
     const send = await screen.findByRole('button', { name: /Send/ })
     expect(send).toBeDisabled()
@@ -952,6 +952,30 @@ describe('profile', () => {
       })
       expect(await screen.findByText('Your level is saved.')).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: 'Unsaved levels' })).toBeNull()
+    })
+
+    it('asks to rate the skills the answers added, and saves the rating with the others', async () => {
+      vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+      vi.spyOn(api, 'profile').mockResolvedValue(profile())
+      vi.spyOn(api, 'review').mockResolvedValue(form())
+      const save = vi.spyOn(api, 'saveReview').mockResolvedValue(profile())
+      const { user } = renderApp('/candidates/john-doe/profile', { added: ['git'] })
+      const note = await screen.findByRole('note', { name: 'Added to your profile' })
+      expect(note).toHaveTextContent('Added to your profile: git')
+      await user.click(within(note).getByRole('combobox', { name: 'Rate git' }))
+      await user.click(screen.getByRole('option', { name: /^2 Basic/ }))
+      expect(screen.getByRole('region', { name: 'Unsaved levels' })).toHaveTextContent('1 level changed')
+      await user.click(within(note).getByRole('button', { name: 'Dismiss' }))
+      expect(screen.queryByRole('note', { name: 'Added to your profile' })).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Save…' }))
+      await user.click(screen.getByRole('button', { name: 'Save 1 level' }))
+      expect(save).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows no note when nothing was added', async () => {
+      openProfile()
+      await screen.findByRole('combobox', { name: 'Your level in python' })
+      expect(screen.queryByRole('note', { name: 'Added to your profile' })).toBeNull()
     })
 
     it('discards the changes', async () => {

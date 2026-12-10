@@ -13,7 +13,7 @@ function LocationProbe({ onChange }: { onChange: (path: string) => void }) {
 }
 
 /** Render the whole app at `path`, with a user to act and where the app is now. */
-export function renderApp(path: string) {
+export function renderApp(path: string, state?: unknown) {
   const user = userEvent.setup()
   let current = path
   const onChange = (p: string) => {
@@ -25,7 +25,7 @@ export function renderApp(path: string) {
       <LocationProbe onChange={onChange} />
     </>
   )
-  const router = createMemoryRouter([{ path: '*', element }], { initialEntries: [path] })
+  const router = createMemoryRouter([{ path: '*', element }], { initialEntries: [state === undefined ? path : { pathname: path, state }] })
   const result = render(<RouterProvider router={router} />)
   return { user, ...result, location: () => current }
 }
