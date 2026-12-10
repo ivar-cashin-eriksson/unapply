@@ -14,8 +14,11 @@ import { cn } from '@/lib/utils'
  * - compact: small rising bars and the number, for tight places such as tables;
  * - mini: the number in a ring, to set several side by side.
  *
- * Filled: what the candidate says. The evidence level is marked too: an outlined
- * bar (default), a dot under its bar (compact) or a dot on the ring (mini).
+ * Filled: what the candidate says. The evidence level (`estimated`) can be marked
+ * too: an outlined bar (default), a dot under its bar (compact) or a dot outside the
+ * ring (mini). It is for employers' views only: never pass `estimated` on a
+ * candidate's page, since skill estimates are hidden from candidates
+ * (docs/decisions.md).
  *
  * Read-only meters sit bare on the page. Changeable ones (with onChange) sit in a
  * field, like any input: a border, and a chevron where they open into a list.
@@ -109,7 +112,7 @@ export function LevelHelp() {
       </Popover.Trigger>
       <PopoverBody>
         <div className="px-2 pt-1 pb-2 text-xs text-muted-foreground">
-          Filled: what you say. Marked: what the evidence supports. Levels in a box can be changed.
+          Levels in a box can be changed.
         </div>
         <LevelScale />
       </PopoverBody>

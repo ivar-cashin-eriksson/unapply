@@ -154,6 +154,13 @@ describe('the everyday app (made-up data for now)', () => {
     expect(await screen.findByRole('heading', { name: /didn't have/i })).toBeInTheDocument()
   })
 
+  it('never shows the candidate a skill estimate (docs/decisions.md)', async () => {
+    signIn('candidate', 'alex')
+    renderApp('/v2/candidate/profile')
+    expect((await screen.findAllByRole('radiogroup')).length).toBeGreaterThan(0)
+    expect(document.querySelector('[aria-label*="evidence"]')).toBeNull()
+  })
+
   it('renders every page without crashing', async () => {
     signIn('candidate', 'alex')
     for (const path of ['/v2/candidate/grow', '/v2/candidate/profile', '/v2/components']) {
