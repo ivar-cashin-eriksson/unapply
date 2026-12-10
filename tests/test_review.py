@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from unapply.matching.filters import experience_kind
 from unapply.review import (
@@ -243,6 +244,32 @@ def test_invalid_achievements_are_refused(profile, rows, message):
 
     with pytest.raises(ReviewError, match=message):
         apply_review_sheet(profile, _edit(export_review_sheet(profile), change))
+
+
+def test_an_edited_personal_note_is_validated_before_it_is_saved(profile, monkeypatch):
+    # No rule on a note can fail yet, so the check is seen through a stand-in that refuses.
+    added = apply_review_sheet(
+        profile,
+        _edit(
+            export_review_sheet(profile),
+            lambda d: d.update(personal_notes=[{"text": "I bake sourdough"}]),
+        ),
+    )
+    sheet = export_review_sheet(added)
+    checked = []
+
+    def refuse(**fields):
+        checked.append(fields["text"])
+        raise ValidationError.from_exception_data("PersonalNote", [])
+
+    monkeypatch.setattr("unapply.review.PersonalNote", refuse)
+
+    def edit(d):
+        d["personal_notes"][0]["text"] = "I bake sourdough bread"
+
+    with pytest.raises(ReviewError, match="I bake sourdough bread is not valid"):
+        apply_review_sheet(added, _edit(sheet, edit))
+    assert checked == ["I bake sourdough bread"]
 
 
 def test_personal_notes_are_added_edited_removed_and_round_trip(profile):
