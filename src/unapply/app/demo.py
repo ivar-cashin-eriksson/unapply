@@ -7,12 +7,15 @@ choices, so the app offers to fill in his review edits and interview answers.
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from unapply.ingest.documents import SourceDocument, load_path
+from unapply.ingest.github import Fetcher, fetch_github
 from unapply.llm import ReplayLLM
 from unapply.review import export_review_sheet
 from unapply.schemas import Profile, SourceKind
@@ -21,6 +24,7 @@ from unapply.workspace import Workspace, jobs_dir
 FIXTURES = Path(__file__).resolve().parents[3] / "tests" / "fixtures"
 FIXTURE = FIXTURES / "john_doe"
 JOB_FIXTURE = FIXTURES / "jobs" / "fjord_grocery"
+GITHUB_USER = "john-doe-demo"
 
 
 def available() -> bool:
@@ -32,6 +36,43 @@ def available() -> bool:
         True if the demo can be created.
     """
     return (FIXTURE / "material").is_dir()
+
+
+def github_fetcher() -> Fetcher:
+    """John's synthetic GitHub answers, read from the fixture, never the network.
+
+    Returns
+    -------
+    Fetcher
+        A fetcher for `fetch_github` that answers for `GITHUB_USER` only, and raises
+        FileNotFoundError for anything else, as GitHub does for a missing path.
+    """
+    data = json.loads((FIXTURE / "github.json").read_text(encoding="utf-8"))
+    repos_path = f"/users/{GITHUB_USER}/repos?"
+
+    def fetch(path: str, raw: bool) -> Any:  # noqa: ANN401 (decoded JSON)
+        if not raw and path.startswith(repos_path):
+            return data["repos"]
+        for name, readme in data["readmes"].items():
+            if raw and path == f"/repos/{GITHUB_USER}/{name}/readme":
+                return readme
+        raise FileNotFoundError(path)
+
+    return fetch
+
+
+def john_documents() -> list[SourceDocument]:
+    """John's material and his synthetic GitHub profile, as the demo extracts them.
+
+    Returns
+    -------
+    list of SourceDocument
+        His files, then his GitHub document, so the recorded extraction's source
+        ids (S1, S2, S3) fit.
+    """
+    documents = load_path(FIXTURE / "material")
+    documents.append(fetch_github(GITHUB_USER, fetch=github_fetcher()))
+    return documents
 
 
 def create_demo(base: Path | None = None) -> Workspace:
@@ -53,7 +94,7 @@ def create_demo(base: Path | None = None) -> Workspace:
     while name in taken:
         name = f"john-doe-demo-{n}"
         n += 1
-    ws = Workspace.create(name, base, demo=True)
+    ws = Workspace.create(name, base, demo=True, github=GITHUB_USER)
     for f in (FIXTURE / "material").iterdir():
         shutil.copy(f, ws.material / f.name)
     return ws

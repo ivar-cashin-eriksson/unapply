@@ -25,7 +25,6 @@ from unapply.db.models import Base
 from unapply.db.repository import NotFound, Repository, RubricLocked
 from unapply.estimation.claims import claim_support
 from unapply.estimation.skills import estimate_skills, skills_without_estimate
-from unapply.ingest.documents import load_path
 from unapply.ingest.extract import extract_profile
 from unapply.interview.questions import select_topics, write_questions
 from unapply.interview.sheet import apply_interview_sheet
@@ -62,7 +61,7 @@ def _estimated(profile: Profile, recording: str) -> Profile:
 @pytest.fixture(scope="module")
 def john() -> dict[str, Profile]:
     """John's profile after each step, from material to re-estimated."""
-    documents = load_path(JOHN / "material")
+    documents = demo.john_documents()
     draft = extract_profile(documents, ReplayLLM(JOHN / "extraction.json")).profile
     reviewed = apply_review_sheet(draft, demo.john_review_sheet(draft))
     estimated = _estimated(reviewed, "estimation.json")

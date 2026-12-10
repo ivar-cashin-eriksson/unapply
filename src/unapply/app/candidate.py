@@ -225,7 +225,11 @@ def _evidence_in_full(
 def _extract(ws: Workspace) -> None:
     documents = load_path(ws.material)
     if github := ws.settings().get("github"):
-        fetch = cached_fetcher(data_dir() / ".cache" / "github")
+        fetch = (
+            demo.github_fetcher()
+            if ws.settings().get("demo")
+            else cached_fetcher(data_dir() / ".cache" / "github")
+        )
         documents.append(fetch_github(github, fetch=fetch))
     if not documents:
         st.error("Add some material first.")

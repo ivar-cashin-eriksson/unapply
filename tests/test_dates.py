@@ -7,12 +7,11 @@ from uuid import uuid4
 import pytest
 import yaml
 
-from unapply.app import forms
+from unapply.app import demo, forms
 from unapply.dates import format_partial_date, parse_partial_date
 from unapply.db.engine import init_db
 from unapply.db.repository import Repository
 from unapply.estimation.skills import render_roles
-from unapply.ingest.documents import load_path
 from unapply.ingest.extract import extract_profile
 from unapply.jobs.extract import extract_job
 from unapply.llm import ReplayLLM
@@ -29,7 +28,7 @@ YEAR, MONTH = DatePrecision.YEAR, DatePrecision.MONTH
 @pytest.fixture(scope="module")
 def john() -> Profile:
     """John's draft: "2018-01" to "2019-07" at Kestrel, "2017" to "2019" for his MSc."""
-    documents = load_path(JOHN / "material")
+    documents = demo.john_documents()
     return extract_profile(documents, ReplayLLM(JOHN / "extraction.json")).profile
 
 

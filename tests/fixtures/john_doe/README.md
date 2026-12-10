@@ -7,6 +7,7 @@ whole candidate flow end to end in `tests/test_end_to_end.py`.
 |---|---|
 | `material/cv.md` | John's CV: an ordinary data scientist in Copenhagen |
 | `material/notes.md` | A few notes that are not on the CV, as free text |
+| `github.json` | His synthetic GitHub profile (repositories and READMEs, source S3), read instead of the network: `demo.github_fetcher()` |
 | `extraction.json` | A recorded answer from Claude for `material/`, replayed by the offline test |
 | `estimation.json` | A recorded estimate of his reviewed profile, replayed the same way |
 | `review_edits.yaml` | What John changes in his review sheet, and the answer key that estimation must meet |

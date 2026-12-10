@@ -6,7 +6,7 @@
         "criterion": "C1",
         "score": 0.85,
         "rationale": "Python is used across two roles since 2019: reporting automation with Airflow and the forecasting and pricing models, and a detailed statement about a pandas feature pipeline over 50 million rows. Clearly working to advanced; nothing shows library or framework design beyond that.",
-        "evidence": ["E8", "E17", "E18", "E30"]
+        "evidence": ["E8", "E17", "E18", "E31"]
       },
       {
         "criterion": "C2",
@@ -18,7 +18,7 @@
         "criterion": "C3",
         "score": 0.9,
         "rationale": "Built a LightGBM demand forecasting model for 4,000 products across 120 stores that cut forecast error by 18% against the baseline, and maintains its nightly feature pipeline: forecasting in production, at the scale of this job.",
-        "evidence": ["E1", "E2", "E30"]
+        "evidence": ["E1", "E2", "E31"]
       },
       {
         "criterion": "C4",
@@ -42,13 +42,13 @@
         "criterion": "C7",
         "score": 0.2,
         "rationale": "Only \"Familiar with Spark\" in the skills list; the largest data handled is a 50-million-row pandas pipeline, which is sizeable but not a large-data tool.",
-        "evidence": ["E20", "E30"]
+        "evidence": ["E20", "E31"]
       },
       {
         "criterion": "C8",
         "score": 0.1,
         "rationale": "An online course in deep learning with PyTorch, and the candidate confirms it hasn't been used beyond the course. No deep learning for forecasting.",
-        "evidence": ["E21", "E32"]
+        "evidence": ["E21", "E33"]
       },
       {
         "criterion": "C9",

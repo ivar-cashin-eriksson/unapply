@@ -509,7 +509,7 @@ def test_john_doe_demo_journey(client, fake):
 
     extraction = ok(client.post(f"/candidates/{name}/extract"))
     profile = extraction["profile"]
-    assert (len(profile["experiences"]), len(profile["skills"])) == (7, 45)
+    assert (len(profile["experiences"]), len(profile["skills"])) == (7, 46)
     kinds = {x["kind"] for x in profile["experiences"]}
     assert kinds == {"work", "education", "project"}
 
@@ -517,7 +517,7 @@ def test_john_doe_demo_journey(client, fake):
     by_id = {x["id"]: x["kind"] for x in profile["experiences"]}
     assert {x["id"]: x["kind"] for x in review["experiences"]} == by_id
     assert review["approve"] is False
-    assert len(review["skills"]) == 45
+    assert len(review["skills"]) == 46
     assert all(s["evidence"] for s in review["skills"])
     # Each skill names the nearest skills in the profile it builds on.
     names = {s["name"] for s in review["skills"]}
@@ -532,7 +532,7 @@ def test_john_doe_demo_journey(client, fake):
     reviewed = ok(client.put(f"/candidates/{name}/review", json=john))
     assert reviewed["approved_by_candidate_at"]
     rated = [s for s in reviewed["skills"] if s["self_level"]]
-    assert (len(reviewed["skills"]), len(rated)) == (30, 26)
+    assert (len(reviewed["skills"]), len(rated)) == (31, 26)
     assert_no_assessment(reviewed)
 
     questions = ok(client.post(f"/candidates/{name}/questions"))
@@ -821,7 +821,7 @@ def test_internal_estimate(internal, fake):
     ok(internal.put(f"/candidates/{name}/review", json=review))
     before = ok(internal.get(f"/internal/candidates/{name}/assessment"))
     assert before["summary"] is None
-    assert len(before["not_estimated"]) == 30
+    assert len(before["not_estimated"]) == 31
 
     after = ok(internal.post(f"/internal/candidates/{name}/estimate"))
     assert after["not_estimated"] == []

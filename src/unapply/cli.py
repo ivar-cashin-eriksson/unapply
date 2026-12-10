@@ -1055,9 +1055,7 @@ def _cv(args: argparse.Namespace) -> int:
         return 2
     if args.candidate == "john_doe":
         # His profile as the demo leaves it after the review.
-        draft = extract_profile(
-            load_path(demo.FIXTURE / "material"), demo.demo_llm("extract")
-        ).profile
+        draft = extract_profile(demo.john_documents(), demo.demo_llm("extract")).profile
         profile = apply_review_sheet(draft, demo.john_review_sheet(draft))
         folder = demo.FIXTURE
     else:

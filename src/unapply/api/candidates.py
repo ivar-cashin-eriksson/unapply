@@ -188,7 +188,12 @@ def extract(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Extraction:
     files = sorted(folder.iterdir()) if folder.exists() else []
     documents = [d for f in files if f.is_file() for d in load_path(f)]
     if github := settings.get("github"):
-        fetch = cached_fetcher(data_dir() / ".cache" / "github")
+        # The demo reads John's synthetic profile from a fixture, not the network.
+        fetch = (
+            demo.github_fetcher()
+            if settings.get("demo")
+            else cached_fetcher(data_dir() / ".cache" / "github")
+        )
         documents.append(fetch_github(github, fetch=fetch))
     if not documents:
         raise HTTPException(status.HTTP_409_CONFLICT, "Add some material first.")
@@ -428,7 +433,7 @@ def create_demo_candidate(ctx: Ctx) -> CandidateSummary:
     if not demo.available():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't installed.")
     name = free_name(ctx.repo.candidate_names(), "john-doe-demo")
-    ctx.repo.create_candidate(name, demo=True)
+    ctx.repo.create_candidate(name, demo=True, github=demo.GITHUB_USER)
     folder = ctx.material(name)
     folder.mkdir(parents=True, exist_ok=True)
     for f in (demo.FIXTURE / "material").iterdir():
