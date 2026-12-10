@@ -58,6 +58,9 @@ When the script asks for a plan:
    to read or change, with the functions or components and their line numbers. The
    implementer starts from these pointers instead of exploring again. Keep it short: a
    capable engineer who hasn't seen the code should be able to follow it.
+   If the code you point at isn't on `dev` (check with `git branch -a --contains
+   <commit>` and the open pull requests), name the **base branch** and the pull
+   requests it builds on, and say that the pull request must be stacked on it.
 3. If it needs a decision only Ivar can make, ask it in the plan, add `blocked` and
    `question`, and stop.
 
@@ -70,8 +73,9 @@ Don't create branches, change code or add `in-progress`.
 2. **Resuming:** if the issue was `in-progress`, an earlier session stopped part-way,
    possibly mid-command. Run `git status` and check the branch named in the comments;
    keep work that is sound, and go on from the issue's last comment.
-3. Branch from `dev` as `feat/<n>-<short-name>` (or `fix/`, `chore/`, `docs/`,
-   `test/`), or check out the existing branch. Commit as you go.
+3. Branch from `dev`, or from the base branch the plan names (then base the pull
+   request on it too, as below), as `feat/<n>-<short-name>` (or `fix/`, `chore/`,
+   `docs/`, `test/`), or check out the existing branch. Commit as you go.
 4. Run the checks (below). Then push and open a pull request into `dev`, if there
    isn't one: title `<type>: <Summary> (#<n>)`, description starting with
    `<!-- autorun -->`, with `Closes #<n>`, what changed, how it was tested, and
