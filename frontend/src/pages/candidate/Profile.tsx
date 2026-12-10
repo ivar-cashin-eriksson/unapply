@@ -70,6 +70,7 @@ export function Profile() {
       />
       <PageHeader
         title={profile.headline || 'Your profile'}
+        documentTitle="Your profile"
         actions={
           <>
             <Button variant="outline" asChild>

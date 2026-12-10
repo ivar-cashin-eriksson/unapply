@@ -66,18 +66,26 @@ export function Working({ children }: { children: ReactNode }) {
   )
 }
 
-/** A page's title, a sentence on what to do, and actions on the right. */
+/**
+ * A page's title, a sentence on what to do, and actions on the right.
+ *
+ * Also sets the browser tab title (React 19 hoists `<title>` into the head).
+ * `documentTitle` replaces the heading there when the heading is personal.
+ */
 export function PageHeader({
   title,
+  documentTitle,
   children,
   actions,
 }: {
   title: string
+  documentTitle?: string
   children?: ReactNode
   actions?: ReactNode
 }) {
   return (
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <title>{`${documentTitle ?? title} · unapply`}</title>
       <div className="space-y-1.5">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {children && <div className="max-w-2xl text-muted-foreground">{children}</div>}
