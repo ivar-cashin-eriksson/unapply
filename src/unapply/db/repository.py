@@ -445,8 +445,8 @@ class Repository:
                     q.skipped_at = now
             return n
 
-    def skipped_parents(self, name: str) -> set[str]:
-        """Read the parent skills the candidate was asked about and left empty.
+    def skipped_skills(self, name: str) -> set[str]:
+        """Read the skills the candidate was asked about and left empty.
 
         Parameters
         ----------
@@ -456,7 +456,7 @@ class Repository:
         Returns
         -------
         set of str
-            Skill names of skipped questions with reason "parent".
+            Skill names of skipped questions, whatever the reason for asking.
 
         Raises
         ------
@@ -467,7 +467,7 @@ class Repository:
             row = _candidate(s, name)
             query = (
                 select(InterviewQuestionRow.skill)
-                .filter_by(candidate_id=row.id, reason="parent")
+                .filter_by(candidate_id=row.id)
                 .where(InterviewQuestionRow.skipped_at.is_not(None))
             )
             return set(s.scalars(query))
