@@ -33,8 +33,8 @@ describe('candidate accounts', () => {
 describe('employer accounts', () => {
   it('signs in as a company and shows only its jobs', async () => {
     vi.spyOn(api, 'employers').mockResolvedValue([
-      { name: 'Acme ApS', jobs: ['acme-analyst'], filled: [] },
-      { name: 'Fjord Grocery ApS', jobs: ['fjord-grocery'], filled: [] },
+      { name: 'Acme ApS', jobs: ['acme-analyst'], filled: [], titles: {} },
+      { name: 'Fjord Grocery ApS', jobs: ['fjord-grocery'], filled: [], titles: {} },
     ])
     const jobs = vi
       .spyOn(api, 'jobs')
@@ -52,11 +52,25 @@ describe('employer accounts', () => {
     expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Signed in as Acme ApS' })).toBeInTheDocument()
   })
 
+  it('leads with the job title, and the name under it', async () => {
+    signIn('employer', 'Acme ApS')
+    vi.spyOn(api, 'jobs').mockResolvedValue(['analyst', 'designer'])
+    vi.spyOn(api, 'employers').mockResolvedValue([
+      { name: 'Acme ApS', jobs: ['analyst', 'designer'], filled: [], titles: { analyst: 'Senior Data Analyst' } },
+    ])
+    renderApp('/jobs')
+    const list = await screen.findByRole('region', { name: 'Open a job' })
+    const [analyst, designer] = await within(list).findAllByRole('link')
+    expect(within(analyst).getByText('Senior Data Analyst')).toBeInTheDocument()
+    expect(within(analyst).getByText('analyst')).toBeInTheDocument()
+    expect(designer).toHaveTextContent('designer')
+  })
+
   it('lists the filled jobs last, with a badge', async () => {
     signIn('employer', 'Acme ApS')
     vi.spyOn(api, 'jobs').mockResolvedValue(['analyst', 'designer', 'engineer'])
     vi.spyOn(api, 'employers').mockResolvedValue([
-      { name: 'Acme ApS', jobs: ['analyst', 'designer', 'engineer'], filled: ['analyst'] },
+      { name: 'Acme ApS', jobs: ['analyst', 'designer', 'engineer'], filled: ['analyst'], titles: {} },
     ])
     renderApp('/jobs')
     const list = await screen.findByRole('region', { name: 'Open a job' })
