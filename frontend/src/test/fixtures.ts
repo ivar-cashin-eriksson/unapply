@@ -273,6 +273,13 @@ export function revealed(
   }
 }
 
+/** The quote sentence the baseline ends a reason with (`_quotes` in `baseline.py`). */
+function baselineQuotes(evidenceIds: string[]): string {
+  const n = evidenceIds.length
+  if (!n) return 'No quotes from their documents back this.'
+  return `Backed by ${n} quote${n === 1 ? '' : 's'} from their documents.`
+}
+
 function ranked(
   id: string,
   rank: number,
@@ -295,9 +302,14 @@ function ranked(
         : { name: 'work_permit', outcome: 'fail', reason: 'No permit to work in the EU.' },
     ],
     criterion_scores: [
-      { criterion_id: 'c-python', score: total, rationale: `python: level used for ${id}.`, evidence_ids: [`${id}-e1`] },
-      { criterion_id: 'c-sql', score: 0.5, rationale: 'sql: some evidence.', evidence_ids: [] },
-      { criterion_id: 'c-spark', score: 0.25, rationale: 'spark: no evidence.', evidence_ids: [] },
+      {
+        criterion_id: 'c-python',
+        score: total,
+        rationale: `python: level used for ${id}. ${baselineQuotes([`${id}-e1`])}`,
+        evidence_ids: [`${id}-e1`],
+      },
+      { criterion_id: 'c-sql', score: 0.5, rationale: `sql: some evidence. ${baselineQuotes([])}`, evidence_ids: [] },
+      { criterion_id: 'c-spark', score: 0.25, rationale: `spark: no evidence. ${baselineQuotes([])}`, evidence_ids: [] },
     ],
     model: 'baseline-v1',
     scored_at: '2026-11-27T10:00:00',
