@@ -7,17 +7,19 @@ replays recordings or is plain code: no model is called.
 
 import json
 import re
-from datetime import datetime
+from collections import Counter
+from datetime import date, datetime, timedelta
 
 import anthropic
 import pytest
 from fastapi.testclient import TestClient
 
 from unapply.api.app import create_app
-from unapply.dashboard import MIN_GROUP, compare, dashboard
+from unapply.dashboard import MIN_GROUP, compare, dashboard, demand
 from unapply.db.engine import database_url, init_db
 from unapply.db.repository import Repository
 from unapply.evaluation.pool import load_pool
+from unapply.matching.shortlist import rubric_skills
 from unapply.schemas import (
     ClaimSupport,
     SkillCategory,
@@ -249,6 +251,19 @@ def test_tips_name_skills_from_the_board_and_the_taxonomy(client, repo):
     text = json.dumps(d)
     assert not [j for j in jobs if j in text]
     assert not HIDDEN.search(text)
+
+
+def test_a_closed_job_no_longer_counts_towards_in_demand(client, repo):
+    jobs = ok(client.post("/demos/board"), 201)["jobs"]
+    taxonomy = default_taxonomy()
+    before = demand(repo, taxonomy)
+    job = jobs[0]
+    ad = ok(client.get(f"/jobs/{job}"))["ad"]
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    ok(client.put(f"/jobs/{job}/ad", json={**ad, "closes_on": yesterday}))
+    gone = Counter(rubric_skills(repo.job(job).rubric, taxonomy))
+    assert gone
+    assert demand(repo, taxonomy) == before - gone
 
 
 # Nothing from the assessment
