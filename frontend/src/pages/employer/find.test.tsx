@@ -71,6 +71,23 @@ describe('finding candidates', () => {
     expect(send).toHaveBeenCalledWith('fjord-grocery', found().profile_id, 'Join us?')
   })
 
+  it('says once that nothing is estimated when no skill has an estimate', async () => {
+    const skills = found().skills.map((s) => ({ ...s, estimated_level: null, confidence: null }))
+    open(results({ candidates: [found({ skills })] }))
+    expect(await screen.findByText('Nothing is estimated for this candidate yet.')).toBeInTheDocument()
+  })
+
+  it('does not say nothing is estimated when a skill has an estimate', async () => {
+    const [first, ...rest] = found().skills
+    const skills = [
+      { ...first, estimated_level: 2 as const, confidence: 0.8 },
+      ...rest.map((s) => ({ ...s, estimated_level: null, confidence: null })),
+    ]
+    open(results({ candidates: [found({ skills })] }))
+    expect(await screen.findByRole('table', { name: `Skills of ${found().alias}` })).toBeInTheDocument()
+    expect(screen.queryByText(/Nothing is estimated/)).toBeNull()
+  })
+
   it('stops at the reveal quota', async () => {
     open(results({ reveal_quota: 1, reveals_used: 1 }))
     expect(await screen.findByRole('button', { name: `Reveal: ${found().alias}` })).toBeDisabled()

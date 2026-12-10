@@ -317,6 +317,9 @@ function FoundCard({
               </tbody>
             </table>
           )}
+          {candidate.skills.length > 0 && candidate.skills.every((s) => s.estimated_level === null) && (
+            <p className="text-sm text-muted-foreground">Nothing is estimated for this candidate yet.</p>
+          )}
           <TrackRecordTable
             criteria={data.rubric.criteria}
             candidates={[candidate]}
