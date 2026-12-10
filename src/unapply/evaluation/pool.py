@@ -556,7 +556,9 @@ def store_board(repo: Repository, pool: Pool, path: Path = DEFAULT_BOARD) -> lis
     job. Jobs are posted a minute
     apart in the file's order, the first newest, so the board lists them in that
     order. A job's closing date is counted from the day it is stored, so it is
-    always ahead.
+    ahead; when called again, a closing date that has passed is moved forward
+    to today plus the job's `closes_in`, so the demo jobs stay open. Dates still
+    ahead are left alone.
 
     Parameters
     ----------
@@ -585,8 +587,19 @@ def store_board(repo: Repository, pool: Pool, path: Path = DEFAULT_BOARD) -> lis
     for i, board_job in enumerate(jobs):
         name = board_job.name
         if name in taken:
-            if repo.job_settings(name).get("board") != board_job.folder:
+            settings = repo.job_settings(name)
+            if settings.get("board") != board_job.folder:
                 raise ValueError(f"{name!r} is taken by a job not from the board")
+            stored = settings.get("closes_on")
+            if (
+                board_job.closes_in is not None
+                and stored
+                and date.fromisoformat(stored) < now.date()
+            ):
+                settings["closes_on"] = (
+                    now.date() + timedelta(days=board_job.closes_in)
+                ).isoformat()
+                repo.save_job_settings(name, settings)
         else:
             closes_on = (
                 None
