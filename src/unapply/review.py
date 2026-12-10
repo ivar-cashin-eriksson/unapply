@@ -596,6 +596,12 @@ def _personal_notes(profile: Profile, rows: list[_PersonalRow]) -> list[Personal
         if len(text) > MAX_PERSONAL_NOTE_CHARS:
             raise ReviewError(f"keep each note to {MAX_PERSONAL_NOTE_CHARS} characters")
         fields = {"kind": row.kind, "text": text}
+        # model_copy doesn't validate, so check the merged note here, as for a new one.
+        base = known[row.id].model_dump() if row.id else {}
+        try:
+            PersonalNote(**(base | fields))
+        except ValidationError:
+            raise ReviewError(f"{text} is not valid") from None
         if row.id:
             result.append(known[row.id].model_copy(update=fields))
         else:
