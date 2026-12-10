@@ -1169,8 +1169,14 @@ def test_employer_accounts_group_jobs_by_company(client):
             "name": "Acme",
             "jobs": ["acme-analyst", "acme-engineer", mine["name"]],
             "filled": [],
+            "closed": {},
         },
-        {"name": "Fjord Grocery ApS", "jobs": [demo["name"], shortlist], "filled": []},
+        {
+            "name": "Fjord Grocery ApS",
+            "jobs": [demo["name"], shortlist],
+            "filled": [],
+            "closed": {},
+        },
     ]
     assert ok(client.get("/jobs", params={"employer": "ACME"})) == [
         "acme-analyst",
@@ -1220,3 +1226,15 @@ def test_review_adds_experience(client):
     corrected = ok(client.put(f"/candidates/{name}/review", json=form))
     assert "work" not in {x["kind"] for x in corrected["experiences"]}
     assert years and corrected["years_of_experience"] is None
+
+
+def test_employer_accounts_list_the_jobs_whose_closing_date_has_passed(client):
+    for name in ("past", "future", "undated"):
+        ok(client.post("/jobs", json={"name": name, "employer": "Acme"}), 201)
+    for name, closes_on in (("past", "2020-01-01"), ("future", "2999-01-01")):
+        body = {"ad": "An ad.", "closes_on": closes_on}
+        ok(client.put(f"/jobs/{name}/ad", json=body))
+
+    (account,) = ok(client.get("/employers"))
+
+    assert account["closed"] == {"past": "2020-01-01"}

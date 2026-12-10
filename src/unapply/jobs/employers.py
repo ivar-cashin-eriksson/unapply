@@ -12,9 +12,12 @@ employer.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
+
+from unapply.jobs.board import closing_date
 
 if TYPE_CHECKING:
     from unapply.db.repository import Repository
@@ -32,11 +35,15 @@ class Employer(BaseModel):
         The names of its jobs, sorted.
     filled : list of str
         Those of `jobs` that are filled, and so closed for good.
+    closed : dict of str to date
+        The jobs that aren't filled but whose closing date has passed, with that
+        date: off the board, so no one new can connect, until the date moves.
     """
 
     name: str
     jobs: list[str]
     filled: list[str]
+    closed: dict[str, date] = {}
 
 
 def employer_key(name: str) -> str:
@@ -97,7 +104,8 @@ def employers(repo: Repository) -> list[Employer]:
     """
     found: dict[str, Employer] = {}
     for name in repo.job_names():
-        employer = job_employer(repo.job_settings(name), repo.job(name))
+        settings = repo.job_settings(name)
+        employer = job_employer(settings, repo.job(name))
         if employer is None:
             continue
         key = employer_key(employer)
@@ -105,6 +113,8 @@ def employers(repo: Repository) -> list[Employer]:
         account.jobs.append(name)
         if repo.filled_at(name) is not None:
             account.filled.append(name)
+        elif (closes_on := closing_date(settings)) and closes_on < date.today():
+            account.closed[name] = closes_on
     return [found[k] for k in sorted(found)]
 
 

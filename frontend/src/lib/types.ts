@@ -313,6 +313,8 @@ export interface Employer {
   jobs: string[]
   /** Those of `jobs` that are filled, and so closed for good. */
   filled: string[]
+  /** Unfilled jobs whose closing date has passed, with that ISO date. */
+  closed: Record<string, string>
 }
 
 export interface HardFilters {
