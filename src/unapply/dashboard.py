@@ -245,8 +245,6 @@ def demand(repo: Repository, taxonomy: Taxonomy) -> Counter[str]:
     """
     counts: Counter[str] = Counter()
     for x in listings(repo):
-        if x.closed:
-            continue
         job = repo.job(x.name)
         if job is not None:
             counts.update(rubric_skills(job.rubric, taxonomy))

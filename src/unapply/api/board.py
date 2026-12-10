@@ -113,7 +113,7 @@ def board(
     left out unless `closed` is set.
     """
     found = search(
-        listings(ctx.repo),
+        listings(ctx.repo, closed=True),
         q,
         location,
         work_mode,

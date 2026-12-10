@@ -591,6 +591,20 @@ def test_only_jobs_with_an_approved_rubric_are_listed(repo, board):
     assert [x.name for x in listings(repo)] == ["approved"]
 
 
+def test_closed_jobs_are_left_out_unless_asked_for(repo, board):
+    _, jobs = board
+    repo.create_job("open")
+    repo.save_job("open", jobs[1].job, "rubric")
+    repo.create_job("shut")
+    repo.save_job("shut", jobs[2].job, "rubric")
+    closed_on = (date.today() - timedelta(days=1)).isoformat()
+    repo.save_job_settings(
+        "shut", {**repo.job_settings("shut"), "closes_on": closed_on}
+    )
+    assert [x.name for x in listings(repo)] == ["open"]
+    assert sorted(x.name for x in listings(repo, closed=True)) == ["open", "shut"]
+
+
 # The board demo and its routes
 
 

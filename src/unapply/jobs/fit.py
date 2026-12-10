@@ -307,7 +307,7 @@ def fits(repo: Repository, candidate: str) -> list[Fit]:
     repo.settings(candidate)  # NotFound if there is no such candidate.
     # Loaded once for every job, rather than once per job as `fit` would.
     profile = repo.profile(candidate)
-    return [_fit(repo, candidate, x.name, profile) for x in listings(repo)]
+    return [_fit(repo, candidate, x.name, profile) for x in listings(repo, closed=True)]
 
 
 class FitFilter(StrEnum):

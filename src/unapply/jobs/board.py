@@ -373,16 +373,18 @@ def listing(
     )
 
 
-def listings(repo: Repository) -> list[Listing]:
-    """List every job on the board: approved rubric, and not filled.
+def listings(repo: Repository, closed: bool = False) -> list[Listing]:
+    """List the jobs on the board: approved rubric, and not filled.
 
     A job whose rubric is still a draft isn't ready to match anyone, so it isn't
-    listed.
+    listed. A job whose closing date has passed is left out unless `closed` is set.
 
     Parameters
     ----------
     repo : Repository
         The database.
+    closed : bool, optional
+        Also list the jobs whose closing date has passed.
 
     Returns
     -------
@@ -397,7 +399,9 @@ def listings(repo: Repository) -> list[Listing]:
             and job.rubric.approved_at is not None
             and repo.filled_at(name) is None
         ):
-            found.append(_listing(repo, name, job))
+            listing = _listing(repo, name, job)
+            if closed or not listing.closed:
+                found.append(listing)
     return sorted(found, key=lambda x: (-x.posted_at.timestamp(), x.name))
 
 
