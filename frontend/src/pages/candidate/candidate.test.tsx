@@ -732,10 +732,17 @@ describe('questions', () => {
     expect(screen.getByRole('textbox', { name: 'About SQL?' })).toHaveValue('Lots of it.')
     await user.clear(screen.getByRole('textbox', { name: 'About SQL?' }))
     await user.type(screen.getByRole('textbox', { name: 'About SQL?' }), 'Daily, in BigQuery.')
+    // The refresh after saving sees a longer history, which used to reload the page.
+    vi.spyOn(api, 'candidate').mockResolvedValue(
+      candidate({ has_profile: true, approved: true, history: ['approved', 'interviewed', 'edited'] }),
+    )
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(edit).toHaveBeenCalledWith('john-doe', 4, 'Daily, in BigQuery.')
     expect(await screen.findByText('Daily, in BigQuery.')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    // Saving changes the history, but the page stays up instead of loading again.
+    expect(screen.queryByText('Loading your questions')).not.toBeInTheDocument()
+    expect(api.questions).toHaveBeenCalledTimes(1)
   })
 
   it('waits for an approved profile', async () => {
