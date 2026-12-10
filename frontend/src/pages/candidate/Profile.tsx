@@ -194,11 +194,11 @@ function reviewLink(tab: ReviewTab, skill?: string) {
 }
 
 /** A small Edit button that opens the Review tab where a section is changed. */
-function EditLink({ tab, label }: { tab: ReviewTab; label: string }) {
+function EditLink({ tab, label, text = 'Edit' }: { tab: ReviewTab; label: string; text?: string }) {
   return (
     <Button variant="ghost" size="sm" asChild>
       <Link to={reviewLink(tab)} aria-label={label} title={label}>
-        <Pencil aria-hidden /> Edit
+        <Pencil aria-hidden /> {text}
       </Link>
     </Button>
   )
@@ -231,14 +231,22 @@ function ExperienceGroup({ kind, experiences }: { kind: ExperienceKind; experien
               <p className="text-sm text-muted-foreground">{period(x.start, x.end, x.start_precision, x.end_precision)}</p>
             )}
             {x.summary && <p className="mt-1.5 text-sm leading-relaxed">{x.summary}</p>}
-            {x.track_record && x.track_record.length > 0 && (
-              <div className="mt-2 flex flex-wrap items-center gap-2" aria-label={`Track record of ${x.title}`} role="group">
-                {x.track_record.map((item) => (
-                  <Badge key={item} variant="secondary">
-                    {item}
-                  </Badge>
-                ))}
-                <EditLink tab="experience" label={`Edit the track record of ${x.title}`} />
+            {x.track_record && x.track_record.length > 0 ? (
+              <div className="mt-2">
+                <p className="text-xs font-medium text-muted-foreground">Track record</p>
+                <p className="text-xs text-muted-foreground">Employers can see these for this role.</p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2" aria-label={`Track record of ${x.title}`} role="group">
+                  {x.track_record.map((item) => (
+                    <Badge key={item} variant="secondary">
+                      {item}
+                    </Badge>
+                  ))}
+                  <EditLink tab="experience" label={`Edit the track record of ${x.title}`} />
+                </div>
+              </div>
+            ) : (
+              <div className="mt-2">
+                <EditLink tab="experience" label={`Add a track record to ${x.title}`} text="Add track record" />
               </div>
             )}
           </li>

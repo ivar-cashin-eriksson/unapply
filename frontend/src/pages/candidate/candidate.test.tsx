@@ -775,12 +775,15 @@ describe('profile', () => {
     const items = await screen.findByRole('group', { name: 'Track record of Data Scientist' })
     expect(within(items).getByText('people management')).toBeInTheDocument()
     expect(within(items).getByText('budget ownership')).toBeInTheDocument()
+    expect(screen.getByText('Track record')).toBeInTheDocument()
+    expect(screen.getByText('Employers can see these for this role.')).toBeInTheDocument()
     expect(within(items).getByRole('link', { name: 'Edit the track record of Data Scientist' })).toHaveAttribute(
       'href',
       expect.stringContaining('tab=experience'),
     )
-    // A role without items shows no track record.
+    // A role without items shows no track record, but a link to add some.
     expect(screen.queryByRole('group', { name: 'Track record of Analyst' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Add a track record to Analyst' })).toHaveTextContent('Add track record')
   })
 
   it('sums the profile up in numbers and charts the level by area', async () => {
