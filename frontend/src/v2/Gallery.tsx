@@ -18,7 +18,7 @@ import { Avatar, CompanyMark, Logo, ThemeToggle } from '@/v2/components/brand'
 import { FitMeter, JobCard, JourneyCounts, JourneyTrack, RankPill, StageBadge } from '@/v2/components/journey'
 import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/components/layout'
 import { LaterBadge, LaterPanel } from '@/v2/components/later'
-import { LevelHelp, LevelMeter, LevelScale, type Level } from '@/v2/components/level'
+import { LevelHelp, LevelMeter, LevelScale, type Level, type LevelSize } from '@/v2/components/level'
 import { ClaimItem, SupportBadge } from '@/v2/components/profile'
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
 import { EXPERIENCES, JOBS, MESSAGES } from '@/v2/dummy'
@@ -235,26 +235,59 @@ export function Gallery() {
               {EXPERIENCES[0].claims.map((c) => <ClaimItem key={c.text} claim={c} />)}
             </ul>
           </Item>
-          <Item name="LevelMeter (hover or focus to explain)">
-            <div className="space-y-3">
-              <LevelMeter self={4} estimated={3} label="Python" />
-              <LevelMeter self={2} label="Kubernetes" />
+          <Item name="LevelMeter: the rule">
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Read-only levels sit bare on the page. Levels you can change sit in a box, like any input, with a chevron
+              where they open into a list. Hover or focus either to see what the level means.
+            </p>
+          </Item>
+          <Item name="Default">
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Read-only</div>
+                <LevelMeter self={4} estimated={3} label="Python" />
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Changeable: click a bar, or arrow keys</div>
+                <EditableLevels size="default" />
+              </div>
             </div>
           </Item>
-          <Item name="LevelMeter, changeable (click a bar, or arrow keys)">
-            <EditableLevels />
-          </Item>
-          <Item name="LevelMeter, compact">
-            <div className="flex flex-wrap items-center gap-3">
-              <LevelMeter size="compact" self={4} estimated={3} label="Python" />
-              <LevelMeter size="compact" self={2} label="Kubernetes" />
-              <LevelMeter size="compact" self={5} label="SQL" showName />
+          <Item name="Compact">
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Read-only</div>
+                <div className="flex items-center gap-2">
+                  <LevelMeter size="compact" self={4} estimated={3} label="Python" />
+                  <LevelMeter size="compact" self={2} label="Kubernetes" />
+                  <LevelMeter size="compact" self={5} label="SQL" showName />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Changeable: click to open</div>
+                <EditableLevels size="compact" />
+              </div>
             </div>
           </Item>
-          <Item name="LevelMeter, compact and changeable (click to open)">
-            <EditableLevels compact />
+          <Item name="Mini">
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Read-only, side by side</div>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <LevelMeter key={n} size="mini" self={n} estimated={n === 3 ? 4 : undefined} label={`Skill ${n}`} />
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs text-muted-foreground">Changeable: click to open</div>
+                <EditableLevels size="mini" />
+              </div>
+            </div>
           </Item>
-          <Item name="LevelScale and LevelHelp">
+          <Item name="Mini in a table">
+            <MiniTable />
+          </Item>          <Item name="LevelScale and LevelHelp">
             <div className="flex items-center gap-1 text-sm font-medium">Skills <LevelHelp /></div>
             <Panel className="max-w-sm p-1.5"><LevelScale current={3} estimated={4} /></Panel>
           </Item>
@@ -315,12 +348,39 @@ function Item({ name, children }: { name: string; children: ReactNode }) {
   )
 }
 
-function EditableLevels({ compact }: { compact?: boolean }) {
+function EditableLevels({ size }: { size: LevelSize }) {
   const [level, setLevel] = useState<Level>(3)
+  return <LevelMeter size={size} self={level} estimated={4} onChange={setLevel} label={`dbt (${size})`} />
+}
+
+/** Several mini meters side by side: candidates against a job's skills. */
+function MiniTable() {
+  const skills = ['SQL', 'Python', 'dbt', 'Spark']
+  const rows = [
+    { who: 'Candidate A', levels: [5, 4, 3, 2], evidence: [5, 4, 3, 2] },
+    { who: 'Candidate B', levels: [4, 4, 2, 3], evidence: [4, 3, 2, 3] },
+    { who: 'Candidate C', levels: [3, 5, 4, 1], evidence: [3, 5, 3, 1] },
+  ]
   return (
-    <div className="flex items-center gap-3">
-      <LevelMeter size={compact ? 'compact' : 'default'} self={level} estimated={4} onChange={setLevel} label="dbt" />
-      <span className="text-xs text-muted-foreground">Set to {level}</span>
-    </div>
+    <table className="text-sm">
+      <thead>
+        <tr className="text-xs text-muted-foreground">
+          <th className="pr-4 text-left font-normal" />
+          {skills.map((s) => <th key={s} className="px-1.5 pb-1 font-normal">{s}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.who}>
+            <td className="pr-4 font-medium">{r.who}</td>
+            {r.levels.map((l, i) => (
+              <td key={skills[i]} className="px-1.5 py-0.5 text-center">
+                <LevelMeter size="mini" self={l} estimated={r.evidence[i] !== l ? r.evidence[i] : undefined} label={`${r.who} ${skills[i]}`} />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

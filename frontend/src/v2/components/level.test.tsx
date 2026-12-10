@@ -4,14 +4,14 @@ import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { LevelMeter, type Level } from '@/v2/components/level'
+import { LevelMeter, type Level, type LevelSize } from '@/v2/components/level'
 import { renderApp } from '@/test/render'
 
-function Editable({ compact }: { compact?: boolean }) {
+function Editable({ size = 'default' }: { size?: LevelSize }) {
   const [level, setLevel] = useState<Level>(3)
   return (
     <TooltipProvider>
-      <LevelMeter size={compact ? 'compact' : 'default'} self={level} onChange={setLevel} label="dbt" />
+      <LevelMeter size={size} self={level} onChange={setLevel} label="dbt" />
       <output>{level}</output>
     </TooltipProvider>
   )
@@ -38,14 +38,23 @@ describe('LevelMeter', () => {
     expect(screen.getByRole('status')).toHaveTextContent('3')
   })
 
-  it('opens the compact meter into the levels with their meanings', async () => {
+  it.each(['compact', 'mini'] as const)('opens the %s meter into the levels with their meanings', async (size) => {
     const user = userEvent.setup()
-    render(<Editable compact />)
+    render(<Editable size={size} />)
     await user.click(screen.getByRole('button', { name: /dbt level: 3 Working/ }))
     const option = await screen.findByRole('option', { name: /2 Basic/ })
     expect(option).toHaveTextContent('Has used it on small tasks with guidance')
     await user.click(option)
     expect(screen.getByRole('status')).toHaveTextContent('2')
+  })
+
+  it('shows the level as a number in the mini size', () => {
+    render(
+      <TooltipProvider>
+        <LevelMeter size="mini" self={4} estimated={3} label="Python" />
+      </TooltipProvider>,
+    )
+    expect(screen.getByLabelText('Python level: 4 Advanced, evidence 3 Working')).toHaveTextContent('4')
   })
 
   it('keeps profile level changes waiting until confirmed', async () => {

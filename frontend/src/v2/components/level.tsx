@@ -1,4 +1,4 @@
-import { Check, Info } from 'lucide-react'
+import { Check, ChevronDown, Info } from 'lucide-react'
 import { Popover } from 'radix-ui'
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 
@@ -8,25 +8,33 @@ import { cn } from '@/lib/utils'
 
 /*
  * Skill levels, 1 to 5, on the shared scale (LEVELS: Aware, Basic, Working,
- * Advanced, Expert). Two sizes show the same thing:
+ * Advanced, Expert). Three sizes show the same thing:
  *
  * - default: five bars and the level's name, for lists of skills with room;
- * - compact: small rising bars and the number, for tight places such as tables.
+ * - compact: small rising bars and the number, for tight places such as tables;
+ * - mini: the number in a ring, to set several side by side.
  *
- * Filled bars are what the candidate says. An outlined bar is what the evidence
- * supports (default size only; the compact one names it in its tooltip or list). Hovering or focusing explains the levels. With onChange, the meter can
- * be changed: by clicking a bar (default), or by opening it into the list of levels
- * with their meanings (compact).
+ * Filled: what the candidate says. The evidence level is marked too: an outlined
+ * bar (default), a dot under its bar (compact) or a dot on the ring (mini).
+ *
+ * Read-only meters sit bare on the page. Changeable ones (with onChange) sit in a
+ * field, like any input: a border, and a chevron where they open into a list.
+ * Hovering or focusing either kind explains the levels.
  */
 
 export type Level = 1 | 2 | 3 | 4 | 5
+export type LevelSize = 'default' | 'compact' | 'mini'
 
 const level = (n: number) => LEVELS.find((l) => l.value === n)!
 
 /** "4 Advanced" */
 const levelLabel = (n: number) => `${n} ${level(n).name}`
 
-function Explain({ self, estimated, preview }: { self: number; estimated?: number; preview?: number }) {
+/** The look of a changeable meter: a field, like an input. */
+const FIELD =
+  'border border-input bg-card shadow-xs outline-none transition-colors hover:border-ring group-focus-visible:ring-3 group-focus-visible:ring-ring/50 group-data-[state=open]:border-ring'
+
+function Explain({ self, estimated, preview, editable }: { self: number; estimated?: number; preview?: number; editable?: boolean }) {
   const shown = preview ?? self
   return (
     <div className="max-w-64 space-y-1">
@@ -40,6 +48,7 @@ function Explain({ self, estimated, preview }: { self: number; estimated?: numbe
           <span className="block opacity-80">{level(estimated).meaning}</span>
         </div>
       )}
+      {editable && !preview && <div className="opacity-80">Click to change</div>}
     </div>
   )
 }
@@ -97,7 +106,9 @@ export function LevelHelp() {
         <Info className="size-4" aria-hidden />
       </Popover.Trigger>
       <PopoverBody>
-        <div className="px-2 pt-1 pb-2 text-xs text-muted-foreground">Filled: what you say. Outlined: what the evidence supports.</div>
+        <div className="px-2 pt-1 pb-2 text-xs text-muted-foreground">
+          Filled: what you say. Marked: what the evidence supports. Levels in a box can be changed.
+        </div>
         <LevelScale />
       </PopoverBody>
     </Popover.Root>
@@ -118,7 +129,7 @@ function PopoverBody({ children }: { children: ReactNode }) {
   )
 }
 
-/** The bars, in either size. Purely visual: the meters below add meaning and interaction. */
+/** The bars, default or compact. Purely visual unless onPick makes each bar a radio. */
 function Bars({
   value,
   estimated,
@@ -137,17 +148,24 @@ function Bars({
   const shown = hover ?? value
   const compact = size === 'compact'
   return (
-    <span className={cn('inline-flex shrink-0', compact ? 'h-3 items-end gap-0.5' : 'items-center gap-1')} aria-hidden={!onPick}>
+    <span className={cn('inline-flex shrink-0', compact ? 'items-end gap-0.5' : 'items-center gap-1')} aria-hidden={!onPick}>
       {[1, 2, 3, 4, 5].map((n) => {
+        const fill = n <= shown ? (hover ? 'bg-ring/60' : 'bg-ring') : 'bg-muted-foreground/20'
+        if (compact) {
+          // Rising bars, with a dot under the one the evidence supports.
+          return (
+            <span key={n} className="flex flex-col items-center gap-[2px]">
+              <span className={cn('block w-[3px] rounded-full', fill)} style={{ height: `${4 + n * 2}px` }} />
+              <span className={cn('block size-[3px] rounded-full', estimated === n ? 'bg-foreground/70' : 'bg-transparent')} />
+            </span>
+          )
+        }
         const bar = cn(
-          'block rounded-full transition-colors',
-          compact ? 'w-[3px]' : 'h-2 w-5',
-          n <= shown ? (hover ? 'bg-ring/60' : 'bg-ring') : 'bg-muted-foreground/20',
-          // Too thin to outline in compact size: there the tooltip or list names the evidence.
-          estimated === n && !hover && !compact && 'outline-2 outline-offset-1 outline-foreground/70',
+          'block h-2 w-5 rounded-full transition-colors',
+          fill,
+          estimated === n && !hover && 'outline-2 outline-offset-1 outline-foreground/70',
         )
-        const style = compact ? { height: `${4 + n * 2}px` } : undefined
-        if (!onPick) return <span key={n} className={bar} style={style} />
+        if (!onPick) return <span key={n} className={bar} />
         return (
           // A taller invisible hit area around each thin bar.
           <button
@@ -162,11 +180,41 @@ function Bars({
             onMouseLeave={() => onHover?.(undefined)}
             className="-my-2 py-2 outline-none focus-visible:[&>span]:ring-3 focus-visible:[&>span]:ring-ring/50"
           >
-            <span className={bar} style={style} />
+            <span className={bar} />
           </button>
         )
       })}
     </span>
+  )
+}
+
+/** The number in a ring that fills a fifth per level, with a dot at the evidence level. */
+function Ring({ value, estimated }: { value: number; estimated?: number }) {
+  const r = 7.5
+  const c = 2 * Math.PI * r
+  // The evidence dot sits just outside the ring, where the ring would end at that
+  // level (counting from the top), so it never hides in the filled arc.
+  const angle = estimated ? ((estimated / 5) * 360 - 90) * (Math.PI / 180) : 0
+  const out = 10.6
+  return (
+    <svg viewBox="0 0 24 24" className="size-6 shrink-0" aria-hidden>
+      <circle cx="12" cy="12" r={r} fill="none" strokeWidth="2.2" className="stroke-muted-foreground/20" />
+      <circle
+        cx="12"
+        cy="12"
+        r={r}
+        fill="none"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeDasharray={`${(value / 5) * c} ${c}`}
+        transform="rotate(-90 12 12)"
+        className="stroke-ring"
+      />
+      {estimated && <circle cx={12 + out * Math.cos(angle)} cy={12 + out * Math.sin(angle)} r="1.4" className="fill-foreground/70" />}
+      <text x="12" y="12" textAnchor="middle" dominantBaseline="central" className="fill-foreground font-mono text-[9px] font-semibold">
+        {value}
+      </text>
+    </svg>
   )
 }
 
@@ -185,7 +233,7 @@ export function LevelMeter({
 }: {
   self: Level | number
   estimated?: Level | number
-  size?: 'default' | 'compact'
+  size?: LevelSize
   onChange?: (level: Level) => void
   label?: string
   /** Show "4 Advanced" next to the bars (default size) or the number (compact). */
@@ -193,21 +241,24 @@ export function LevelMeter({
 }) {
   const [hover, setHover] = useState<number>()
   const name = label ? `${label} level` : 'Level'
+  const described = `${name}: ${levelLabel(self)}${estimated ? `, evidence ${levelLabel(estimated)}` : ''}`
 
-  if (size === 'compact') {
-    const face = (
+  if (size !== 'default') {
+    const mini = size === 'mini'
+    const face = mini ? (
+      <Ring value={self} estimated={estimated} />
+    ) : (
       <>
         <Bars value={self} estimated={estimated} size="compact" />
         <span className="font-mono text-xs tabular-nums">{showName ? levelLabel(self) : self}</span>
       </>
     )
-    const faceClass =
-      'inline-flex h-6 items-center gap-1.5 rounded-full border bg-card px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+    const shape = mini ? 'inline-flex rounded-full' : 'inline-flex h-7 items-center gap-1.5 rounded-md px-1.5'
     if (!onChange) {
       return (
         <Tooltip>
           <TooltipTrigger asChild>
-            <span tabIndex={0} className={faceClass} aria-label={`${name}: ${levelLabel(self)}${estimated ? `, evidence ${levelLabel(estimated)}` : ''}`}>
+            <span tabIndex={0} aria-label={described} className={cn(shape, 'outline-none focus-visible:ring-3 focus-visible:ring-ring/50')}>
               {face}
             </span>
           </TooltipTrigger>
@@ -215,7 +266,14 @@ export function LevelMeter({
         </Tooltip>
       )
     }
-    return <CompactPicker self={self} estimated={estimated} onChange={onChange} name={name} face={face} faceClass={faceClass} />
+    return (
+      <LevelPicker self={self} estimated={estimated} onChange={onChange} label={`${described}. Change`}>
+        <span className={cn(shape, FIELD, mini ? 'p-0.5' : 'pr-1')}>
+          {face}
+          {!mini && <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />}
+        </span>
+      </LevelPicker>
+    )
   }
 
   const text = showName && (
@@ -229,7 +287,7 @@ export function LevelMeter({
           <span
             tabIndex={0}
             className="inline-flex items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            aria-label={`${name}: ${levelLabel(self)}${estimated ? `, evidence ${levelLabel(estimated)}` : ''}`}
+            aria-label={described}
           >
             <Bars value={self} estimated={estimated} size="default" />
             {text}
@@ -254,7 +312,12 @@ export function LevelMeter({
   return (
     <Tooltip open={hover !== undefined}>
       <TooltipTrigger asChild>
-        <span role="radiogroup" aria-label={name} onKeyDown={onKeyDown} className="inline-flex items-center gap-3">
+        <span
+          role="radiogroup"
+          aria-label={name}
+          onKeyDown={onKeyDown}
+          className={cn('inline-flex h-8 items-center gap-3 rounded-md px-2.5 focus-within:border-ring', FIELD)}
+        >
           <Bars value={self} estimated={estimated} size="default" hover={hover} onPick={onChange} onHover={setHover} />
           {text}
         </span>
@@ -264,28 +327,31 @@ export function LevelMeter({
   )
 }
 
-/** The compact meter, opened into the list of levels to pick one. */
-function CompactPicker({
+/** A compact or mini meter that opens into the list of levels to pick one. */
+function LevelPicker({
   self,
   estimated,
   onChange,
-  name,
-  face,
-  faceClass,
+  label,
+  children,
 }: {
   self: number
   estimated?: number
   onChange: (l: Level) => void
-  name: string
-  face: ReactNode
-  faceClass: string
+  label: string
+  children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger className={cn(faceClass, 'hover:border-ring/60')} aria-label={`${name}: ${levelLabel(self)}. Change`}>
-        {face}
-      </Popover.Trigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Popover.Trigger className="group inline-flex rounded-md outline-none" aria-label={label}>
+            {children}
+          </Popover.Trigger>
+        </TooltipTrigger>
+        {!open && <TooltipContent><Explain self={self} estimated={estimated} editable /></TooltipContent>}
+      </Tooltip>
       <PopoverBody>
         <LevelScale
           current={self}
