@@ -8,6 +8,7 @@ import { Jobs } from '@/v2/candidate/Jobs'
 import { Profile } from '@/v2/candidate/Profile'
 import { Setup } from '@/v2/candidate/Setup'
 import { Gallery } from '@/v2/Gallery'
+import { SignIn } from '@/v2/SignIn'
 import { Start } from '@/v2/Start'
 
 /**
@@ -19,6 +20,7 @@ export function V2Routes() {
     <Routes>
       <Route index element={<Start />} />
       <Route path="components" element={<Gallery />} />
+      <Route path="sign-in" element={<SignIn />} />
       <Route path="candidate/setup/:step?" element={<Setup />} />
       <Route path="candidate" element={<CandidateShell />}>
         <Route index element={<Home />} />

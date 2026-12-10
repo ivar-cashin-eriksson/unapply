@@ -1,11 +1,18 @@
 # The new UI (`/v2`)
 
-A skeleton of the reworked app, built next to the current one. It uses made-up data
-only, from `dummy.ts`; no page calls the API yet.
+The reworked app, built next to the current one. Registering, signing in and the
+first-time setup work on the real API and database; the everyday pages (Home, Jobs,
+Grow, Profile) still use made-up data from `dummy.ts`.
+
+Accounts are make-believe for now (`docs/decisions.md`): a username and email to
+register, the email alone to sign in. Every registered candidate is a John Doe demo:
+John's material, and recorded answers instead of paid model calls. Use *Fill in John's
+review* in the review step, so his recorded interview questions and answers fit.
 
 | URL | What |
 | --- | --- |
 | `/v2` | Start page: pick a side, create an account or sign in |
+| `/v2/sign-in` | Sign in by email |
 | `/v2/candidate/setup/account` … `/questions` | First-time setup: account, material, review and approve, questions |
 | `/v2/candidate` | Everyday use: Home · Jobs · Grow · Profile |
 | `/v2/components` | The component library, every component on one page |

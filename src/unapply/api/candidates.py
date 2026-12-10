@@ -429,11 +429,24 @@ def create_demo_candidate(ctx: Ctx) -> CandidateSummary:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't installed.")
     name = free_name(ctx.repo.candidate_names(), "john-doe-demo")
     ctx.repo.create_candidate(name, demo=True)
+    copy_demo_material(ctx, name)
+    return summary(ctx, name)
+
+
+def copy_demo_material(ctx: Context, name: str) -> None:
+    """Give a demo candidate John Doe's material, which the recordings fit.
+
+    Parameters
+    ----------
+    ctx : Context
+        The app's context.
+    name : str
+        The candidate, already created with `demo=True`.
+    """
     folder = ctx.material(name)
     folder.mkdir(parents=True, exist_ok=True)
     for f in (demo.FIXTURE / "material").iterdir():
         shutil.copy(f, folder / f.name)
-    return summary(ctx, name)
 
 
 def summary(ctx: Context, name: str) -> CandidateSummary:

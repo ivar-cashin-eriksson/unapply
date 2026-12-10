@@ -6,11 +6,13 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
 - **Companies pay first.** Employers are the first paying side.
 - **No paid calls by default.** Model calls are off unless explicitly allowed
   (`--allow-api`, the app's toggle); demos replay recordings.
-- **The assessment is hidden from candidates** (2026-11-26). Skill estimates and claim
-  support never appear in the candidate app, nor anything that hints at them.
-  Candidates are told their evidence is assessed, and the assessment stays in what a
-  candidate can export (a GDPR access request). Claim support is shown as counts, not
-  one score, until Ivar decides how to combine findings.
+- **Skill estimates are hidden from candidates** (2026-11-26, changed 2026-12-10).
+  Skill estimates never appear in the candidate app, nor anything that hints at them,
+  such as an evidence level beside the candidate's own. Candidates are told their
+  evidence is assessed, and the estimates stay in what a candidate can export (a GDPR
+  access request). Claim support may be shown to candidates since 2026-12-10: how much
+  their material backs each claim. To employers it is shown as counts, not one score,
+  until Ivar decides how to combine findings.
 - **Rubrics are hidden from candidates**, minimum levels included: candidates never
   see criteria, weights or minimum levels, and the job board has no filter by skill
   level (2026-11-27).
@@ -147,3 +149,7 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   employers see it, and certification criteria, beside the spider chart as yes/no,
   years and number of roles, without organisations, names or quotes. Industries are
   track record items (`config/track_record.yaml`); domain skills stay skills.
+- **Make-believe accounts for the demo app** (2026-12-10): in the v2 UI a candidate
+  registers with a username and email and signs in with the email alone: no passwords
+  or sessions yet. Every registered candidate is a John Doe demo under their own name
+  (John's material, recorded answers), so the demo never makes paid calls.

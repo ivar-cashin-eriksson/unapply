@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from unapply.jobs.ask import MAX_HISTORY, MAX_QUESTION_CHARS, Turn
 from unapply.jobs.board import JobLink, Listing, ListingCounts
@@ -82,6 +82,52 @@ class NewCandidate(BaseModel):
 
     name: str = Field(pattern=NAME_PATTERN)
     github: str | None = None
+
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class Registration(BaseModel):
+    """A candidate registering.
+
+    Parameters
+    ----------
+    name : str
+        Their username: lowercase letters, digits, "-" and "_", at most 64.
+    email : str
+        The email they sign in by.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(pattern=NAME_PATTERN)
+    email: str = Field(pattern=EMAIL_PATTERN, max_length=254)
+
+
+class SignIn(BaseModel):
+    """A candidate signing in.
+
+    Parameters
+    ----------
+    email : str
+        The email they registered with.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    email: str = Field(pattern=EMAIL_PATTERN, max_length=254)
+
+
+class SignedIn(BaseModel):
+    """Who signed in.
+
+    Parameters
+    ----------
+    name : str
+        The candidate's username.
+    """
+
+    name: str
 
 
 class CandidateSettings(BaseModel):

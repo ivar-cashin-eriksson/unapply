@@ -238,7 +238,8 @@ export function Gallery() {
           <Item name="LevelMeter: the rule">
             <p className="max-w-xl text-sm text-muted-foreground">
               Read-only levels sit bare on the page. Levels you can change sit in a box, like any input, with a chevron
-              where they open into a list. Hover or focus either to see what the level means.
+              where they open into a list. Hover or focus either to see what the level means. The marks
+              for the evidence level (outline, dot) are for employers' pages only: candidates never see estimates.
             </p>
           </Item>
           <Item name="Default">

@@ -77,6 +77,9 @@ class CandidateRow(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
     name: Mapped[str] = mapped_column(String(64), unique=True)
+    # How the candidate signs in, for those who registered (none for the pool and
+    # older candidates). There are no passwords yet: the email alone signs in.
+    email: Mapped[str | None] = mapped_column(String(254), index=True, unique=True)
     settings: Mapped[dict[str, Any]] = mapped_column(default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     profile_id: Mapped[UUID | None] = mapped_column(Uuid, unique=True)

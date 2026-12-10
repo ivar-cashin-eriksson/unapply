@@ -32,7 +32,7 @@ export function ClaimItem({ claim }: { claim: Claim }) {
         className="flex w-full items-center gap-3 p-3 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default"
       >
         <span className="flex-1">{claim.text}</span>
-        <SupportBadge support={claim.support} />
+        {claim.support && <SupportBadge support={claim.support} />}
         {has && <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />}
       </button>
       {open && (

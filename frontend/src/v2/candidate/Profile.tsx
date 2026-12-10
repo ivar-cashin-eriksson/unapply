@@ -106,7 +106,7 @@ function Skills() {
   return (
     <Section
       title={<span className="flex items-center gap-1">Skills <LevelHelp /></span>}
-      description="Click a level to change it. Filled: what you say. Outlined: what the evidence supports."
+      description="Your own level in each skill. Click a level to change it."
     >
       <Panel className="divide-y p-0">
         {SKILLS.map((s) => (
@@ -114,10 +114,10 @@ function Skills() {
             <span className="flex-1 text-sm font-medium">{s.name}</span>
             <span className="text-xs text-muted-foreground max-sm:hidden">{s.area}</span>
             <span className="max-sm:hidden">
-              <LevelMeter self={levels[s.name]} estimated={s.estimated} onChange={set(s.name)} label={s.name} />
+              <LevelMeter self={levels[s.name]} onChange={set(s.name)} label={s.name} />
             </span>
             <span className="sm:hidden">
-              <LevelMeter size="compact" self={levels[s.name]} estimated={s.estimated} onChange={set(s.name)} label={s.name} />
+              <LevelMeter size="compact" self={levels[s.name]} onChange={set(s.name)} label={s.name} />
             </span>
           </div>
         ))}

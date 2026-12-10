@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from unapply.api import (
+    accounts,
     ask,
     board,
     candidates,
@@ -97,6 +98,7 @@ def create_app(
         llm_factory=llm_factory or claude,
     )
     for router in (
+        accounts.router,
         candidates.router,
         candidates.demos,
         jobs.router,
