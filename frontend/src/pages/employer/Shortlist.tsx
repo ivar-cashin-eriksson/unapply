@@ -346,7 +346,7 @@ function ShortlistView({ data, scorer, reload, compared, setCompared, view, setV
         {declined.length > 0 && <Declined count={declined.length}>{declined.map(card)}</Declined>}
       </section>
 
-      <aside className="lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
+      <aside className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-6.5rem)] lg:self-start lg:overflow-y-auto">
         <Card>
           <CardHeader>
             <CardTitle>Compare</CardTitle>
