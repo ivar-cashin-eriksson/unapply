@@ -785,7 +785,7 @@ function AddSkills({
                   {s.name}
                 </h3>
                 <div className="space-y-1.5">
-                  <span className="text-sm font-medium">Your level</span>
+                  <span className="block text-sm font-medium">Your level</span>
                   <LevelPicker
                     value={s.level}
                     none="Not rated"
@@ -895,7 +895,7 @@ function Achievements({
                   </div>
                   <fieldset disabled={!a.keep} className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <span className="text-sm font-medium">Kind</span>
+                      <span className="block text-sm font-medium">Kind</span>
                       <Select
                         value={a.kind}
                         onValueChange={(v) => set(i, { kind: v as AchievementKind })}
@@ -1093,7 +1093,7 @@ function PreferencesForm({
           {(id) => <ListInput id={id} value={p.locations} placeholder="Copenhagen, Aarhus" onChange={(locations) => set({ locations })} />}
         </Field>
         <div className="space-y-1.5">
-          <span className="text-sm font-medium">Work modes</span>
+          <span className="block text-sm font-medium">Work modes</span>
           <WorkModes value={p.work_modes} label="Work modes you accept" onChange={(work_modes) => set({ work_modes })} />
           <p className="text-xs text-muted-foreground">None chosen means any.</p>
         </div>
