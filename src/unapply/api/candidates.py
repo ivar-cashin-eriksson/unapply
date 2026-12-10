@@ -326,7 +326,9 @@ def answer_questions(
     ctx.repo.save_pending_questions(name, None)
     ctx.repo.save_profile(name, updated, "interviewed")
     _assess_answers(ctx, name, updated, allow_api)
-    return AnswerResult(answered=n)
+    before = {s.name for s in profile.skills}
+    added = [s.name for s in updated.skills if s.name not in before]
+    return AnswerResult(answered=n, added=added)
 
 
 @router.put("/{name}/answers/{question_id}")

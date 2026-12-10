@@ -25,16 +25,18 @@ export function EditableLevel({
   edits,
   skill,
   saved,
+  label = `Your level in ${skill}`,
 }: {
   edits: LevelEdits
   skill: string
   saved: SkillLevel | null
+  label?: string
 }) {
   const changed = edits.changes.some((c) => c.skill === skill)
   return (
     <LevelPicker
       value={edits.level(skill, saved)}
-      label={`Your level in ${skill}`}
+      label={label}
       none="Not rated"
       changed={changed}
       onChange={(level) => edits.set(skill, saved, level)}

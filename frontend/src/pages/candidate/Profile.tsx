@@ -1,6 +1,6 @@
-import { Award, BadgeCheck, ChartPie, CircleAlert, Download, FileUp, History, MapPin, Pencil, Smile } from 'lucide-react'
+import { Award, X, BadgeCheck, ChartPie, CircleAlert, Download, FileUp, History, MapPin, Pencil, Smile } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { AchievementList } from '@/components/AchievementList'
 import { AreaSpider } from '@/components/AreaSpider'
@@ -32,6 +32,9 @@ export function Profile() {
   const loaded = useResource(() => api.profile(name), `${name}:${summary.history.length}`)
   const edits = useLevelEdits()
   const [findMeChanged, setFindMeChanged] = useState(false)
+  // The skills the answers just sent added, passed on by the Questions page.
+  const state = useLocation().state as { added?: string[] } | null
+  const [noteClosed, setNoteClosed] = useState(false)
   // Only the skills already asked about are marked, in the question's own neutral words.
   const asked = useResource(
     () => (summary.questions_waiting ? api.questions(name) : Promise.resolve(null)),
@@ -144,6 +147,14 @@ export function Profile() {
           </h2>
           <EditLink tab="skills" label="Edit your skills" />
         </div>
+        {!noteClosed && (
+          <AddedSkills
+            names={state?.added ?? []}
+            skills={profile.skills}
+            edits={edits}
+            onClose={() => setNoteClosed(true)}
+          />
+        )}
         <p className="text-sm text-muted-foreground">
           Change a level here and save them all at once, or rate and change skills in Review.
         </p>
@@ -174,6 +185,42 @@ export function Profile() {
       />
       <p className="mt-8 text-sm text-muted-foreground">{TRANSPARENCY}</p>
     </>
+  )
+}
+
+/** Skills the candidate's answers added, with a picker to rate each (optional). */
+function AddedSkills({
+  names,
+  skills,
+  edits,
+  onClose,
+}: {
+  names: string[]
+  skills: CandidateSkill[]
+  edits: LevelEdits
+  onClose: () => void
+}) {
+  const added = skills.filter((s) => names.includes(s.name))
+  if (!added.length) return null
+  return (
+    <Alert role="note" aria-label="Added to your profile">
+      <CircleAlert aria-hidden />
+      <AlertTitle>Added to your profile: {added.map((s) => s.name).join(', ')}</AlertTitle>
+      <AlertDescription>
+        <p>How would you rate {added.length === 1 ? 'it' : 'them'}? You can leave it unrated.</p>
+        <ul className="mt-2 space-y-2">
+          {added.map((s) => (
+            <li key={s.name} className="flex items-center gap-3">
+              <span className="min-w-32 text-sm font-medium">{s.name}</span>
+              <EditableLevel edits={edits} skill={s.name} saved={s.self_level} label={`Rate ${s.name}`} />
+            </li>
+          ))}
+        </ul>
+        <Button variant="ghost" size="sm" className="mt-2" onClick={onClose}>
+          <X aria-hidden /> Dismiss
+        </Button>
+      </AlertDescription>
+    </Alert>
   )
 }
 

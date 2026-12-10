@@ -591,9 +591,13 @@ class AnswerResult(BaseModel):
     ----------
     answered : int
         How many answers were added to the profile.
+    added : list of str
+        Names of the skills the answers added to the profile, so the candidate can
+        be asked to rate them.
     """
 
     answered: int
+    added: list[str] = Field(default_factory=list)
 
 
 class NewJob(BaseModel):

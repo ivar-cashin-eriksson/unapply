@@ -85,7 +85,7 @@ export function Questions() {
       } else {
         toast.success(`Thanks: ${result.answered} ${result.answered === 1 ? 'answer' : 'answers'} added to your profile.`)
         await refresh()
-        navigate('../profile')
+        navigate('../profile', { state: { added: result.added } })
       }
     } catch (e) {
       setError(e)
