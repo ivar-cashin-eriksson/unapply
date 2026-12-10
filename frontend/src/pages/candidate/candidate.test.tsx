@@ -765,6 +765,20 @@ describe('questions', () => {
     expect(screen.getByRole('button', { name: 'Send 1 answer' })).toBeEnabled()
   })
 
+  it('drops the waiting questions on "Not now" without a reload', async () => {
+    const discard = vi.spyOn(api, 'discardQuestions').mockResolvedValue(undefined)
+    const { user } = openQuestions()
+    await user.type(await screen.findByLabelText(/SQL query/), 'A churn model.')
+    vi.mocked(api.questions).mockResolvedValue(questions({ waiting: [] }))
+
+    await user.click(screen.getByRole('button', { name: 'Not now' }))
+
+    expect(discard).toHaveBeenCalledWith('john-doe')
+    expect(await screen.findByRole('button', { name: 'Prepare my questions' })).toBeInTheDocument()
+    expect(screen.queryByText('Tell us about a SQL query you wrote that you are proud of.')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Send/ })).not.toBeInTheDocument()
+  })
+
   it('waits for an approved profile', async () => {
     vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true }))
     renderApp('/candidates/john-doe/questions')

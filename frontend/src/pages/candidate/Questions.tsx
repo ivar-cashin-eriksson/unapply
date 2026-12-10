@@ -108,6 +108,9 @@ export function Questions() {
   async function discard() {
     try {
       await api.discardQuestions(name)
+      // Discarding adds no history entry, so the page has to load its questions again itself.
+      setAnswers({})
+      await loaded.reload()
       await refresh()
     } catch (e) {
       toast.error(describeError(e))
