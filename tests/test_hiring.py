@@ -862,6 +862,46 @@ def test_a_filled_job_is_not_matched_or_edited(client, repo):
     assert ok(client.get(f"/jobs/{job}/shortlist"))["candidates"]
 
 
+def test_a_job_is_not_filled_on_an_unapproved_rubric(client, repo):
+    job = board(client)[0]
+    _, john = john_on(client, job)
+    ok(client.post(f"/jobs/{job}/candidates/{john}/reveal"), 201)
+    rubric = ok(client.get(f"/jobs/{job}/rubric"))
+    company = ok(client.get(f"/jobs/{job}"))["ad"]["company"]
+    fields = (
+        "id",
+        "kind",
+        "description",
+        "skill",
+        "min_level",
+        "experience",
+        "min_years",
+        "weight",
+    )
+    criteria = [{key: c[key] for key in fields} for c in rubric["criteria"]]
+    # A changed weight makes a new version, saved as an unapproved draft, as a
+    # stale tab might save it.
+    criteria[0]["weight"] = 1 if criteria[0]["weight"] != 1 else 2
+    draft = {
+        "approve": False,
+        "company": company,
+        "title": "Draft title",
+        "hard_filters": rubric["hard_filters"],
+        "criteria": criteria,
+    }
+    ok(client.put(f"/jobs/{job}/rubric", json=draft))
+    audit = repo.audit_log(repo.job(job).id)
+
+    response = client.post(f"/jobs/{job}/fill", json={"hired": [john]})
+    assert response.status_code == 409, response.text
+    assert "approve the rubric first" in response.json()["detail"]
+    assert repo.audit_log(repo.job(job).id) == audit
+
+    # Once approved, the same job can be filled.
+    ok(client.put(f"/jobs/{job}/rubric", json={**draft, "approve": True}))
+    ok(client.post(f"/jobs/{job}/fill", json={"hired": [john]}))
+
+
 def test_hiring_someone_found_in_a_search_tells_them(client, repo):
     job = board(client)[0]
     name, profile_id = john_on(client)
