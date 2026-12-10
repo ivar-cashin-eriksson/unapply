@@ -280,7 +280,7 @@ def test_interview_questions_and_answers(repo, john):
     assert len(repo.answered_questions("john-doe")) == n
 
 
-def test_questions_left_empty_are_remembered_for_parents(repo):
+def test_questions_left_empty_are_remembered(repo):
     repo.create_candidate("jane")
     asked = [
         {"skill": "python", "reason": "statement_only", "text": "Python?"},
@@ -291,16 +291,16 @@ def test_questions_left_empty_are_remembered_for_parents(repo):
     # Nothing answered: nothing is skipped.
     assert repo.record_answers("jane", {"python": "  "}) == 0
     assert repo.pending_questions("jane") == asked
-    assert repo.skipped_parents("jane") == set()
+    assert repo.skipped_skills("jane") == set()
 
     assert repo.record_answers("jane", {"python": "Daily."}) == 1
     assert repo.pending_questions("jane") is None
     assert [q["skill"] for q in repo.answered_questions("jane")] == ["python"]
-    assert repo.skipped_parents("jane") == {"deep learning"}
+    assert repo.skipped_skills("jane") == {"deep learning", "sql"}
     # A later round keeps the record, also when it is discarded.
     repo.save_pending_questions("jane", asked[:1])
     repo.save_pending_questions("jane", None)
-    assert repo.skipped_parents("jane") == {"deep learning"}
+    assert repo.skipped_skills("jane") == {"deep learning", "sql"}
 
 
 # Jobs and matches

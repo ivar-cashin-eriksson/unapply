@@ -96,6 +96,11 @@ def test_topics_are_ordered_by_reason_then_own_level(profile):
     ]
 
 
+def test_topics_leave_out_skipped_skills(profile):
+    topics = select_topics(profile, skip={"git", "spark"})
+    assert [name for name, _ in topics] == ["pandas", "aws", "looker"]
+
+
 def test_topics_need_claim_support(profile):
     with pytest.raises(ValueError, match="estimate"):
         select_topics(profile.model_copy(update={"claim_support": None}))

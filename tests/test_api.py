@@ -398,6 +398,21 @@ def test_questions_and_answers_without_allow(client, fake):
     assert summary["questions_waiting"] == 0
 
 
+def test_skills_left_empty_are_not_asked_again(client, repo, fake):
+    """A skill whose question was left empty doesn't come back in the next round."""
+    ok(client.post("/candidates", json={"name": "jane"}), 201)
+    ok(upload_john(client), 201)
+    ok(client.post("/candidates/jane/extract?allow_api=true"))
+    review = ok(client.get("/candidates/jane/review"))
+    ok(client.put("/candidates/jane/review", json=with_john_edits(review)))
+    waiting = ok(client.post("/candidates/jane/questions?allow_api=true"))["waiting"]
+    first = [q["skill"] for q in waiting]
+    assert len(first) > 1
+    ok(client.post("/candidates/jane/answers", json={"answers": {first[0]: "Daily."}}))
+    again = ok(client.post("/candidates/jane/questions?allow_api=true"))["waiting"]
+    assert not set(first) & {q["skill"] for q in again}
+
+
 def test_editing_an_answer(client, repo, fake):
     """The new text replaces the old; the skill is assessed again only if allowed."""
     ok(client.post("/candidates", json={"name": "jane"}), 201)

@@ -95,13 +95,16 @@ class Question:
 
 
 def select_topics(
-    profile: Profile, limit: int = MAX_QUESTIONS
+    profile: Profile,
+    limit: int = MAX_QUESTIONS,
+    skip: Collection[str] = (),
 ) -> list[tuple[str, Reason]]:
     """Choose which skills to ask about.
 
     Unverified skills come first, then skills backed only by the candidate's own
     statement, then overclaims; within each, the skills the candidate rates highest.
-    Skills already asked about in an earlier interview are skipped.
+    Skills already asked about in an earlier interview, or asked about and left
+    empty, are skipped.
 
     Parameters
     ----------
@@ -109,6 +112,8 @@ def select_topics(
         A profile with claim support (see `unapply estimate`).
     limit : int, optional
         The most questions to ask, by default `MAX_QUESTIONS`.
+    skip : collection of str, optional
+        Skills to leave out, such as those the candidate left empty before.
 
     Returns
     -------
@@ -125,7 +130,7 @@ def select_topics(
         raise ValueError(
             "the profile has no claim support; run `unapply estimate` first"
         )
-    asked = _already_asked(profile)
+    asked = _already_asked(profile) | set(skip)
     topics: list[tuple[str, Reason]] = []
     for reason, names in [
         (Reason.UNVERIFIED, support.unverified),

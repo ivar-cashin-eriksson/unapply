@@ -275,13 +275,14 @@ def prepare_questions(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Quest
     if missing or profile.claim_support is None:
         profile = assess(profile, estimator, missing)
         ctx.repo.save_profile(name, profile, "assessed")
-    topics = select_topics(profile, MAX_QUESTIONS)
+    skipped = ctx.repo.skipped_skills(name)
+    topics = select_topics(profile, MAX_QUESTIONS, skip=skipped)
     written = write_questions(profile, topics, writer) if topics else []
     # Then skills theirs build on but that they don't list, from the taxonomy.
     written += parent_questions(
         profile,
         MAX_QUESTIONS - len(written),
-        skip=ctx.repo.skipped_parents(name),
+        skip=skipped,
     )
     if written:
         ctx.repo.save_pending_questions(
