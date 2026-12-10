@@ -42,7 +42,9 @@ export default defineConfig({
   webServer: [
     {
       name: 'API',
-      command: `uv run unapply api --port ${API_PORT}`,
+      // Outside CI, --no-sync stops uv from rewriting unapply.exe, which Windows locks while a
+      // developer's API server runs. CI starts from a fresh checkout, so it keeps the sync.
+      command: `uv run${process.env.CI ? '' : ' --no-sync'} unapply api --port ${API_PORT}`,
       cwd: '..',
       url: `http://127.0.0.1:${API_PORT}/health`,
       env: {
