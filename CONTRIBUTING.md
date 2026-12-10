@@ -144,6 +144,9 @@ descriptions are useful, so reviewers check those.
 - CI (`.github/workflows/ci.yml`) runs `ruff check`, `ruff format --check` and
   `pytest` on every push and pull request, and for the frontend `npm run lint`,
   `npm run build`, `npm test` and `npm run e2e`.
+  CI runs `npm run e2e` as two shards (two jobs, each with its own servers and
+  database), split by spec file: each spec file must work on its own, and new ones
+  should keep the shards about equally long.
 
 ## Git workflow
 
