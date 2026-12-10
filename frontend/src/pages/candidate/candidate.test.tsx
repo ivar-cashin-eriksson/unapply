@@ -786,6 +786,29 @@ describe('profile', () => {
     expect(document.body.textContent).not.toMatch(ASSESSMENT)
   })
 
+  it('links to the unrated skills in Review, and not when all are rated', async () => {
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+    const { user } = renderApp('/candidates/john-doe/profile')
+
+    await user.click(await screen.findByRole('link', { name: 'Rate the 1 without a level' }))
+    expect(await screen.findByRole('radio', { name: /^Unrated/ })).toBeChecked()
+  })
+
+  it('has no link to rate skills when every skill has a level', async () => {
+    const all = profile()
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ has_profile: true, approved: true, history: ['approved'] }))
+    vi.spyOn(api, 'profile').mockResolvedValue({
+      ...all,
+      skills: all.skills.map((s) => ({ ...s, self_level: s.self_level ?? 2 })),
+    })
+    renderApp('/candidates/john-doe/profile')
+
+    await screen.findByLabelText('Your profile in numbers')
+    expect(screen.queryByRole('link', { name: /without a level/ })).not.toBeInTheDocument()
+  })
+
   it('marks the skills with a waiting question, and opens that question', async () => {
     vi.spyOn(api, 'candidate').mockResolvedValue(
       candidate({ has_profile: true, approved: true, questions_waiting: 1, history: ['approved'] }),

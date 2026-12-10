@@ -93,7 +93,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
   // Not while saving, which ends by going on to the questions.
   const dirty = !saving && JSON.stringify(form) !== JSON.stringify(stored)
   const navigate = useNavigate()
-  // The profile page links here with `?tab=` and, for one skill, `?skill=`.
+  // The profile page links here with `?tab=`, for one skill `?skill=`, and `?view=unrated` for the unrated skills.
   const [params] = useSearchParams()
   const tab = TABS.find((t) => t === params.get('tab')) ?? 'skills'
 
@@ -170,6 +170,7 @@ function ReviewEditor({ initial }: { initial: ReviewForm }) {
               skills={form.skills}
               added={form.add_skills}
               initialFilter={params.get('skill') ?? ''}
+              initialView={params.get('view') === 'unrated' ? 'unrated' : 'all'}
               onChange={(skills) => update({ skills })}
               onChangeAdded={(add_skills) => update({ add_skills })}
             />
@@ -253,17 +254,19 @@ function Skills({
   skills,
   added,
   initialFilter,
+  initialView,
   onChange,
   onChangeAdded,
 }: {
   skills: SkillEdit[]
   added: NewSkill[]
   initialFilter: string
+  initialView: SkillView
   onChange: (s: SkillEdit[]) => void
   onChangeAdded: (s: NewSkill[]) => void
 }) {
   const [filter, setFilter] = useState(initialFilter)
-  const [view, setView] = useState<SkillView>('all')
+  const [view, setView] = useState<SkillView>(initialView)
   const [folded, setFolded] = useState<ReadonlySet<SkillCategory | null>>(() => {
     const all = byCategory(skillTree(skills))
     const first = all.find((g) => g.all.some(unrated)) ?? all[0]
