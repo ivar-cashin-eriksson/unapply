@@ -31,11 +31,22 @@ commercial teams so that models are actually used.
 
 - Wrote SQL queries and Excel reports for the operations team.
 
+## Volunteering
+
+### Volunteer data mentor, Code Your Future Copenhagen (2021-09 to present)
+
+- Teach Python and SQL to adults changing careers, one evening a week.
+
 ## Education
 
 - MSc in Business Analytics, Jutland School of Economics, 2017 to 2019. Thesis: "Forecasting
   parcel volumes with gradient boosting".
 - BSc in Economics, Jutland School of Economics, 2014 to 2017.
+
+## Awards and certifications
+
+- Best Thesis Award, Jutland School of Economics, 2019, for the thesis on parcel volumes.
+- SnowPro Core Certification, Snowflake, 2023.
 
 ## Skills
 

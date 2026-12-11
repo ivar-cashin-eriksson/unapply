@@ -48,7 +48,8 @@ export interface Evidence {
 export type DatePrecision = 'year' | 'month'
 
 /** Work, education or a personal project (`unapply.matching.filters.ExperienceKind`). */
-export type ExperienceKind = 'work' | 'education' | 'project'
+/** Only work counts towards years of experience. */
+export type ExperienceKind = 'work' | 'student_job' | 'volunteering' | 'education' | 'project'
 
 export interface Experience {
   id: string

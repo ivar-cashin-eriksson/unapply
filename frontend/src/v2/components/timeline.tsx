@@ -1,6 +1,6 @@
 import type { ExperienceKind, AchievementKind } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { ACHIEVEMENT_KINDS, EXPERIENCE_KINDS, TONE, nowInYears } from '@/v2/components/kinds'
+import { ACHIEVEMENT_KINDS, EXPERIENCE_KINDS, LANES, TONE, nowInYears, type Lane } from '@/v2/components/kinds'
 
 export interface TimelineBar {
   key: string
@@ -29,7 +29,6 @@ export interface TimelineUndated {
 }
 
 const ROW = 28
-const LANES: ExperienceKind[] = ['work', 'education', 'project']
 
 /** Stack a lane's bars onto rows, so overlapping ones don't cover each other. */
 function stack(bars: TimelineBar[]): { rows: number; row: Map<string, number> } {
@@ -76,7 +75,8 @@ export function Timeline({
   for (let y = lo; y <= hi; y += 2) labelled.add(y)
   const lines: number[] = []
   for (let y = lo + 1; y < hi; y++) lines.push(y)
-  const lanes = LANES.filter((k) => bars.some((b) => b.kind === k))
+  const laneOf = (b: TimelineBar) => EXPERIENCE_KINDS[b.kind].lane
+  const lanes = (Object.keys(LANES) as Lane[]).filter((l) => bars.some((b) => laneOf(b) === l))
 
   return (
     <div>
@@ -93,19 +93,20 @@ export function Timeline({
                 />
               ))}
             </div>
-            {lanes.map((kind) => {
-              const look = EXPERIENCE_KINDS[kind]
-              const here = bars.filter((b) => b.kind === kind)
+            {lanes.map((lane) => {
+              const look = LANES[lane]
+              const here = bars.filter((b) => laneOf(b) === lane)
               const { rows, row } = stack(here)
               return (
-                <div key={kind} className="grid grid-cols-[130px_1fr] items-center gap-2.5" style={{ minHeight: 8 + rows * ROW }}>
+                <div key={lane} className="grid grid-cols-[130px_1fr] items-center gap-2.5" style={{ minHeight: 8 + rows * ROW }}>
                   <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
                     <look.icon className={cn('size-3.5', TONE[look.tone].text)} aria-hidden />
-                    {look.lane}
+                    {look.label}
                   </span>
                   <div className="relative rounded-lg bg-muted/60" style={{ height: rows * ROW }}>
                     {here.map((b) => {
                       const on = active === b.key
+                      const tone = TONE[EXPERIENCE_KINDS[b.kind].tone]
                       return (
                         <button
                           key={b.key}
@@ -120,7 +121,7 @@ export function Timeline({
                           }}
                           className={cn(
                             'absolute z-[2] h-[22px] cursor-pointer truncate rounded-md px-2 text-left text-[11.5px] font-medium text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                            on ? TONE[look.tone].barActive : TONE[look.tone].bar,
+                            on ? tone.barActive : tone.bar,
                           )}
                         >
                           {b.label}

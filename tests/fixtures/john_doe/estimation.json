@@ -9,7 +9,7 @@
         "rationale": "The CV describes designing and analysing A/B tests of pricing and promotion changes end to end, including power analysis, in the current senior role. Reported outcomes or decisions driven by these tests would support a higher level.",
         "evidence": [
           "E3",
-          "E17"
+          "E18"
         ]
       },
       {
@@ -27,7 +27,7 @@
         "confidence": 0.3,
         "rationale": "AWS (S3, SageMaker) appears only in a skills list, with no described use. A project or role that used these services would show the actual level.",
         "evidence": [
-          "E19"
+          "E20"
         ]
       },
       {
@@ -45,7 +45,7 @@
         "confidence": 0.9,
         "rationale": "Danish is stated as native.",
         "evidence": [
-          "E24"
+          "E25"
         ]
       },
       {
@@ -63,7 +63,7 @@
         "confidence": 0.7,
         "rationale": "The only evidence is a completed online course in deep learning with PyTorch. Applying it in a project or at work would raise the level.",
         "evidence": [
-          "E21"
+          "E22"
         ]
       },
       {
@@ -82,7 +82,7 @@
         "rationale": "Docker was used to deploy a personal project on a small cloud server and also appears in the skills list. Professional use, such as containerising production services, would raise the level.",
         "evidence": [
           "E15",
-          "E18"
+          "E19"
         ]
       },
       {
@@ -91,7 +91,7 @@
         "confidence": 0.9,
         "rationale": "English is stated as fluent.",
         "evidence": [
-          "E25"
+          "E26"
         ]
       },
       {
@@ -100,7 +100,7 @@
         "confidence": 0.9,
         "rationale": "German is stated as basic.",
         "evidence": [
-          "E26"
+          "E27"
         ]
       },
       {
@@ -109,7 +109,7 @@
         "confidence": 0.3,
         "rationale": "Git appears only in a skills list. Describing how it is used in team workflows would show the real level.",
         "evidence": [
-          "E18"
+          "E19"
         ]
       },
       {
@@ -118,7 +118,7 @@
         "confidence": 0.3,
         "rationale": "The only evidence is the candidate's own statement of deploying two model services on a client's cluster with help from their platform team, and nothing in the documents backs it. Documented, independent use would raise both level and confidence.",
         "evidence": [
-          "E27"
+          "E30"
         ]
       },
       {
@@ -136,7 +136,7 @@
         "confidence": 0.7,
         "rationale": "The evidence includes Tableau dashboards on delivery performance used by 40 regional managers, within logistics roles from 2018 to 2022. Concrete outcomes from analyses would support a higher level.",
         "evidence": [
-          "E22",
+          "E23",
           "E9"
         ]
       },
@@ -146,7 +146,7 @@
         "confidence": 0.25,
         "rationale": "The only evidence is the candidate's own statement of daily use for two years, with nothing in the CV behind it. The CV also links Tableau to Kestrel rather than Nordlys. Documented Looker work would raise confidence.",
         "evidence": [
-          "E28"
+          "E31"
         ]
       },
       {
@@ -164,7 +164,7 @@
         "confidence": 0.3,
         "rationale": "pandas appears only in a skills list. Describing specific data work done with it would show the real level.",
         "evidence": [
-          "E18"
+          "E19"
         ]
       },
       {
@@ -173,7 +173,7 @@
         "confidence": 0.5,
         "rationale": "The CV summary states that pricing models are built in Python and SQL, and pricing is part of the current role, but no specific pricing model is described. A concrete project with results would raise the level and confidence.",
         "evidence": [
-          "E17"
+          "E18"
         ]
       },
       {
@@ -182,7 +182,7 @@
         "confidence": 0.7,
         "rationale": "Python has been used across two data science roles since 2019 for forecasting and pricing models and for reporting automation that saved about a day of analyst time. This amounts to sustained central use.",
         "evidence": [
-          "E17",
+          "E18",
           "E8"
         ]
       },
@@ -192,7 +192,7 @@
         "confidence": 0.7,
         "rationale": "PyTorch appears only through a completed online deep learning course. A project using it would raise the level.",
         "evidence": [
-          "E21"
+          "E22"
         ]
       },
       {
@@ -201,7 +201,7 @@
         "confidence": 0.7,
         "rationale": "The current senior role since 2022 includes a demand forecasting model for 4,000 products across 120 stores. Reported business impact or broader retail analyses would support a higher level.",
         "evidence": [
-          "E22",
+          "E23",
           "E1"
         ]
       },
@@ -229,7 +229,7 @@
         "confidence": 0.75,
         "rationale": "The CV describes the candidate as only \"familiar with\" Spark. Using it in a project would raise the level.",
         "evidence": [
-          "E20"
+          "E21"
         ]
       },
       {
@@ -238,7 +238,7 @@
         "confidence": 0.7,
         "rationale": "SQL has been used since the 2018 student job for queries and reports, and now for forecasting and pricing models. Describing complex or owned SQL systems would support a higher level.",
         "evidence": [
-          "E17",
+          "E18",
           "E10"
         ]
       },
@@ -249,7 +249,7 @@
         "rationale": "Model results were presented to sales leadership, and the candidate works closely with commercial teams so that models are used. Examples of decisions influenced would raise the level.",
         "evidence": [
           "E7",
-          "E23"
+          "E24"
         ]
       },
       {
@@ -258,7 +258,7 @@
         "confidence": 0.3,
         "rationale": "Statistics is cited only as a skills-list entry. Work described elsewhere suggests more, but this skill's own evidence doesn't show it. Linking specific statistical analyses to this skill would show the real level.",
         "evidence": [
-          "E19"
+          "E20"
         ]
       },
       {

@@ -537,6 +537,8 @@ function SkillItem({
 /** How each kind of added experience is offered. */
 const NEW_EXPERIENCE: Record<ExperienceKind, { add: string; title: string; hint: string }> = {
   work: { add: 'Add a job', title: 'Data engineer', hint: 'Required: your role.' },
+  student_job: { add: 'Add a student job', title: 'Student assistant', hint: 'Required: your role.' },
+  volunteering: { add: 'Add volunteering', title: 'Volunteer mentor', hint: 'Required: your role.' },
   education: { add: 'Add education', title: 'MSc Computer Science', hint: 'Required: what you studied.' },
   project: { add: 'Add a project', title: 'Weather station', hint: 'Required: what you made.' },
 }

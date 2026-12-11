@@ -17,18 +17,18 @@ import { FeedItem, MessageThread } from '@/v2/components/activity'
 import { Avatar, CompanyMark, Logo, ThemeToggle } from '@/v2/components/brand'
 import { FitMeter, JobCard, JourneyCounts, JourneyTrack, RankPill, StageBadge } from '@/v2/components/journey'
 import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/components/layout'
-import { LaterBadge, LaterPanel } from '@/v2/components/later'
+import { DemoBanner, DemoButton, LaterBadge, LaterPanel } from '@/v2/components/later'
 import { LevelHelp, LevelMeter, LevelScale, type Level, type LevelSize } from '@/v2/components/level'
 import { ClaimItem, SupportBadge } from '@/v2/components/profile'
-import { EXPERIENCE_KINDS } from '@/v2/components/kinds'
+import { DateField } from '@/v2/components/date'
+import { ACHIEVEMENT_KINDS, EXPERIENCE_KINDS } from '@/v2/components/kinds'
 import {
   AddButton,
   CategoryBar,
   CategoryDot,
-  DemoBanner,
-  DemoButton,
   FoldRow,
   GlanceTile,
+  KindPicker,
   KindTile,
   QuoteList,
   RemovedRow,
@@ -209,6 +209,13 @@ export function Gallery() {
             <div className="flex items-center gap-2 text-sm">Inline marker <LaterBadge /></div>
             <LaterPanel title="A planned feature">What it will do, so the page is complete without pretending it works.</LaterPanel>
           </Item>
+          <Item name="Demo: what only the demo has">
+            <div className="space-y-3">
+              <DemoBanner>A note about the demo, such as where its data comes from.</DemoBanner>
+              <DemoBanner action={<DemoButton>Fill in John's review</DemoButton>}>A control that fakes something, for the demo only.</DemoBanner>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">Off-theme on purpose, so nobody takes it for part of the product.</p>
+          </Item>
         </Group>
 
         <Group id="jobs" title="Jobs and the journey" source="src/v2/components/journey.tsx">
@@ -338,6 +345,12 @@ export function Gallery() {
               Support counts quotes from the material, never a level. Hover or focus a pill to see what it means.
             </p>
           </Item>
+          <Item name="KindPicker">
+            <GalleryKindPickers />
+          </Item>
+          <Item name="DateField">
+            <GalleryDates />
+          </Item>
           <Item name="KindTile, CategoryDot">
             <div className="flex items-center gap-2">
               {Object.values(EXPERIENCE_KINDS).map((k) => (
@@ -352,6 +365,20 @@ export function Gallery() {
           </Item>
           <Item name="SectionHead, FoldRow, RemovedRow, AddButton">
             <GalleryFoldList />
+          </Item>
+          <Item name="AddButton inline, ending a row of chips">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {['python', 'dbt', 'snowflake'].map((s) => (
+                <span key={s} className="inline-flex items-center gap-1.5 rounded-full border bg-card py-0.5 pr-0.5 pl-2.5 text-[13px]">
+                  <CategoryDot category="technology" />
+                  {s}
+                  <LevelMeter size="mini" self={3} label={s} onChange={() => undefined} />
+                </span>
+              ))}
+              <AddButton inline onClick={() => undefined}>
+                Add skill
+              </AddButton>
+            </div>
           </Item>
           <Item name="QuoteList">
             <QuoteList
@@ -379,19 +406,18 @@ export function Gallery() {
                 bars={[
                   { key: 'a', kind: 'work', label: 'Senior Data Scientist', description: 'Senior Data Scientist · 2022 – now', from: 2022, to: 2026.9 },
                   { key: 'b', kind: 'work', label: 'Data Scientist', description: 'Data Scientist · 2019 – 2022', from: 2019, to: 2022 },
-                  { key: 'c', kind: 'work', label: 'Data Analyst', description: 'Data Analyst · 2018 – 2019', from: 2018, to: 2019.6 },
+                  { key: 'c', kind: 'student_job', label: 'Data Analyst', description: 'Data Analyst (student job) · 2018 – 2019', from: 2018, to: 2019.6 },
+                  { key: 'h', kind: 'volunteering', label: 'Volunteer mentor', description: 'Volunteer data mentor · 2021 – now', from: 2021.7, to: 2026.9 },
                   { key: 'd', kind: 'education', label: 'MSc', description: 'MSc · 2017 – 2019', from: 2017, to: 2019.5 },
                   { key: 'e', kind: 'education', label: 'BSc', description: 'BSc · 2014 – 2017', from: 2014, to: 2017.5 },
                 ]}
-                markers={[{ key: 'f', kind: 'award', year: 2021, description: 'Kaggle top 5% · 2021' }]}
+                markers={[
+                  { key: 'f', kind: 'award', year: 2019, description: 'Best Thesis Award · 2019' },
+                  { key: 'i', kind: 'certification', year: 2023, description: 'SnowPro Core · 2023' },
+                ]}
                 undated={[{ key: 'g', kind: 'project', label: 'Bike-share app' }]}
               />
             </div>
-          </Item>
-          <Item name="DemoBanner">
-            <DemoBanner action={<DemoButton>Fill in John's review</DemoButton>}>
-              Not part of the real page: a control for the demo only.
-            </DemoBanner>
           </Item>
         </Group>
 
@@ -410,6 +436,40 @@ export function Gallery() {
           </Item>
         </Group>
       </main>
+    </div>
+  )
+}
+
+/** The kind pickers of the review's add forms. */
+function GalleryKindPickers() {
+  const [experience, setExperience] = useState<keyof typeof EXPERIENCE_KINDS>('work')
+  const [achievement, setAchievement] = useState<keyof typeof ACHIEVEMENT_KINDS>('award')
+  return (
+    <div className="space-y-3">
+      <KindPicker
+        options={Object.entries(EXPERIENCE_KINDS).map(([value, k]) => ({ value: value as keyof typeof EXPERIENCE_KINDS, ...k }))}
+        value={experience}
+        onChange={setExperience}
+      />
+      <KindPicker
+        options={Object.entries(ACHIEVEMENT_KINDS).map(([value, k]) => ({ value: value as keyof typeof ACHIEVEMENT_KINDS, ...k }))}
+        value={achievement}
+        onChange={setAchievement}
+      />
+    </div>
+  )
+}
+
+/** Date fields: as precise as the candidate knows. */
+function GalleryDates() {
+  const [a, setA] = useState('2021')
+  const [b, setB] = useState('2021-03')
+  const [c, setC] = useState('2021-03-14')
+  return (
+    <div className="grid max-w-xl gap-2 sm:grid-cols-3">
+      <DateField label="Year only" value={a} onChange={setA} />
+      <DateField label="Month" value={b} onChange={setB} />
+      <DateField label="Full date" value={c} onChange={setC} />
     </div>
   )
 }

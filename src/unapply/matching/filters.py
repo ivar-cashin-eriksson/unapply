@@ -30,15 +30,19 @@ EU_COUNTRIES = frozenset(
     "SI SK".split()
 )
 
-# Titles of experience entries that are education, not work, so they don't count
-# towards years of experience. A heuristic: the profile doesn't record the kind of
-# entry. "Student job" is work and isn't matched.
+# Titles of experience entries that aren't work, so they don't count towards years
+# of experience. A heuristic for entries whose kind nobody has chosen.
 _EDUCATION = re.compile(
     r"\b(m\.?sc|b\.?sc|b\.?a|m\.?a|mba|ph\.?d|bachelor'?s?|master'?s?|degree|diploma|"
     r"doctorate|exchange semester|high school|gymnasium)\b",
     re.IGNORECASE,
 )
 _PERSONAL = re.compile(r"\b(personal|side|hobby) project\b", re.IGNORECASE)
+_STUDENT = re.compile(
+    r"\bstudent (job|assistant|worker|position)\b|\bstudentermedhjælper\b",
+    re.IGNORECASE,
+)
+_VOLUNTEER = re.compile(r"\bvolunteer(ing)?\b|\bfrivillig\b", re.IGNORECASE)
 
 
 class Outcome(StrEnum):
@@ -247,7 +251,8 @@ def experience_kind(experience: Experience) -> ExperienceKind:
 
     The entry's own `kind`, if it has one. Otherwise a heuristic on the title and
     organisation: degrees, diplomas and the like are education, "personal", "side"
-    and "hobby" projects are projects, and everything else is work.
+    and "hobby" projects are projects, "student job" and the like are student jobs,
+    "volunteer" roles are volunteering, and everything else is work.
 
     Parameters
     ----------
@@ -263,16 +268,21 @@ def experience_kind(experience: Experience) -> ExperienceKind:
         return experience.kind
     if _EDUCATION.search(experience.title):
         return ExperienceKind.EDUCATION
-    if _PERSONAL.search(f"{experience.title} {experience.organisation}"):
+    both = f"{experience.title} {experience.organisation}"
+    if _PERSONAL.search(both):
         return ExperienceKind.PROJECT
+    if _STUDENT.search(both):
+        return ExperienceKind.STUDENT_JOB
+    if _VOLUNTEER.search(both):
+        return ExperienceKind.VOLUNTEERING
     return ExperienceKind.WORK
 
 
 def counts_as_work(experience: Experience) -> bool:
     """Tell whether an experience entry counts towards years of work experience.
 
-    Education (degrees, diplomas) and personal projects don't; see
-    `experience_kind`.
+    Only work does: not education, personal projects, student jobs or
+    volunteering; see `experience_kind`.
 
     Parameters
     ----------

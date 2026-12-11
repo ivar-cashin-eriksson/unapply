@@ -1,8 +1,10 @@
 import {
   Award,
+  Backpack,
   BadgeCheck,
   Briefcase,
   GraduationCap,
+  HandHeart,
   Heart,
   House,
   MessageCircle,
@@ -37,10 +39,23 @@ export interface Look {
   tone: Tone
 }
 
-export const EXPERIENCE_KINDS: Record<ExperienceKind, Look & { lane: string }> = {
-  work: { label: 'Work', lane: 'Work', icon: Briefcase, tone: 'chart-2' },
-  education: { label: 'Education', lane: 'Education', icon: GraduationCap, tone: 'chart-5' },
-  project: { label: 'Project', lane: 'Projects', icon: Wrench, tone: 'chart-3' },
+/** Rows of the timeline. Student jobs share the work row, in their own colour. */
+export type Lane = 'work' | 'volunteering' | 'education' | 'project'
+
+export const LANES: Record<Lane, { label: string; icon: LucideIcon; tone: Tone }> = {
+  work: { label: 'Work', icon: Briefcase, tone: 'chart-2' },
+  volunteering: { label: 'Volunteering', icon: HandHeart, tone: 'chart-4' },
+  education: { label: 'Education', icon: GraduationCap, tone: 'chart-5' },
+  project: { label: 'Projects', icon: Wrench, tone: 'chart-3' },
+}
+
+/** In the order the candidate picks from. `counts`: towards years of work experience. */
+export const EXPERIENCE_KINDS: Record<ExperienceKind, Look & { lane: Lane; counts: boolean }> = {
+  work: { label: 'Work', lane: 'work', icon: Briefcase, tone: 'chart-2', counts: true },
+  student_job: { label: 'Student job', lane: 'work', icon: Backpack, tone: 'chart-1', counts: false },
+  volunteering: { label: 'Volunteering', lane: 'volunteering', icon: HandHeart, tone: 'chart-4', counts: false },
+  education: { label: 'Education', lane: 'education', icon: GraduationCap, tone: 'chart-5', counts: false },
+  project: { label: 'Project', lane: 'project', icon: Wrench, tone: 'chart-3', counts: false },
 }
 
 export const ACHIEVEMENT_KINDS: Record<AchievementKind, Look> = {
@@ -75,13 +90,13 @@ export const SKILL_CATEGORIES: { key: CategoryKey; label: string; tone: Tone }[]
 
 export const categoryTone = (category: SkillCategory | null | undefined): Tone => CATEGORY_TONE[category ?? 'other']
 
-/* Dates: experiences give "YYYY" or "YYYY-MM"; timelines count in fractional years. */
+/* Dates: "YYYY", "YYYY-MM" or "YYYY-MM-DD", as precise as known; timelines count in fractional years. */
 
-/** The start of a "YYYY" or "YYYY-MM" date, in years; null if there is none. */
+/** The start of a date, in years; null if there is none. */
 export function yearOf(date: string | null | undefined): number | null {
-  const m = date ? /^(\d{4})(?:-(\d{2}))?/.exec(date) : null
+  const m = date ? /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/.exec(date) : null
   if (!m) return null
-  return Number(m[1]) + (m[2] ? (Number(m[2]) - 1) / 12 : 0)
+  return Number(m[1]) + (m[2] ? (Number(m[2]) - 1) / 12 : 0) + (m[3] ? (Number(m[3]) - 1) / 365 : 0)
 }
 
 /** Now, in fractional years. */
@@ -96,7 +111,9 @@ export function yearSpan(start: string | null, end: string | null, now = nowInYe
   if (from === null) return null
   const until = yearOf(end)
   if (until === null) return [from, Math.max(from, now)]
-  return [from, until + (end && end.length > 4 ? 1 / 12 : 1)]
+  // To the end of the year, month or day given.
+  const rest = !end || end.length === 4 ? 1 : end.length === 7 ? 1 / 12 : 1 / 365
+  return [from, until + rest]
 }
 
 /** "2019 – 2022", "2022 – now", or "" without a start. */
