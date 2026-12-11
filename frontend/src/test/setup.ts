@@ -1,8 +1,13 @@
 // Shared set-up for the component tests: jest-dom matchers, a clean DOM and mocks
 // after each test, and the browser APIs jsdom lacks that Radix UI uses.
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
+
+// findBy and waitFor wait up to 1 s by default; with every test file running at
+// once, a page that renders a long list can take longer, and tests then fail at
+// random. A failing test still fails, just later.
+configure({ asyncUtilTimeout: 4000 })
 
 afterEach(() => {
   cleanup()

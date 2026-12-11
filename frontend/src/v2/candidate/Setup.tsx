@@ -11,6 +11,7 @@ import { Logo, ThemeToggle } from '@/v2/components/brand'
 import { Panel } from '@/v2/components/layout'
 import { DemoBanner, LaterPanel } from '@/v2/components/later'
 import { Stepper } from '@/v2/components/setup'
+import { ConnectJobs } from '@/v2/candidate/ConnectJobs'
 import { Preferences } from '@/v2/candidate/Preferences'
 import { ReviewProfile } from '@/v2/candidate/ReviewProfile'
 import { ActionButton, StepFooter, StepTitle } from '@/v2/candidate/steps'
@@ -21,6 +22,7 @@ const STEPS = [
   { path: 'material', label: 'Material' },
   { path: 'review', label: 'Review profile' },
   { path: 'preferences', label: 'Preferences' },
+  { path: 'jobs', label: 'Connect' },
 ] as const
 
 type StepPath = (typeof STEPS)[number]['path']
@@ -29,7 +31,7 @@ const stepUrl = (path: StepPath) => `/v2/candidate/setup/${path}`
 
 /**
  * Creating an account, once: register, see the material, approve the profile, say what
- * you're looking for. Then Home, which asks the questions about gaps in the profile. Every step works on the real candidate in the database. For now every
+ * you're looking for, and connect to at least one job that fits. Then Home, which asks the questions about gaps in the profile. Every step works on the real candidate in the database. For now every
  * candidate is a John Doe demo: John's material, and recorded answers instead of
  * paid model calls.
  */
@@ -54,7 +56,8 @@ export function Setup() {
         {step === 'account' && <Account />}
         {step === 'material' && <Material name={name!} />}
         {step === 'review' && <ReviewProfile name={name!} back={stepUrl('material')} next={stepUrl('preferences')} />}
-        {step === 'preferences' && <Preferences name={name!} back={stepUrl('review')} next="/v2/candidate" />}
+        {step === 'preferences' && <Preferences name={name!} back={stepUrl('review')} next={stepUrl('jobs')} />}
+        {step === 'jobs' && <ConnectJobs name={name!} back={stepUrl('preferences')} next="/v2/candidate" />}
       </main>
     </div>
   )

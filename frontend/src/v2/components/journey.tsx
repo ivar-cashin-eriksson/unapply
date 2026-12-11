@@ -2,6 +2,7 @@ import { Check, MapPin } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
+import type { FitBand } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { CompanyMark } from '@/v2/components/brand'
 import type { Job, Outcome } from '@/v2/dummy'
@@ -92,6 +93,28 @@ export function FitMeter({ fit, className }: { fit: number; className?: string }
       </div>
       <span className="text-xs font-medium tabular-nums">{fit}% fit</span>
     </div>
+  )
+}
+
+const BAND: Record<FitBand, { label: string; className: string }> = {
+  strong: { label: 'Strong fit', className: 'bg-accent text-accent-foreground' },
+  good: { label: 'Good fit', className: 'bg-secondary text-secondary-foreground' },
+  partial: { label: 'Partial fit', className: 'border text-muted-foreground' },
+  low: { label: 'Low fit', className: 'border border-dashed text-muted-foreground' },
+}
+
+/**
+ * How well a real job on the board fits, as a coarse band. Worked out from the
+ * candidate's own levels and the skills the ad names; never a score.
+ */
+export function FitPill({ band }: { band: FitBand }) {
+  return (
+    <span
+      title="From your own skill levels and the skills the ad asks for"
+      className={cn('inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium whitespace-nowrap', BAND[band].className)}
+    >
+      {BAND[band].label}
+    </span>
   )
 }
 
