@@ -15,22 +15,29 @@ export function StepTitle({ title, children }: { title: string; children: ReactN
   )
 }
 
-/** The bar under each step: back, an error if the last action failed, and the way on. */
-export function StepFooter({ back, error, children }: { back: string; error?: string; children: ReactNode }) {
+/**
+ * The bar at the bottom of every step, across the whole window: back, what is left
+ * to do (`status`), an error if the last action failed, and the way on. The setup
+ * leaves room for it under the page.
+ */
+export function StepFooter({ back, status, error, children }: { back: string; status?: ReactNode; error?: string; children: ReactNode }) {
   return (
-    <div className="space-y-3 border-t pt-6">
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="flex items-center justify-between">
-        <Button asChild variant="ghost">
-          <Link to={back}>
-            <ArrowLeft aria-hidden /> Back
-          </Link>
-        </Button>
-        <div className="flex gap-2">{children}</div>
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
+      <div className="mx-auto max-w-3xl space-y-2 px-6 py-3">
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <div className="flex items-center gap-3">
+          <Button asChild variant="ghost" size="sm">
+            <Link to={back}>
+              <ArrowLeft aria-hidden /> Back
+            </Link>
+          </Button>
+          <span className="flex-1 text-sm text-muted-foreground">{status}</span>
+          <div className="flex gap-2">{children}</div>
+        </div>
       </div>
     </div>
   )

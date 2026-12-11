@@ -1,4 +1,4 @@
-import { Bell, Briefcase, Inbox, Info, Plus } from 'lucide-react'
+import { ArrowRight, Bell, Briefcase, Inbox, Info, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -37,6 +37,7 @@ import {
   type Status,
 } from '@/v2/components/review'
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
+import { ActionButton, StepFooter } from '@/v2/candidate/steps'
 import { Timeline } from '@/v2/components/timeline'
 import { EXPERIENCES, JOBS, MESSAGES } from '@/v2/dummy'
 import { STAGES } from '@/v2/journey'
@@ -421,7 +422,17 @@ export function Gallery() {
           </Item>
         </Group>
 
-        <Group id="setup" title="Setup" source="src/v2/components/setup.tsx">
+        <Group id="setup" title="Setup" source="src/v2/components/setup.tsx, candidate/steps.tsx">
+          <Item name="StepFooter: fixed across the window on every step">
+            {/* The transform keeps the fixed bar inside this frame. */}
+            <div className="relative h-24 overflow-hidden rounded-lg border bg-background [transform:translateZ(0)]">
+              <StepFooter back="#setup" status="41 skills to rate · 8 experiences unchecked">
+                <ActionButton busy={false} busyLabel="Saving">
+                  Approve profile <ArrowRight aria-hidden />
+                </ActionButton>
+              </StepFooter>
+            </div>
+          </Item>
           <Item name="Stepper">
             <Stepper steps={['Account', 'Material', 'Review profile', 'Questions']} current={2} />
           </Item>
