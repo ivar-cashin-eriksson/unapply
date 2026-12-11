@@ -141,9 +141,15 @@ descriptions are useful, so reviewers check those.
 - Frontend tests live next to the code (`frontend/src/**/*.test.tsx`, Vitest) and in
   `frontend/e2e/` (Playwright, against the real API with the demos). Component tests
   fake the API by spying on `api` from `src/lib/api.ts`.
-- CI (`.github/workflows/ci.yml`) runs `ruff check`, `ruff format --check` and
-  `pytest` on every push and pull request, and for the frontend `npm run lint`,
-  `npm run build`, `npm test` and `npm run e2e`.
+- CI (`.github/workflows/ci.yml`) runs on pushes to `dev` and `main` and on pull
+  requests: `ruff check`, `ruff format --check` and `pytest` if the backend or tests
+  changed, and `npm run lint`, `npm run build` and `npm test` if `frontend/` changed.
+  The end-to-end tests (`npm run e2e`), the slowest part, run with everything else on
+  pull requests into `main`, every night on `dev`, and when started by hand (Actions →
+  CI → Run workflow). A newer push cancels a run still going on the same branch.
+- Locally, run only what your change affects, in parallel: `uv run pytest -n auto
+  --testmon` and `npx vitest --changed`. Run `npm run e2e` when you change the API's
+  flows or the pages the demos walk through.
 
 ## Git workflow
 
@@ -193,6 +199,7 @@ Before opening a PR:
 1. `uv run ruff check --fix .` and `uv run ruff format .` pass.
 2. `uv run pytest -n auto` passes (`-n auto` runs the tests in parallel; add
    `--testmon` to run only the tests your change affects).
-3. If `frontend/` changed: `npm run lint`, `npm run build`, `npm test` and
-   `npm run e2e` pass in `frontend/`.
+3. If `frontend/` changed: `npm run lint`, `npm run build` and `npm test` pass in
+   `frontend/`, and `npm run e2e` too if the change touches what the demos walk
+   through. CI runs every test on a pull request into `main`.
 4. The description says what changed, how you tested it, and whether any schema changed.

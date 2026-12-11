@@ -1,17 +1,70 @@
-# Lint, format check and tests on every push and pull request.
-# Tests run offline: the model is faked or replayed from recordings, never called.
+# Lint, format check and tests. Tests run offline: the model is faked or replayed
+# from recordings, never called.
+#
+# Kept quick for the many pushes to dev:
+# - It runs on pushes to dev and main and on pull requests, not on every branch, so
+#   a pull request's branch isn't tested twice.
+# - A newer push cancels the run still going for the same branch.
+# - A job runs only if the change touches what it checks (see `changes`).
+# - The end-to-end tests of the demos, the slowest part, run on pull requests into
+#   main, every night on dev, and when started by hand ("Run workflow" on GitHub).
+#   Everything runs then, whatever changed.
 name: CI
 
 on:
   push:
+    branches: [dev, main]
   pull_request:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.filter.outputs.python }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      everything: ${{ steps.full.outputs.everything }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run everything?
+        id: full
+        run: echo "everything=${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'main') }}" >> "$GITHUB_OUTPUT"
+
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            ci: &ci
+              - .github/workflows/**
+            python:
+              - *ci
+              - src/**
+              - tests/**
+              - config/**
+              - scripts/**
+              - pyproject.toml
+              - uv.lock
+              - alembic.ini
+            frontend:
+              - *ci
+              - frontend/**
+
   python:
     name: Python checks
+    needs: changes
+    if: needs.changes.outputs.python == 'true' || needs.changes.outputs.everything == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,6 +89,38 @@ jobs:
 
   frontend:
     name: Frontend checks
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.everything == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Component tests
+        run: npm test
+
+  e2e:
+    name: End-to-end tests of the demos
+    needs: changes
+    if: needs.changes.outputs.everything == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,17 +147,26 @@ jobs:
           npm ci
           uv sync --locked --all-extras
 
-      - name: Lint
-        run: npm run lint
+      # The browser is cached by Playwright's version; the system libraries it needs
+      # are installed every time, which is quick.
+      - name: Playwright's version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
-      - name: Build
-        run: npm run build
-
-      - name: Component tests
-        run: npm test
+      - name: Cache the Playwright browser
+        id: browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
       - name: Install the Playwright browser
+        if: steps.browser.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
+
+      - name: Install the browser's system libraries
+        if: steps.browser.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
 
       - name: End-to-end tests of the demos
         run: npm run e2e
