@@ -209,7 +209,7 @@ describe('checking the profile (/v2/candidate/setup/review)', () => {
     expect(name).toBe('alex')
     expect(sent.approve).toBe(true)
     expect(sent.skills.find((s) => s.name === 'python')?.level).toBe(3)
-    await waitFor(() => expect(location()).toBe('/v2/candidate'))
+    await waitFor(() => expect(location()).toBe('/v2/candidate/setup/preferences'))
   })
 
   it('shows support as quotes counted, never a skill estimate', async () => {
