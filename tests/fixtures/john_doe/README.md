@@ -42,6 +42,13 @@ uv run unapply interview apply data/john_doe/profile.estimated.json data/john_do
 uv run unapply estimate data/john_doe/profile.interviewed.json --replay tests/fixtures/john_doe/estimation_after_interview.json --out data/john_doe/profile.reestimated.json
 ```
 
+The volunteering role, the award, the certification and the two personal notes were
+added to `material/` and, by hand, to `extraction.json` (2026-12-11), so the demo shows
+them without a new recording. Their quotes are copied from the material. Recordings
+cite evidence by its position in the profile ("E17"), so the citations in
+`estimation.json`, `estimation_after_interview.json` and
+`../jobs/fjord_grocery/match_john_doe.json` were renumbered to the same quotes.
+
 Drop `--replay ...` to call Claude instead; add `--record FILE` to save its answer. After
 changing anything in `material/` or the extraction prompt, re-record `extraction.json`:
 

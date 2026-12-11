@@ -153,7 +153,7 @@ function Bars({
   const shown = hover ?? value
   const compact = size === 'compact'
   return (
-    <span className={cn('inline-flex shrink-0', compact ? 'items-end gap-0.5' : 'items-center gap-1')} aria-hidden={!onPick}>
+    <span className={cn('inline-flex shrink-0', compact ? 'items-end gap-0.5' : 'items-center gap-1.5')} aria-hidden={!onPick}>
       {[1, 2, 3, 4, 5].map((n) => {
         const fill = n <= shown ? (hover ? 'bg-ring/60' : 'bg-ring') : 'bg-muted-foreground/20'
         if (compact) {
@@ -284,7 +284,7 @@ export function LevelMeter({
   }
 
   const text = showName && (
-    <span className={cn('w-24 text-sm whitespace-nowrap', hover ? 'text-muted-foreground' : 'font-medium')}>{levelLabel(hover ?? self)}</span>
+    <span className={cn('w-24 text-right text-sm whitespace-nowrap', hover ? 'text-muted-foreground' : 'font-medium')}>{levelLabel(hover ?? self)}</span>
   )
 
   if (!onChange) {
@@ -323,7 +323,7 @@ export function LevelMeter({
           role="radiogroup"
           aria-label={name}
           onKeyDown={onKeyDown}
-          className={cn('inline-flex h-8 items-center gap-3 rounded-md px-2.5 focus-within:border-ring', FIELD)}
+          className={cn('inline-flex h-9 items-center gap-2 rounded-full pr-4 pl-3.5 focus-within:border-ring', FIELD)}
         >
           <Bars value={self} estimated={estimated} size="default" hover={hover} onPick={onChange} onHover={setHover} />
           {text}

@@ -283,10 +283,10 @@ def test_hard_filters_fail_exactly_the_intended_candidates(pool):
             assert failed == set(), name
         # Everyone is scored, those who fail a hard filter too.
         assert pool.match_recording(name).is_file(), name
-    # Just under four years: 10 months as a student assistant and 28 since.
+    # Under four years: 28 months since; 10 months as a student assistant don't count.
     emil = pool.candidates["emil-dahl"].profile
     report = check_hard_filters(emil, pool.job.rubric.hard_filters, pool.today)
-    assert "3.2 years" in report.checks[-1].reason
+    assert "2.3 years" in report.checks[-1].reason
 
 
 def test_synonyms_in_the_cv_become_the_rubrics_skills(pool):

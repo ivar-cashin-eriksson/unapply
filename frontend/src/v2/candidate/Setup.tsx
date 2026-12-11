@@ -1,4 +1,4 @@
-import { ArrowRight, FileText, Info } from 'lucide-react'
+import { ArrowRight, FileText } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 
@@ -12,7 +12,7 @@ import type { Questions as QuestionList } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { Logo, ThemeToggle } from '@/v2/components/brand'
 import { Panel } from '@/v2/components/layout'
-import { LaterPanel } from '@/v2/components/later'
+import { DemoBanner, LaterPanel } from '@/v2/components/later'
 import { Stepper } from '@/v2/components/setup'
 import { ReviewProfile } from '@/v2/candidate/ReviewProfile'
 import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
@@ -138,13 +138,10 @@ function Material({ name }: { name: string }) {
   return (
     <div className="space-y-6">
       <StepTitle title="Your material">The more we have, the better we can show what you can do. You can add more later.</StepTitle>
-      <Panel className="flex gap-3 border-ring/40 bg-accent/30 text-sm">
-        <Info className="mt-0.5 size-4 shrink-0 text-accent-foreground" aria-hidden />
-        <p>
-          This is a demo: your account uses John Doe's material, and recorded answers instead of paid model calls. Uploading
-          your own files comes later.
-        </p>
-      </Panel>
+      <DemoBanner>
+        Your account uses John Doe's material, and recorded answers instead of paid model calls. Uploading your own
+        files comes later.
+      </DemoBanner>
       {candidate.error ? (
         <p role="alert" className="text-sm text-destructive">{describeError(candidate.error)}</p>
       ) : (

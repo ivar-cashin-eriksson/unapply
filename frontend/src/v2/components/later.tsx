@@ -33,3 +33,37 @@ export function LaterPanel({ title, children, className }: { title: string; chil
     </div>
   )
 }
+
+/**
+ * Marks what only the demo has: a note about the demo, or a control that fakes
+ * something. It is deliberately off-theme (amber stripes, a dashed border) so nobody
+ * takes it for part of the product; the one place hard-coded colours are allowed.
+ */
+export function DemoBanner({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div
+      role="note"
+      aria-label="Demo only"
+      className="flex flex-wrap items-center gap-2.5 rounded-xl border-[1.5px] border-dashed border-[#D69A1E] bg-[repeating-linear-gradient(135deg,rgba(245,184,61,.16)_0_12px,rgba(245,184,61,.07)_12px_24px)] px-3.5 py-2.5 text-foreground"
+    >
+      <span className="rounded-md bg-[#F5B83D] px-1.5 py-1 font-mono text-[11px] leading-none font-bold tracking-wider text-[#3A2A00]">
+        DEMO ONLY
+      </span>
+      <span className="min-w-48 flex-1 text-[13px]">{children}</span>
+      {action}
+    </div>
+  )
+}
+
+/** The amber button that goes in the demo banner. */
+export function DemoButton({ children, ...props }: React.ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      className="h-9 rounded-[9px] bg-[#F5B83D] px-3.5 text-sm font-semibold text-[#3A2A00] outline-none hover:bg-[#EAAA2A] focus-visible:ring-3 focus-visible:ring-[#D69A1E]/50 disabled:opacity-60"
+      {...props}
+    >
+      {children}
+    </button>
+  )
+}

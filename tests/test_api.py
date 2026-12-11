@@ -509,9 +509,12 @@ def test_john_doe_demo_journey(client, fake):
 
     extraction = ok(client.post(f"/candidates/{name}/extract"))
     profile = extraction["profile"]
-    assert (len(profile["experiences"]), len(profile["skills"])) == (7, 45)
+    assert (len(profile["experiences"]), len(profile["skills"])) == (8, 45)
     kinds = {x["kind"] for x in profile["experiences"]}
-    assert kinds == {"work", "education", "project"}
+    assert kinds == {"work", "student_job", "volunteering", "education", "project"}
+    # The student job and volunteering don't count: 2019-08 to now.
+    assert 7 <= profile["years_of_experience"] < 8
+    assert (len(profile["achievements"]), len(profile["personal_notes"])) == (2, 2)
 
     review = ok(client.get(f"/candidates/{name}/review"))
     by_id = {x["id"]: x["kind"] for x in profile["experiences"]}
@@ -680,13 +683,17 @@ def test_review_adds_edits_and_removes_achievements(client):
     name = demo_candidate(client)
     ok(client.post(f"/candidates/{name}/extract"))
     review = ok(client.get(f"/candidates/{name}/review"))
-    assert review["achievements"] == []
+    # John's own, from his CV; leaving them out of the list removes them.
+    assert [a["name"] for a in review["achievements"]] == [
+        "Best Thesis Award",
+        "SnowPro Core Certification",
+    ]
     review["achievements"] = [
         {
             "kind": "certification",
             "name": "Certified Kubernetes Administrator",
             "issuer": "CNCF",
-            "received": "2022-03",
+            "received": "2022-03-14",
         },
         {"kind": "award", "name": "Hackathon winner", "received": "2019"},
     ]
@@ -697,11 +704,12 @@ def test_review_adds_edits_and_removes_achievements(client):
     ]
     # Read back from the database, with ids, in the profile and in the form.
     profile = ok(client.get(f"/candidates/{name}/profile"))
-    assert profile["achievements"][0]["received"] == "2022-03-01"
+    assert profile["achievements"][0]["received"] == "2022-03-14"
+    assert profile["achievements"][0]["received_precision"] == "day"
     assert profile["achievements"][1]["received_precision"] == "year"
     review = ok(client.get(f"/candidates/{name}/review"))
     cert, award = review["achievements"]
-    assert cert["id"] and cert["received"] == "2022-03"
+    assert cert["id"] and cert["received"] == "2022-03-14"
     assert award["received"] == "2019"
 
     cert["keep"] = False
@@ -722,7 +730,8 @@ def test_review_adds_edits_and_removes_personal_notes(client):
     name = demo_candidate(client)
     ok(client.post(f"/candidates/{name}/extract"))
     review = ok(client.get(f"/candidates/{name}/review"))
-    assert review["personal_notes"] == []
+    # John's own, from his notes; leaving them out of the list removes them.
+    assert [n["kind"] for n in review["personal_notes"]] == ["trait", "interest"]
     review["personal_notes"] = [
         {"kind": "trait", "text": "Curious about everything."},
         {"kind": "interest", "text": "Bouldering on weekends."},

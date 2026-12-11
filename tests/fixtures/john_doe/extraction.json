@@ -176,6 +176,24 @@
             "quote": "I have contributed documentation fixes to an open-source time series forecasting library."
           }
         ]
+      },
+      {
+        "title": "Volunteer data mentor",
+        "organisation": "Code Your Future Copenhagen",
+        "start": "2021-09",
+        "end": null,
+        "summary": "Teaches Python and SQL to adults changing careers, one evening a week.",
+        "skills": [
+          "python",
+          "sql",
+          "mentoring"
+        ],
+        "evidence": [
+          {
+            "source": "S1",
+            "quote": "Teach Python and SQL to adults changing careers, one evening a week."
+          }
+        ]
       }
     ],
     "skills": [
@@ -715,6 +733,56 @@
           {
             "source": "S1",
             "quote": "German (basic)"
+          }
+        ]
+      }
+    ],
+    "achievements": [
+      {
+        "kind": "award",
+        "name": "Best Thesis Award",
+        "issuer": "Jutland School of Economics",
+        "received": "2019",
+        "description": "For the MSc thesis on forecasting parcel volumes.",
+        "evidence": [
+          {
+            "source": "S1",
+            "quote": "Best Thesis Award, Jutland School of Economics, 2019, for the thesis on parcel volumes."
+          }
+        ]
+      },
+      {
+        "kind": "certification",
+        "name": "SnowPro Core Certification",
+        "issuer": "Snowflake",
+        "received": "2023",
+        "description": "Snowflake's certification of core Snowflake knowledge.",
+        "evidence": [
+          {
+            "source": "S1",
+            "quote": "SnowPro Core Certification, Snowflake, 2023."
+          }
+        ]
+      }
+    ],
+    "personal_notes": [
+      {
+        "kind": "trait",
+        "text": "Stays calm when a model breaks in production, and likes explaining results to people who don't work with data.",
+        "evidence": [
+          {
+            "source": "S2",
+            "quote": "I stay calm when a model breaks in production and like explaining results to people\n  who don't work with data."
+          }
+        ]
+      },
+      {
+        "kind": "interest",
+        "text": "Runs, and is training for a first marathon.",
+        "evidence": [
+          {
+            "source": "S2",
+            "quote": "Outside work I run, and I am training for my first marathon."
           }
         ]
       }

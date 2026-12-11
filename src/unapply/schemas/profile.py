@@ -160,17 +160,25 @@ class DatePrecision(StrEnum):
 
     A date known only to the year is stored as 1 January of that year, and one known
     to the month as the first of that month; the precision says which, so the date
-    is shown as written ("2019" or "2019-08") and a month is never made up.
+    is shown as written ("2019", "2019-08" or "2019-08-15") and a month or day is
+    never made up.
     """
 
     YEAR = "year"
     MONTH = "month"
+    DAY = "day"
 
 
 class ExperienceKind(StrEnum):
-    """What kind of entry an experience is: work, education or a personal project."""
+    """What kind of entry an experience is.
+
+    Only `WORK` counts towards years of work experience: a student job and
+    volunteering are shown as what they are, not as years in a profession.
+    """
 
     WORK = "work"
+    STUDENT_JOB = "student_job"
+    VOLUNTEERING = "volunteering"
     EDUCATION = "education"
     PROJECT = "project"
 
@@ -191,11 +199,13 @@ class Experience(BaseModel):
     end : date or None
         Last day. None means it is current or unknown.
     start_precision : DatePrecision
-        Whether `start` is known to the month (the default) or only to the year.
+        Whether `start` is known to the month (the default), only to the year, or to
+        the day.
     end_precision : DatePrecision
         The same for `end`.
     kind : ExperienceKind or None
-        Work, education or a personal project, as the candidate chose it. None
+        Work, a student job, volunteering, education or a personal project, as the
+        candidate chose it. None
         means nobody has said, and it is guessed from the title and organisation
         (`unapply.matching.filters.experience_kind`).
     summary : str

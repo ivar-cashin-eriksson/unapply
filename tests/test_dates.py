@@ -23,7 +23,7 @@ from unapply.schemas import DatePrecision, Experience, Profile
 
 FIXTURES = Path(__file__).parent / "fixtures"
 JOHN = FIXTURES / "john_doe"
-YEAR, MONTH = DatePrecision.YEAR, DatePrecision.MONTH
+YEAR, MONTH, DAY = DatePrecision.YEAR, DatePrecision.MONTH, DatePrecision.DAY
 
 
 @pytest.fixture(scope="module")
@@ -44,6 +44,7 @@ def _by_title(profile: Profile, start: str) -> Experience:
         (2019, (date(2019, 1, 1), YEAR)),
         ("2019-01", (date(2019, 1, 1), MONTH)),
         (" 2019-8 ", (date(2019, 8, 1), MONTH)),
+        ("2019-08-15", (date(2019, 8, 15), DAY)),
         ("", None),
         (None, None),
     ],
@@ -52,9 +53,11 @@ def test_parse_partial_date(text, expected):
     assert parse_partial_date(text) == expected
 
 
-@pytest.mark.parametrize("text", ["2019-13", "2019-00", "Aug 2019", "19", "2019-08-01"])
+@pytest.mark.parametrize(
+    "text", ["2019-13", "2019-00", "Aug 2019", "19", "2019-02-30", "2019-08-15T10"]
+)
 def test_parse_partial_date_refuses_other_forms(text):
-    with pytest.raises(ValueError, match="YYYY or YYYY-MM"):
+    with pytest.raises(ValueError, match="isn't"):
         parse_partial_date(text)
 
 

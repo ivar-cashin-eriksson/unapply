@@ -40,17 +40,18 @@ import {
   AddButton,
   CategoryBar,
   CategoryDot,
-  DemoBanner,
-  DemoButton,
   Field,
   FoldRow,
   GlanceTile,
+  KindPicker,
   KindTile,
   QuoteList,
   RemovedRow,
   SectionHead,
   StatusPill,
 } from '@/v2/components/review'
+import { DateField } from '@/v2/components/date'
+import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { Timeline, type TimelineBar, type TimelineMarker, type TimelineUndated } from '@/v2/components/timeline'
 import { ActionButton, LoadingStep, StepTitle } from '@/v2/candidate/steps'
 import { useAction } from '@/v2/candidate/useAction'
@@ -89,13 +90,20 @@ const short = (title: string) => title.replace(/ \(.*\)$/, '')
 /** "1 skill", "3 skills" */
 const count = (n: number, thing: string) => `${n} ${thing}${n === 1 ? '' : 's'}`
 
-const yearInput = (date: string | null) => date?.slice(0, 4) ?? ''
+/** A date as typed or picked: "YYYY", "YYYY-MM" or "YYYY-MM-DD"; null if empty. */
+const typedDate = (typed: string): string | null => typed.trim() || null
 
-/** A year typed into a form: "YYYY", or null if it isn't one. Keeps the month of an unchanged year. */
-function typedYear(typed: string, before: string | null): string | null {
-  const year = typed.trim()
-  if (!/^\d{4}$/.test(year)) return null
-  return before?.startsWith(year) ? before : year
+const EXPERIENCE_OPTIONS = (Object.keys(EXPERIENCE_KINDS) as ExperienceKind[]).map((k) => ({ value: k, ...EXPERIENCE_KINDS[k] }))
+const ACHIEVEMENT_OPTIONS = (Object.keys(ACHIEVEMENT_KINDS) as AchievementKind[]).map((k) => ({ value: k, ...ACHIEVEMENT_KINDS[k] }))
+
+/** A labelled date field (a div, as the field holds a button as well as the input). */
+function DateRow({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <div className="grid min-w-0 gap-1 text-sm text-muted-foreground">
+      <span aria-hidden>{label}</span>
+      <DateField label={label} value={value} onChange={onChange} placeholder={placeholder} />
+    </div>
+  )
 }
 
 export function ReviewProfile({ name, back, next }: { name: string; back: string; next: string }) {
@@ -149,6 +157,8 @@ function Editor({
   const [adding, setAdding] = useState<string | null>(null)
   /** Skills added inside an experience: skill name to the experience's index. */
   const [homes, setHomes] = useState<Record<string, number>>({})
+  /** Added skills that were removed: shown crossed out, and left out when approving. */
+  const [dropped, setDropped] = useState<Set<string>>(new Set())
   /** An item to scroll to once it has opened: a new object each time, so the same one can be asked for again. */
   const [jump, setJump] = useState<{ key: string } | null>(null)
 
@@ -160,7 +170,7 @@ function Editor({
   const notes = form.personal_notes ?? []
   const skills: SkillRow[] = [
     ...form.skills.map((s) => ({ name: s.name, category: s.category, level: s.level, keep: s.keep, quotes: s.evidence, added: false })),
-    ...form.add_skills.map((s) => ({ name: s.name, category: s.category ?? null, level: s.level, keep: true, quotes: [], added: true })),
+    ...form.add_skills.map((s) => ({ name: s.name, category: s.category ?? null, level: s.level, keep: !dropped.has(s.name), quotes: [], added: true })),
   ]
   const kept = skills.filter((s) => s.keep)
   const unrated = kept.filter((s) => !s.level).length
@@ -210,16 +220,22 @@ function Editor({
     })
   const removeSkill = (skill: SkillRow) =>
     skill.added
-      ? patch({ add_skills: form.add_skills.filter((s) => s.name !== skill.name) })
+      ? setDropped(new Set(dropped).add(skill.name))
       : patch({ skills: form.skills.map((s) => (s.name === skill.name ? { ...s, keep: false } : s)) })
-  const restoreSkill = (skill: string) => patch({ skills: form.skills.map((s) => (s.name === skill ? { ...s, keep: true } : s)) })
+  const restoreSkill = (skill: string) => {
+    if (dropped.has(skill)) {
+      const now = new Set(dropped)
+      now.delete(skill)
+      setDropped(now)
+    } else patch({ skills: form.skills.map((s) => (s.name === skill ? { ...s, keep: true } : s)) })
+  }
 
   /** Add a skill; returns why it can't be added, if it can't. */
   const addSkill = (raw: string, category: SkillCategory | null, home?: number): string | undefined => {
     const skill = raw.trim().toLowerCase()
     if (!skill) return 'Give the skill a name.'
     const known = form.skills.find((s) => s.name === skill)
-    if (known && !known.keep) {
+    if ((known && !known.keep) || dropped.has(skill)) {
       restoreSkill(skill)
     } else if (known || form.add_skills.some((s) => s.name === skill)) {
       return `${skill} is already in your skills.`
@@ -263,7 +279,7 @@ function Editor({
   const fillJohns = () => run(async () => onReplace(await api.demoReview(name)))
   const approve = () =>
     run(async () => {
-      await api.saveReview(name, { ...form, approve: true })
+      await api.saveReview(name, { ...form, add_skills: form.add_skills.filter((s) => !dropped.has(s.name)), approve: true })
       navigate(next)
     })
 
@@ -289,11 +305,13 @@ function Editor({
       ? [{ key: aKey(i), kind: a.kind, year: Math.floor(year), description: `${a.name} · ${Math.floor(year)}` }]
       : []
   })
+  // The profile's own count until the candidate changes an experience here; then
+  // counted from the page, the same way: work only, not student jobs or volunteering.
   const workSpans = experiences
-    .filter(({ x }) => x.kind === 'work')
+    .filter(({ x }) => EXPERIENCE_KINDS[x.kind].counts)
     .map(({ x }) => yearSpan(x.start, x.end))
     .filter((s) => s !== null)
-  const workYears = Math.round(years ?? coveredYears(workSpans))
+  const workYears = Math.round(form.experiences === initial.experiences && years !== null ? years : coveredYears(workSpans))
 
   /* Skills by category. */
   const categories = SKILL_CATEGORIES.map((c) => ({ ...c, list: skills.filter((s) => (s.category ?? 'other') === c.key) })).filter(
@@ -310,7 +328,7 @@ function Editor({
   const allOpen = (list: string[]) => list.length > 0 && list.every((k) => open.has(k))
 
   return (
-    <div className="space-y-6 pb-2">
+    <div className="space-y-6 pb-24">
       <DemoBanner
         action={
           <DemoButton onClick={fillJohns} disabled={busy}>
@@ -418,25 +436,28 @@ function Editor({
                         <Layers className="size-3.5" aria-hidden /> Skills shown here
                         <span className="font-mono tabular-nums">{here.length}</span>
                       </div>
-                      <ul className="flex flex-wrap items-center gap-1.5" aria-label={`Skills shown in ${x.title}`}>
-                        {here.map((s) => (
-                          <li key={s.name} className="inline-flex items-center gap-1.5 rounded-full border bg-card py-0.5 pr-0.5 pl-2.5 text-[13px]">
-                            <CategoryDot category={s.category} />
-                            {s.name}
-                            <LevelMeter size="mini" self={s.level} label={s.name} onChange={(l) => setLevel(s.name, l)} />
-                          </li>
-                        ))}
-                      </ul>
-                      {adding === key ? (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <ul className="contents" aria-label={`Skills shown in ${x.title}`}>
+                          {here.map((s) => (
+                            <li key={s.name} className="inline-flex items-center gap-1.5 rounded-full border bg-card py-0.5 pr-0.5 pl-2.5 text-[13px]">
+                              <CategoryDot category={s.category} />
+                              {s.name}
+                              <LevelMeter size="mini" self={s.level} label={s.name} onChange={(l) => setLevel(s.name, l)} />
+                            </li>
+                          ))}
+                        </ul>
+                        {adding !== key && (
+                          <AddButton inline onClick={() => setAdding(key)}>
+                            Add skill
+                          </AddButton>
+                        )}
+                      </div>
+                      {adding === key && (
                         <AddSkillForm
                           compact
                           onAdd={(skill, category) => addSkill(skill, category, i)}
                           onCancel={() => setAdding(null)}
                         />
-                      ) : (
-                        <div className="mt-1">
-                          <AddButton onClick={() => setAdding(key)}>Add a skill to this experience</AddButton>
-                        </div>
                       )}
                     </div>
                     <QuoteList quotes={quotes(x.evidence)} />
@@ -681,8 +702,9 @@ function Editor({
         </div>
       </section>
 
-      {/* Approve */}
-      <div className="sticky bottom-0 z-20 -mx-6 space-y-2 border-t bg-card px-6 py-3">
+      {/* Approve: a bar across the whole window, the page's content width inside. */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
+        <div className="mx-auto max-w-3xl space-y-2 px-6 py-3">
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -700,6 +722,7 @@ function Editor({
           <ActionButton onClick={approve} busy={busy} busyLabel="Saving">
             Approve profile <ArrowRight aria-hidden />
           </ActionButton>
+        </div>
         </div>
       </div>
     </div>
@@ -811,8 +834,8 @@ function ExperienceForm({
   const [draft, setDraft] = useState({
     title: experience?.title ?? '',
     organisation: experience?.organisation ?? '',
-    start: yearInput(experience?.start ?? null),
-    end: yearInput(experience?.end ?? null),
+    start: experience?.start ?? '',
+    end: experience?.end ?? '',
     kind: experience?.kind ?? ('work' as ExperienceKind),
     summary: experience?.summary ?? '',
   })
@@ -821,8 +844,8 @@ function ExperienceForm({
     onSubmit({
       title: draft.title.trim(),
       organisation: draft.organisation.trim(),
-      start: typedYear(draft.start, experience?.start ?? null),
-      end: typedYear(draft.end, experience?.end ?? null),
+      start: typedDate(draft.start),
+      end: typedDate(draft.end),
       kind: draft.kind,
       summary: draft.summary.trim(),
     })
@@ -833,23 +856,8 @@ function ExperienceForm({
       className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2.5"
     >
       {add ? (
-        <div role="radiogroup" aria-label="What kind" className="col-span-full flex flex-wrap gap-1.5">
-          {(Object.keys(EXPERIENCE_KINDS) as ExperienceKind[]).map((k) => {
-            const look = EXPERIENCE_KINDS[k]
-            return (
-              <label
-                key={k}
-                className={cn(
-                  'inline-flex cursor-pointer items-center gap-2 rounded-[10px] border bg-card py-1.5 pr-3 pl-1.5 text-[13.5px] font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
-                  draft.kind === k && 'border-ring bg-accent/40',
-                )}
-              >
-                <input type="radio" name="kind" value={k} checked={draft.kind === k} onChange={() => set({ kind: k })} className="sr-only" />
-                <KindTile icon={look.icon} tone={look.tone} small />
-                {look.label}
-              </label>
-            )
-          })}
+        <div className="col-span-full">
+          <KindPicker options={EXPERIENCE_OPTIONS} value={draft.kind} onChange={(kind) => set({ kind })} />
         </div>
       ) : (
         <Field label="Kind">
@@ -865,15 +873,11 @@ function ExperienceForm({
       <Field label="Title" className="sm:col-span-2">
         <Input value={draft.title} onChange={(e) => set({ title: e.target.value })} required placeholder="Data engineering intern" autoFocus={add} />
       </Field>
-      <Field label={add ? 'Where' : 'Organisation'}>
+      <Field label={add ? 'Where' : 'Organisation'} className="sm:col-span-2">
         <Input value={draft.organisation} onChange={(e) => set({ organisation: e.target.value })} placeholder="Company, school or client" />
       </Field>
-      <Field label="Start year">
-        <Input value={draft.start} onChange={(e) => set({ start: e.target.value })} inputMode="numeric" maxLength={4} pattern="\d{4}" placeholder="2021" />
-      </Field>
-      <Field label="End year">
-        <Input value={draft.end} onChange={(e) => set({ end: e.target.value })} inputMode="numeric" maxLength={4} pattern="\d{4}" placeholder="Now" />
-      </Field>
+      <DateRow label="Start" value={draft.start} onChange={(start) => set({ start })} placeholder="2021" />
+      <DateRow label="End" value={draft.end} onChange={(end) => set({ end })} placeholder="Now" />
       <Field label="Summary" className="col-span-full">
         <Textarea value={draft.summary} onChange={(e) => set({ summary: e.target.value })} rows={2} placeholder="What you did, and what came of it" />
       </Field>
@@ -902,7 +906,7 @@ function AchievementForm({
     kind: achievement?.kind ?? ('award' as AchievementKind),
     name: achievement?.name ?? '',
     issuer: achievement?.issuer ?? '',
-    year: yearInput(achievement?.received ?? null),
+    received: achievement?.received ?? '',
     description: achievement?.description ?? '',
   })
   const set = (change: Partial<typeof draft>) => setDraft({ ...draft, ...change })
@@ -911,7 +915,7 @@ function AchievementForm({
       kind: draft.kind,
       name: draft.name.trim(),
       issuer: draft.issuer.trim(),
-      received: typedYear(draft.year, achievement?.received ?? null),
+      received: typedDate(draft.received),
       description: draft.description.trim(),
     })
   return (
@@ -920,24 +924,28 @@ function AchievementForm({
       onSubmit={submitted(save)}
       className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,160px),1fr))] gap-2.5"
     >
-      <Field label="Kind">
-        <select value={draft.kind} onChange={(e) => set({ kind: e.target.value as AchievementKind })} className={SELECT}>
-          {(Object.keys(ACHIEVEMENT_KINDS) as AchievementKind[]).map((k) => (
-            <option key={k} value={k}>
-              {ACHIEVEMENT_KINDS[k].label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {add ? (
+        <div className="col-span-full">
+          <KindPicker options={ACHIEVEMENT_OPTIONS} value={draft.kind} onChange={(kind) => set({ kind })} />
+        </div>
+      ) : (
+        <Field label="Kind">
+          <select value={draft.kind} onChange={(e) => set({ kind: e.target.value as AchievementKind })} className={SELECT}>
+            {ACHIEVEMENT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       <Field label="Name" className="sm:col-span-2">
         <Input value={draft.name} onChange={(e) => set({ name: e.target.value })} required placeholder="Kaggle competition, top 5%" autoFocus={add} />
       </Field>
       <Field label="From">
         <Input value={draft.issuer} onChange={(e) => set({ issuer: e.target.value })} placeholder="Kaggle" />
       </Field>
-      <Field label="Year">
-        <Input value={draft.year} onChange={(e) => set({ year: e.target.value })} inputMode="numeric" maxLength={4} pattern="\d{4}" placeholder="2024" />
-      </Field>
+      <DateRow label="When" value={draft.received} onChange={(received) => set({ received })} placeholder="2024" />
       <Field label="What it was for" className="col-span-full">
         <Textarea value={draft.description} onChange={(e) => set({ description: e.target.value })} rows={2} />
       </Field>

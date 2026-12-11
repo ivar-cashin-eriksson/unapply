@@ -1,5 +1,5 @@
 import { Check, ChevronRight, FileText, Plus, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -9,8 +9,7 @@ import type { SkillCategory } from '@/lib/types'
 
 /*
  * Pieces of the profile review: rows that fold open, their status pills, section
- * headings and the skills' category bar. Everything takes theme colours only, but
- * for the demo banner, which must look like no part of the product.
+ * headings and the skills' category bar. Everything takes theme colours only.
  */
 
 export type Status = 'strong' | 'some' | 'self' | 'thin' | 'added' | 'checked' | 'done' | 'todo'
@@ -144,7 +143,8 @@ export function FoldRow({
         {status}
         <ChevronRight
           aria-hidden
-          className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
+          // Turned, it would sit above the row's click area and swallow clicks.
+          className={cn('pointer-events-none size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
         />
       </div>
       {open && children && <div className="pb-4 sm:pl-[46px]">{children}</div>}
@@ -198,8 +198,18 @@ export function SectionHead({
   )
 }
 
-/** The one look of every "+ Add …" button: it opens a form. */
-export function AddButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+/**
+ * The one look of every "+ Add …" button: it opens a form. `inline` is the short
+ * one that ends a row of chips, with the plus after the words.
+ */
+export function AddButton({ children, onClick, inline }: { children: ReactNode; onClick: () => void; inline?: boolean }) {
+  if (inline) {
+    return (
+      <Button variant="ghost" size="xs" onClick={onClick} className="h-7 rounded-full text-muted-foreground hover:text-foreground">
+        {children} <Plus aria-hidden />
+      </Button>
+    )
+  }
   return (
     <Button variant="ghost" size="sm" onClick={onClick} className="-ml-2.5 text-muted-foreground hover:text-foreground">
       <Plus aria-hidden /> {children}
@@ -277,35 +287,37 @@ export function CategoryBar({ counts, onPick }: { counts: Partial<Record<Categor
 }
 
 /**
- * A banner for demo-only controls. It is deliberately off-theme (amber stripes, a
- * dashed border) so nobody takes it for part of the product.
+ * Pick a kind from tiles, each with its icon in its colour: what an added
+ * experience, award or certification is.
  */
-export function DemoBanner({ children, action }: { children: ReactNode; action: ReactNode }) {
+export function KindPicker<K extends string>({
+  options,
+  value,
+  onChange,
+  label = 'What kind',
+}: {
+  options: { value: K; label: string; icon: LucideIcon; tone: Tone }[]
+  value: K
+  onChange: (value: K) => void
+  label?: string
+}) {
+  const name = useId()
   return (
-    <div
-      role="note"
-      aria-label="Demo only"
-      className="flex flex-wrap items-center gap-2.5 rounded-xl border-[1.5px] border-dashed border-[#D69A1E] bg-[repeating-linear-gradient(135deg,rgba(245,184,61,.16)_0_12px,rgba(245,184,61,.07)_12px_24px)] px-3.5 py-2.5 text-foreground"
-    >
-      <span className="rounded-md bg-[#F5B83D] px-1.5 py-1 font-mono text-[11px] leading-none font-bold tracking-wider text-[#3A2A00]">
-        DEMO ONLY
-      </span>
-      <span className="min-w-48 flex-1 text-[13px]">{children}</span>
-      {action}
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <label
+          key={o.value}
+          className={cn(
+            'inline-flex cursor-pointer items-center gap-2 rounded-[10px] border bg-card py-1.5 pr-3 pl-1.5 text-[13.5px] font-medium has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
+            value === o.value && 'border-ring bg-accent/40',
+          )}
+        >
+          <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />
+          <KindTile icon={o.icon} tone={o.tone} small />
+          {o.label}
+        </label>
+      ))}
     </div>
-  )
-}
-
-/** The amber button that goes in the demo banner. */
-export function DemoButton({ children, ...props }: React.ComponentProps<'button'>) {
-  return (
-    <button
-      type="button"
-      className="h-9 rounded-[9px] bg-[#F5B83D] px-3.5 text-sm font-semibold text-[#3A2A00] outline-none hover:bg-[#EAAA2A] focus-visible:ring-3 focus-visible:ring-[#D69A1E]/50 disabled:opacity-60"
-      {...props}
-    >
-      {children}
-    </button>
   )
 }
 

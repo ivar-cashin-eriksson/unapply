@@ -1,4 +1,4 @@
-import { Briefcase, GraduationCap, Lightbulb, type LucideIcon } from 'lucide-react'
+import { Backpack, Briefcase, GraduationCap, HandHeart, Lightbulb, type LucideIcon } from 'lucide-react'
 
 import type { ExperienceKind } from '@/lib/types'
 
@@ -23,6 +23,24 @@ export const EXPERIENCE_KINDS: Record<
     line: 'border-l-sky-600/40',
     border: 'border-l-sky-600',
   },
+  student_job: {
+    label: 'Student job',
+    plural: 'Student jobs',
+    icon: Backpack,
+    text: 'text-lime-700 dark:text-lime-400',
+    dot: 'bg-lime-600',
+    line: 'border-l-lime-600/40',
+    border: 'border-l-lime-600',
+  },
+  volunteering: {
+    label: 'Volunteering',
+    plural: 'Volunteering',
+    icon: HandHeart,
+    text: 'text-rose-700 dark:text-rose-400',
+    dot: 'bg-rose-500',
+    line: 'border-l-rose-500/40',
+    border: 'border-l-rose-500',
+  },
   education: {
     label: 'Education',
     plural: 'Education',
@@ -43,8 +61,8 @@ export const EXPERIENCE_KINDS: Record<
   },
 }
 
-/** The kinds in the order they are shown: work, then education, then projects. */
-export const KIND_ORDER: ExperienceKind[] = ['work', 'education', 'project']
+/** The kinds in the order they are shown: work, student jobs, volunteering, education, projects. */
+export const KIND_ORDER: ExperienceKind[] = ['work', 'student_job', 'volunteering', 'education', 'project']
 
 /**
  * Group entries by kind, in `KIND_ORDER`, keeping each entry's index in the list

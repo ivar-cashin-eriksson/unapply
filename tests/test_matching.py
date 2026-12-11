@@ -171,8 +171,8 @@ def test_john_passes_fjord_groceries_hard_filters(john, fjord):
         ("min_years_experience", Outcome.PASS),
     ]
     assert report.passed
-    # Student job 2018-01 to now, without the MSc and BSc: 107 months.
-    assert years_of_experience(john, TODAY) == pytest.approx(107 / 12)
+    # 2019-08 to now, without the student job, the MSc and the BSc: 88 months.
+    assert years_of_experience(john, TODAY) == pytest.approx(88 / 12)
 
 
 def test_a_rubric_without_filters_passes_everyone():
@@ -313,8 +313,11 @@ def test_years_skip_education_projects_and_undated_roles():
             _role(date(2020, 1, 1), date(2020, 12, 1), "Data Analyst (student job)"),
         ]
     )
-    assert years_of_experience(profile, TODAY) == 1.0
-    assert counts_as_work(_role(None, None, "Data Analyst (student job)"))
+    # The only dated role left is a student job, which doesn't count either.
+    assert years_of_experience(profile, TODAY) is None
+    assert not counts_as_work(_role(None, None, "Data Analyst (student job)"))
+    assert not counts_as_work(_role(None, None, "Volunteer coach", "Red Cross"))
+    assert counts_as_work(_role(None, None, "Data Analyst", "Kestrel"))
     assert not counts_as_work(_role(None, None, "PhD in Physics"))
     assert years_of_experience(_profile(), TODAY) is None
 
@@ -341,7 +344,13 @@ def test_experience_kind_tells_work_education_and_projects_apart():
         ExperienceKind.PROJECT
     )
     assert experience_kind(_role(None, None, "Data Analyst (student job)")) == (
-        ExperienceKind.WORK
+        ExperienceKind.STUDENT_JOB
+    )
+    assert experience_kind(_role(None, None, "Student assistant", "DTU")) == (
+        ExperienceKind.STUDENT_JOB
+    )
+    assert experience_kind(_role(None, None, "Volunteer tutor", "Code Club")) == (
+        ExperienceKind.VOLUNTEERING
     )
     assert experience_kind(_role(None, None, "Project Manager")) == ExperienceKind.WORK
 
@@ -977,7 +986,7 @@ def test_match_command_with_the_baseline(db, fjord, capsys):
     out = capsys.readouterr().out
     assert "rubric version 1: 1 candidates, scored by baseline-v1" in out
     assert "#1  john  total 0.76" in out
-    assert "[pass] min_years_experience: 8.9 years of work; job requires 4." in out
+    assert "[pass] min_years_experience: 7.3 years of work; job requires 4." in out
     assert "1.00  must_have w5  Strong Python skills" in out
     assert "No role in their profile shows retail experience." in out
     (stored,) = db.matches(fjord.id)
