@@ -70,9 +70,9 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   // Awards and certifications have their own tab (issue #41).
   await page.getByRole('tab', { name: /Awards and certifications/ }).click()
   await page.getByRole('button', { name: 'Add a certification' }).click()
-  await page.getByLabel('Name').fill('Tableau Desktop Specialist')
-  await page.getByLabel('Issued by').fill('Tableau')
-  await page.getByLabel('Received').fill('2022-09')
+  await page.getByLabel('Name').last().fill('Tableau Desktop Specialist')
+  await page.getByLabel('Issued by').last().fill('Tableau')
+  await page.getByLabel('Received').last().fill('2022-09')
   await shot(page, '04c-candidate-review-awards', { fullPage: false })
   // Notes about John as a person have their own tab, never used to rank (issue #77).
   await page.getByRole('tab', { name: /About you/ }).click()
@@ -105,10 +105,10 @@ test('the John Doe demo: material, review, questions, profile and dashboard', as
   await expect(page.getByLabel('Your profile in numbers')).toContainText(/Years of work\d+(\.\d)? years/)
   await expect(page.getByRole('img', { name: /^Average own level by area: Technology [1-5]/ })).toBeVisible()
   expect(await page.locator('main').textContent()).not.toMatch(ASSESSMENT)
-  // Work, education and projects each have their own timeline (issue #40), and
+  // Each kind of experience (work, student job, volunteering, education, projects) has its own timeline (issue #40), and
   // each experience's dot sits centred on its timeline's line (issue #47).
   const timelines = await page.getByTestId('timeline').all()
-  expect(timelines).toHaveLength(3)
+  expect(timelines).toHaveLength(5)
   for (const timeline of timelines) {
     const line = await timeline.evaluate((ol) => {
       const box = ol.getBoundingClientRect()
