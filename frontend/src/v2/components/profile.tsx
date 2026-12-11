@@ -3,20 +3,13 @@ import { useState } from 'react'
 
 import { cn } from '@/lib/utils'
 import type { Claim, Support } from '@/v2/dummy'
-
-const SUPPORT: Record<Support, { label: string; className: string }> = {
-  strong: { label: 'Well supported', className: 'bg-accent text-accent-foreground' },
-  some: { label: 'Some support', className: 'bg-secondary text-secondary-foreground' },
-  self: { label: 'Your word only', className: 'border text-muted-foreground' },
-}
+import { StatusPill } from '@/v2/components/review'
 
 /** How well a claim is backed by evidence. Not a judgment of the person. */
 export function SupportBadge({ support }: { support: Support }) {
-  const { label, className } = SUPPORT[support]
-  return (
-    <span className={cn('inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium', className)}>{label}</span>
-  )
+  return <StatusPill status={support} />
 }
+
 
 /** A claim in the profile, which opens to show the evidence behind it. */
 export function ClaimItem({ claim }: { claim: Claim }) {

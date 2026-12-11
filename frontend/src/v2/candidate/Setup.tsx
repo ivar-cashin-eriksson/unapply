@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowRight, FileText, Info, LoaderCircle } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { ArrowRight, FileText, Info } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
@@ -8,14 +8,15 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { signIn, useAccount } from '@/lib/account'
 import { api, describeError } from '@/lib/api'
-import type { ExperienceEdit, Questions as QuestionList, ReviewForm, SkillLevel } from '@/lib/types'
+import type { Questions as QuestionList } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { Logo, ThemeToggle } from '@/v2/components/brand'
 import { Panel } from '@/v2/components/layout'
 import { LaterPanel } from '@/v2/components/later'
-import { LevelHelp, LevelMeter } from '@/v2/components/level'
-import { ClaimItem } from '@/v2/components/profile'
 import { Stepper } from '@/v2/components/setup'
+import { ReviewProfile } from '@/v2/candidate/ReviewProfile'
+import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
+import { useAction } from '@/v2/candidate/useAction'
 
 const STEPS = [
   { path: 'account', label: 'Account' },
@@ -52,82 +53,11 @@ export function Setup() {
         <Stepper steps={STEPS.map((s) => s.label)} current={index} />
         {step === 'account' && <Account />}
         {step === 'material' && <Material name={name!} />}
-        {step === 'review' && <Review name={name!} />}
+        {step === 'review' && <ReviewProfile name={name!} back={stepUrl('material')} next={stepUrl('questions')} />}
         {step === 'questions' && <Questions name={name!} />}
       </main>
     </div>
   )
-}
-
-function StepTitle({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-      <p className="text-muted-foreground">{children}</p>
-    </div>
-  )
-}
-
-/** The bar under each step: back, an error if the last action failed, and the way on. */
-function StepFooter({
-  back,
-  error,
-  children,
-}: {
-  back: string
-  error?: string
-  children: ReactNode
-}) {
-  return (
-    <div className="space-y-3 border-t pt-6">
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="flex items-center justify-between">
-        <Button asChild variant="ghost">
-          <Link to={back}>
-            <ArrowLeft aria-hidden /> Back
-          </Link>
-        </Button>
-        <div className="flex gap-2">{children}</div>
-      </div>
-    </div>
-  )
-}
-
-/** A button that shows it is working while `busy`. */
-function ActionButton({ busy, busyLabel, children, ...props }: { busy: boolean; busyLabel: string } & React.ComponentProps<typeof Button>) {
-  return (
-    <Button size="lg" disabled={busy} {...props}>
-      {busy ? (
-        <>
-          <LoaderCircle className="animate-spin" aria-hidden /> {busyLabel}
-        </>
-      ) : (
-        children
-      )}
-    </Button>
-  )
-}
-
-/** Run an action, keeping track of whether it is running and how it failed. */
-function useAction() {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string>()
-  const run = async (action: () => Promise<void>) => {
-    setBusy(true)
-    setError(undefined)
-    try {
-      await action()
-    } catch (e) {
-      setError(describeError(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return { busy, error, run }
 }
 
 function Account() {
@@ -240,111 +170,6 @@ function Material({ name }: { name: string }) {
   )
 }
 
-/** "2021 – 2024", "2022 – now" or "" from an experience's dates. */
-function period(e: ExperienceEdit) {
-  if (!e.start) return ''
-  return `${e.start.slice(0, 4)} – ${e.end ? e.end.slice(0, 4) : 'now'}`
-}
-
-/** Evidence lines are "source: quote". */
-function evidence(lines: string[]) {
-  return lines.map((line) => {
-    const at = line.indexOf(': ')
-    return at < 0 ? { source: 'Evidence', quote: line } : { source: line.slice(0, at), quote: line.slice(at + 2) }
-  })
-}
-
-function Review({ name }: { name: string }) {
-  const navigate = useNavigate()
-  const review = useResource(() => api.review(name), name)
-  const [levels, setLevels] = useState<Record<string, SkillLevel | null>>({})
-  const { busy, error, run } = useAction()
-
-  if (review.error) return <p role="alert" className="text-destructive">{describeError(review.error)}</p>
-  if (!review.data) return <LoadingStep />
-  const form = review.data
-  const level = (skill: string, given: SkillLevel | null) => (skill in levels ? levels[skill] : given)
-  const experiences = form.experiences.filter((e) => e.keep)
-  const skills = form.skills.filter((s) => s.keep)
-
-  const fillJohns = () =>
-    run(async () => {
-      review.set(await api.demoReview(name))
-      setLevels({})
-    })
-
-  const approve = () =>
-    run(async () => {
-      const edited: ReviewForm = {
-        ...form,
-        approve: true,
-        skills: form.skills.map((s) => ({ ...s, level: level(s.name, s.level) })),
-      }
-      await api.saveReview(name, edited)
-      navigate(stepUrl('questions'))
-    })
-
-  return (
-    <div className="space-y-8">
-      <StepTitle title="Is this you?">
-        This is what we built from your material. Open an experience to see the evidence, and set your level in each skill.
-        Employers see nothing until you approve.
-      </StepTitle>
-
-      <Panel className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="flex-1">Demo: fill in the corrections John Doe makes, so his recorded interview fits.</span>
-        <Button variant="outline" onClick={fillJohns} disabled={busy}>
-          Fill in John's review
-        </Button>
-      </Panel>
-
-      {form.headline && <p className="font-heading text-xl">{form.headline}</p>}
-
-      <section className="space-y-4" aria-label="Experience">
-        <h2 className="text-lg font-semibold">Experience</h2>
-        {experiences.map((e) => (
-          <div key={e.id ?? e.title} className="space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="font-medium">
-                {e.title}
-                <span className="font-normal text-muted-foreground">, {e.organisation}</span>
-              </div>
-              <span className="shrink-0 text-sm text-muted-foreground">{period(e)}</span>
-            </div>
-            <ul>
-              <ClaimItem claim={{ text: e.summary || e.title, evidence: evidence(e.evidence) }} />
-            </ul>
-          </div>
-        ))}
-      </section>
-
-      <section className="space-y-3" aria-label="Skills">
-        <h2 className="flex items-center gap-1 text-lg font-semibold">
-          Your skills <LevelHelp />
-        </h2>
-        <Panel className="divide-y p-0">
-          {skills.map((s) => (
-            <div key={s.name} className="flex items-center justify-between gap-4 px-5 py-2.5">
-              <span className="text-sm font-medium">{s.name}</span>
-              <LevelMeter
-                self={level(s.name, s.level)}
-                label={s.name}
-                onChange={(l) => setLevels({ ...levels, [s.name]: l })}
-              />
-            </div>
-          ))}
-        </Panel>
-      </section>
-
-      <StepFooter back={stepUrl('material')} error={error}>
-        <ActionButton onClick={approve} busy={busy} busyLabel="Saving">
-          Approve profile <ArrowRight aria-hidden />
-        </ActionButton>
-      </StepFooter>
-    </div>
-  )
-}
-
 /** Questions being loaded, by candidate, so loading twice at once prepares them once. */
 const loadingQuestions = new Map<string, Promise<QuestionList>>()
 
@@ -430,14 +255,6 @@ function Questions({ name }: { name: string }) {
           Finish <ArrowRight aria-hidden />
         </ActionButton>
       </StepFooter>
-    </div>
-  )
-}
-
-function LoadingStep({ label = 'Loading' }: { label?: string }) {
-  return (
-    <div className="flex items-center gap-2 py-10 text-muted-foreground" role="status">
-      <LoaderCircle className="size-5 animate-spin" aria-hidden /> {label}
     </div>
   )
 }

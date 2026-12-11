@@ -141,6 +141,8 @@ export interface ExperienceEdit {
   summary: string
   /** "source: quote" lines; shown only. */
   evidence: string[]
+  /** The profile's skills it shows, by name; shown only. Missing on one the candidate adds. */
+  skills?: string[]
   /** Work, education or a project; the candidate can change it. Only work counts as experience. */
   kind: ExperienceKind
   /** What the role shows they have done, such as "people management". */

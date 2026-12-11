@@ -525,6 +525,10 @@ def test_john_doe_demo_journey(client, fake):
     assert all(set(p) <= names - {n} for n, p in parents.items())
     assert parents["python"] == []
     assert any(parents.values())
+    # Each experience names the profile's skills it shows, by their names here.
+    shown = {x["title"]: x["skills"] for x in review["experiences"]}
+    assert "lightgbm" in shown["Senior Data Scientist"]
+    assert all(set(s) <= names for s in shown.values())
     assert_no_assessment(review)
 
     john = ok(client.get(f"/candidates/{name}/demo/review"))
