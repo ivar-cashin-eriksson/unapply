@@ -11,6 +11,7 @@ import { Logo, ThemeToggle } from '@/v2/components/brand'
 import { Panel } from '@/v2/components/layout'
 import { DemoBanner, LaterPanel } from '@/v2/components/later'
 import { Stepper } from '@/v2/components/setup'
+import { Preferences } from '@/v2/candidate/Preferences'
 import { ReviewProfile } from '@/v2/candidate/ReviewProfile'
 import { ActionButton, StepFooter, StepTitle } from '@/v2/candidate/steps'
 import { useAction } from '@/v2/candidate/useAction'
@@ -19,6 +20,7 @@ const STEPS = [
   { path: 'account', label: 'Account' },
   { path: 'material', label: 'Material' },
   { path: 'review', label: 'Review profile' },
+  { path: 'preferences', label: 'Preferences' },
 ] as const
 
 type StepPath = (typeof STEPS)[number]['path']
@@ -26,8 +28,8 @@ type StepPath = (typeof STEPS)[number]['path']
 const stepUrl = (path: StepPath) => `/v2/candidate/setup/${path}`
 
 /**
- * Creating an account, once: register, see the material, approve the profile. Then
- * Home, which asks the questions about gaps in the profile. Every step works on the real candidate in the database. For now every
+ * Creating an account, once: register, see the material, approve the profile, say what
+ * you're looking for. Then Home, which asks the questions about gaps in the profile. Every step works on the real candidate in the database. For now every
  * candidate is a John Doe demo: John's material, and recorded answers instead of
  * paid model calls.
  */
@@ -51,7 +53,8 @@ export function Setup() {
         <Stepper steps={STEPS.map((s) => s.label)} current={index} />
         {step === 'account' && <Account />}
         {step === 'material' && <Material name={name!} />}
-        {step === 'review' && <ReviewProfile name={name!} back={stepUrl('material')} next="/v2/candidate" />}
+        {step === 'review' && <ReviewProfile name={name!} back={stepUrl('material')} next={stepUrl('preferences')} />}
+        {step === 'preferences' && <Preferences name={name!} back={stepUrl('review')} next="/v2/candidate" />}
       </main>
     </div>
   )

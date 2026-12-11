@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { signIn } from '@/lib/account'
@@ -50,6 +50,43 @@ describe('registering (/v2/candidate/setup)', () => {
     vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [] }))
     vi.spyOn(api, 'prepareQuestions').mockResolvedValue(questions({ waiting: [], answered: [] }))
     const { location } = renderApp('/v2/candidate/setup/questions')
+    await waitFor(() => expect(location()).toBe('/v2/candidate'))
+  })
+})
+
+describe('saying what you are looking for (/v2/candidate/setup/preferences)', () => {
+  it('starts from what the material says, and saves the changes on finishing', async () => {
+    signIn('candidate', 'alex')
+    vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
+    vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [] }))
+    const { user, location } = renderApp('/v2/candidate/setup/preferences')
+    expect(await screen.findByText(/We filled in what your material says/)).toBeInTheDocument()
+    const where = screen.getByRole('list', { name: 'Locations: added' })
+    expect(within(where).getByText('Copenhagen')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Hybrid' })).toBeChecked()
+
+    await user.type(screen.getByRole('textbox', { name: 'Locations' }), 'Aarhus{Enter}')
+    await user.click(screen.getByRole('checkbox', { name: 'Remote' }))
+    await user.type(screen.getByRole('textbox', { name: 'Lowest yearly salary' }), '650000')
+    expect(screen.getByRole('textbox', { name: 'Lowest yearly salary' })).toHaveValue('650,000')
+    await user.click(screen.getByRole('button', { name: 'Remove EU' }))
+    await user.type(screen.getByRole('textbox', { name: 'Work permits' }), 'dk{Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'Dealbreakers' }), 'No on-call, ever{Enter}')
+    await user.click(screen.getByRole('button', { name: /finish/i }))
+
+    expect(save).toHaveBeenCalledWith('alex', {
+      ...reviewForm(),
+      approve: true,
+      preferences: {
+        locations: ['Copenhagen', 'Aarhus'],
+        work_modes: ['hybrid', 'remote'],
+        salary_min: 650000,
+        salary_currency: 'DKK',
+        work_permits: ['DK'],
+        dealbreakers: ['No on-call, ever'],
+      },
+    })
     await waitFor(() => expect(location()).toBe('/v2/candidate'))
   })
 })

@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, Briefcase, Inbox, Info, Plus } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Bell, Briefcase, Building2, House, Inbox, Info, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -20,6 +20,7 @@ import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/component
 import { DemoBanner, DemoButton, LaterBadge, LaterPanel } from '@/v2/components/later'
 import { LevelHelp, LevelMeter, LevelScale, type Level, type LevelSize } from '@/v2/components/level'
 import { ClaimItem, SupportBadge } from '@/v2/components/profile'
+import { ChipInput, ToggleTiles } from '@/v2/components/choices'
 import { DateField } from '@/v2/components/date'
 import { ACHIEVEMENT_KINDS, EXPERIENCE_KINDS } from '@/v2/components/kinds'
 import {
@@ -349,6 +350,9 @@ export function Gallery() {
           <Item name="KindPicker">
             <GalleryKindPickers />
           </Item>
+          <Item name="ToggleTiles, ChipInput">
+            <GalleryChoices />
+          </Item>
           <Item name="DateField">
             <GalleryDates />
           </Item>
@@ -434,7 +438,7 @@ export function Gallery() {
             </div>
           </Item>
           <Item name="Stepper">
-            <Stepper steps={['Account', 'Material', 'Review profile']} current={2} />
+            <Stepper steps={['Account', 'Material', 'Review profile', 'Preferences']} current={2} />
           </Item>
           <Item name="DropZone">
             <DropZone onAdd={() => undefined} />
@@ -467,6 +471,27 @@ function GalleryKindPickers() {
         value={achievement}
         onChange={setAchievement}
       />
+    </div>
+  )
+}
+
+/** Choosing several: tiles for a few fixed options, chips for the candidate's own words. */
+function GalleryChoices() {
+  const [modes, setModes] = useState<('onsite' | 'hybrid' | 'remote')[]>(['hybrid'])
+  const [places, setPlaces] = useState(['Copenhagen', 'Aarhus'])
+  return (
+    <div className="max-w-xl space-y-3">
+      <ToggleTiles
+        label="Work modes"
+        value={modes}
+        onChange={setModes}
+        options={[
+          { value: 'onsite', label: 'On site', icon: Building2, tone: 'chart-1' },
+          { value: 'hybrid', label: 'Hybrid', icon: ArrowLeftRight, tone: 'chart-2' },
+          { value: 'remote', label: 'Remote', icon: House, tone: 'chart-4' },
+        ]}
+      />
+      <ChipInput label="Locations" value={places} onChange={setPlaces} placeholder="Copenhagen, Aarhus" />
     </div>
   )
 }
