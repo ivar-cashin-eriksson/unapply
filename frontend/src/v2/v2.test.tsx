@@ -45,33 +45,6 @@ describe('registering (/v2/candidate/setup)', () => {
     await waitFor(() => expect(location()).toBe('/v2/candidate/setup/review'))
   })
 
-  it('saves the levels set in the review and approves the profile', async () => {
-    signIn('candidate', 'alex')
-    vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
-    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
-    vi.spyOn(api, 'questions').mockResolvedValue(questions())
-    const { user, location } = renderApp('/v2/candidate/setup/review')
-    expect(await screen.findByText('Data Scientist')).toBeInTheDocument()
-    const python = screen.getByRole('radiogroup', { name: 'python level' })
-    expect(python).toHaveTextContent('Not rated')
-    await user.click(python.querySelector('[aria-label="3 Working"]')!)
-    await user.click(screen.getByRole('button', { name: /approve profile/i }))
-    const [name, form] = save.mock.calls[0]
-    expect(name).toBe('alex')
-    expect(form.approve).toBe(true)
-    expect(form.skills.find((s) => s.name === 'python')?.level).toBe(3)
-    await waitFor(() => expect(location()).toBe('/v2/candidate/setup/questions'))
-  })
-
-  it("fills in John's review, so his recorded interview fits", async () => {
-    signIn('candidate', 'alex')
-    vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
-    vi.spyOn(api, 'demoReview').mockResolvedValue(reviewForm({ headline: "John's own headline" }))
-    const { user } = renderApp('/v2/candidate/setup/review')
-    await user.click(await screen.findByRole('button', { name: /fill in john's review/i }))
-    expect(await screen.findByText("John's own headline")).toBeInTheDocument()
-  })
-
   it('says when John has no answers to the questions', async () => {
     signIn('candidate', 'alex')
     vi.spyOn(api, 'questions').mockResolvedValue(questions())

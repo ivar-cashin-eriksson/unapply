@@ -620,7 +620,7 @@ def review_sheet(profile: Profile, form: ReviewForm) -> str:
         **form.model_dump(
             mode="json",
             exclude={
-                "experiences": {"__all__": {"evidence"}},
+                "experiences": {"__all__": {"evidence", "skills"}},
                 "skills": {"__all__": {"evidence", "parents"}},
                 "achievements": {"__all__": {"evidence"}},
                 "personal_notes": {"__all__": {"evidence"}},
@@ -681,6 +681,11 @@ def _form(profile: Profile, sheet: dict) -> ReviewForm:
                 evidence=forms.evidence_lines(
                     profile, experiences[x["id"]].evidence_ids
                 ),
+                skills=[
+                    by_canonical[c]
+                    for s in experiences[x["id"]].skills
+                    if (c := taxonomy.canonical(s)) in by_canonical
+                ],
                 kind=experience_kind(experiences[x["id"]]),
                 track_record=x.get("track_record") or [],
             )

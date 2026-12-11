@@ -332,6 +332,9 @@ class ExperienceEdit(BaseModel):
     evidence : list of str
         The quotes behind it, as "source: quote" lines. Shown only; ignored when
         the form is sent back.
+    skills : list of str
+        The profile's skills this experience shows, by their names in the form.
+        Shown only; ignored when the form is sent back.
     kind : ExperienceKind or None
         Work, education or a personal project. The form is sent with each entry's
         kind (see `experience_kind`), and what comes back is stored. None leaves
@@ -352,6 +355,7 @@ class ExperienceEdit(BaseModel):
     end: str | None = None
     summary: str = ""
     evidence: list[str] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
     kind: ExperienceKind | None = None
     track_record: list[str] | None = None
     documents: list[str] = Field(default_factory=list)

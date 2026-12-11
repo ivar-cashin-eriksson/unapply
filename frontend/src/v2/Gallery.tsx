@@ -1,4 +1,4 @@
-import { Bell, Inbox, Info, Plus } from 'lucide-react'
+import { Bell, Briefcase, Inbox, Info, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -20,7 +20,24 @@ import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/component
 import { LaterBadge, LaterPanel } from '@/v2/components/later'
 import { LevelHelp, LevelMeter, LevelScale, type Level, type LevelSize } from '@/v2/components/level'
 import { ClaimItem, SupportBadge } from '@/v2/components/profile'
+import { EXPERIENCE_KINDS } from '@/v2/components/kinds'
+import {
+  AddButton,
+  CategoryBar,
+  CategoryDot,
+  DemoBanner,
+  DemoButton,
+  FoldRow,
+  GlanceTile,
+  KindTile,
+  QuoteList,
+  RemovedRow,
+  SectionHead,
+  StatusPill,
+  type Status,
+} from '@/v2/components/review'
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
+import { Timeline } from '@/v2/components/timeline'
 import { EXPERIENCES, JOBS, MESSAGES } from '@/v2/dummy'
 import { STAGES } from '@/v2/journey'
 
@@ -29,7 +46,7 @@ const COLOURS = [
   'accent', 'accent-foreground', 'destructive', 'border', 'ring', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5',
 ]
 
-const GROUPS = ['Theme', 'Primitives', 'Layout', 'Jobs', 'Profile', 'Activity', 'Setup'] as const
+const GROUPS = ['Theme', 'Primitives', 'Layout', 'Jobs', 'Profile', 'Review', 'Activity', 'Setup'] as const
 
 /** Every component in one place, in light and dark, to keep them looking the same everywhere. */
 export function Gallery() {
@@ -309,6 +326,75 @@ export function Gallery() {
           </Item>
         </Group>
 
+        <Group id="review" title="Review" source="src/v2/components/review.tsx, timeline.tsx">
+          <Item name="StatusPill">
+            <div className="flex flex-wrap gap-2">
+              {(['strong', 'some', 'self', 'thin', 'added', 'checked', 'done'] as Status[]).map((s) => (
+                <StatusPill key={s} status={s} />
+              ))}
+              <StatusPill status="todo" count={3} />
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Support counts quotes from the material, never a level. Hover or focus a pill to see what it means.
+            </p>
+          </Item>
+          <Item name="KindTile, CategoryDot">
+            <div className="flex items-center gap-2">
+              {Object.values(EXPERIENCE_KINDS).map((k) => (
+                <KindTile key={k.label} icon={k.icon} tone={k.tone} />
+              ))}
+              <KindTile tone="chart-4" />
+              <KindTile icon={Briefcase} tone="chart-2" small />
+              <CategoryDot category="technology" />
+              <CategoryDot category="method" />
+              <CategoryDot category={null} />
+            </div>
+          </Item>
+          <Item name="SectionHead, FoldRow, RemovedRow, AddButton">
+            <GalleryFoldList />
+          </Item>
+          <Item name="QuoteList">
+            <QuoteList
+              quotes={[
+                { source: 'cv', quote: 'Built a LightGBM demand forecasting model for 4,000 products' },
+                { source: 'notes', quote: 'Mentors two junior data scientists' },
+              ]}
+            />
+          </Item>
+          <Item name="GlanceTile">
+            <div className="grid max-w-xl grid-cols-[repeat(auto-fit,minmax(118px,1fr))] gap-2">
+              <GlanceTile icon={Briefcase} value="6 yrs" label="work experience" />
+              <GlanceTile icon={Bell} value={30} label="skills" hint="4 to rate" />
+            </div>
+          </Item>
+          <Item name="CategoryBar">
+            <div className="max-w-xl">
+              <CategoryBar counts={{ technology: 14, method: 8, domain: 4, soft_skill: 2, language: 3 }} />
+            </div>
+          </Item>
+          <Item name="Timeline">
+            <div className="max-w-2xl">
+              <Timeline
+                now={2026.9}
+                bars={[
+                  { key: 'a', kind: 'work', label: 'Senior Data Scientist', description: 'Senior Data Scientist · 2022 – now', from: 2022, to: 2026.9 },
+                  { key: 'b', kind: 'work', label: 'Data Scientist', description: 'Data Scientist · 2019 – 2022', from: 2019, to: 2022 },
+                  { key: 'c', kind: 'work', label: 'Data Analyst', description: 'Data Analyst · 2018 – 2019', from: 2018, to: 2019.6 },
+                  { key: 'd', kind: 'education', label: 'MSc', description: 'MSc · 2017 – 2019', from: 2017, to: 2019.5 },
+                  { key: 'e', kind: 'education', label: 'BSc', description: 'BSc · 2014 – 2017', from: 2014, to: 2017.5 },
+                ]}
+                markers={[{ key: 'f', kind: 'award', year: 2021, description: 'Kaggle top 5% · 2021' }]}
+                undated={[{ key: 'g', kind: 'project', label: 'Bike-share app' }]}
+              />
+            </div>
+          </Item>
+          <Item name="DemoBanner">
+            <DemoBanner action={<DemoButton>Fill in John's review</DemoButton>}>
+              Not part of the real page: a control for the demo only.
+            </DemoBanner>
+          </Item>
+        </Group>
+
         <Group id="setup" title="Setup" source="src/v2/components/setup.tsx">
           <Item name="Stepper">
             <Stepper steps={['Account', 'Material', 'Review profile', 'Questions']} current={2} />
@@ -324,6 +410,45 @@ export function Gallery() {
           </Item>
         </Group>
       </main>
+    </div>
+  )
+}
+
+/** A small working list of fold rows, as the review uses them. */
+function GalleryFoldList() {
+  const [open, setOpen] = useState(false)
+  const [removed, setRemoved] = useState(false)
+  const work = EXPERIENCE_KINDS.work
+  return (
+    <div className="max-w-2xl">
+      <SectionHead icon={Briefcase} title="Experience" count={2} allOpen={open} onToggleAll={() => setOpen(!open)} />
+      <ul className="border-b">
+        <FoldRow
+          tile={<KindTile icon={work.icon} tone={work.tone} />}
+          title="Senior Data Scientist"
+          subtitle="Nordlys Retail A/S · 2022 – now · 4 yr 11 mo"
+          meta="12 skills"
+          status={<StatusPill status="thin" />}
+          open={open}
+          onToggle={() => setOpen(!open)}
+        >
+          <p className="text-sm">What opens: a summary, the skills, the quotes and the actions.</p>
+        </FoldRow>
+        {removed ? (
+          <RemovedRow tile={<KindTile icon={work.icon} tone={work.tone} small />} title="Data Analyst" onRestore={() => setRemoved(false)} />
+        ) : (
+          <FoldRow
+            tile={<KindTile icon={work.icon} tone={work.tone} />}
+            title="Data Analyst"
+            subtitle="Click to remove it"
+            open={false}
+            onToggle={() => setRemoved(true)}
+          />
+        )}
+      </ul>
+      <div className="mt-2">
+        <AddButton onClick={() => undefined}>Add an experience, degree or project</AddButton>
+      </div>
     </div>
   )
 }

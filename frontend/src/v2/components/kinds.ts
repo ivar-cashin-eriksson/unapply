@@ -1,0 +1,146 @@
+import {
+  Award,
+  BadgeCheck,
+  Briefcase,
+  GraduationCap,
+  Heart,
+  House,
+  MessageCircle,
+  User,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
+
+import { CATEGORIES } from '@/lib/format'
+import type { AchievementKind, ExperienceKind, PersonalKind, SkillCategory } from '@/lib/types'
+
+/*
+ * What each kind of profile item looks like: its name, icon and colour. Colours are
+ * the theme's chart colours (theme.css), so a new theme recolours them.
+ */
+
+export type Tone = 'chart-1' | 'chart-2' | 'chart-3' | 'chart-4' | 'chart-5' | 'muted'
+
+/** Tailwind classes per tone, written out in full so Tailwind finds them. */
+export const TONE: Record<Tone, { tile: string; dot: string; bar: string; barActive: string; text: string }> = {
+  'chart-1': { tile: 'bg-chart-1/15 text-chart-1', dot: 'bg-chart-1', bar: 'bg-chart-1/30', barActive: 'bg-chart-1/55 ring-2 ring-chart-1', text: 'text-chart-1' },
+  'chart-2': { tile: 'bg-chart-2/15 text-chart-2', dot: 'bg-chart-2', bar: 'bg-chart-2/30', barActive: 'bg-chart-2/55 ring-2 ring-chart-2', text: 'text-chart-2' },
+  'chart-3': { tile: 'bg-chart-3/15 text-chart-3', dot: 'bg-chart-3', bar: 'bg-chart-3/30', barActive: 'bg-chart-3/55 ring-2 ring-chart-3', text: 'text-chart-3' },
+  'chart-4': { tile: 'bg-chart-4/15 text-chart-4', dot: 'bg-chart-4', bar: 'bg-chart-4/30', barActive: 'bg-chart-4/55 ring-2 ring-chart-4', text: 'text-chart-4' },
+  'chart-5': { tile: 'bg-chart-5/15 text-chart-5', dot: 'bg-chart-5', bar: 'bg-chart-5/30', barActive: 'bg-chart-5/55 ring-2 ring-chart-5', text: 'text-chart-5' },
+  muted: { tile: 'bg-muted-foreground/15 text-muted-foreground', dot: 'bg-muted-foreground', bar: 'bg-muted-foreground/30', barActive: 'bg-muted-foreground/55 ring-2 ring-muted-foreground', text: 'text-muted-foreground' },
+}
+
+export interface Look {
+  label: string
+  icon: LucideIcon
+  tone: Tone
+}
+
+export const EXPERIENCE_KINDS: Record<ExperienceKind, Look & { lane: string }> = {
+  work: { label: 'Work', lane: 'Work', icon: Briefcase, tone: 'chart-2' },
+  education: { label: 'Education', lane: 'Education', icon: GraduationCap, tone: 'chart-5' },
+  project: { label: 'Project', lane: 'Projects', icon: Wrench, tone: 'chart-3' },
+}
+
+export const ACHIEVEMENT_KINDS: Record<AchievementKind, Look> = {
+  award: { label: 'Award', icon: Award, tone: 'chart-1' },
+  certification: { label: 'Certification', icon: BadgeCheck, tone: 'chart-4' },
+}
+
+export const NOTE_KINDS: Record<PersonalKind, Look> = {
+  trait: { label: 'About me', icon: User, tone: 'chart-2' },
+  interest: { label: 'Interests', icon: Heart, tone: 'chart-3' },
+  family: { label: 'Family and life', icon: House, tone: 'chart-5' },
+  other: { label: 'Other', icon: MessageCircle, tone: 'muted' },
+}
+
+export type CategoryKey = SkillCategory | 'other'
+
+const CATEGORY_TONE: Record<CategoryKey, Tone> = {
+  technology: 'chart-2',
+  method: 'chart-5',
+  domain: 'chart-3',
+  soft_skill: 'chart-4',
+  language: 'chart-1',
+  certification: 'chart-4',
+  other: 'muted',
+}
+
+/** Skill categories in the order they are listed, "Other" last. */
+export const SKILL_CATEGORIES: { key: CategoryKey; label: string; tone: Tone }[] = [
+  ...CATEGORIES.map((c) => ({ key: c.value as CategoryKey, label: c.label, tone: CATEGORY_TONE[c.value] })),
+  { key: 'other', label: 'Other', tone: 'muted' },
+]
+
+export const categoryTone = (category: SkillCategory | null | undefined): Tone => CATEGORY_TONE[category ?? 'other']
+
+/* Dates: experiences give "YYYY" or "YYYY-MM"; timelines count in fractional years. */
+
+/** The start of a "YYYY" or "YYYY-MM" date, in years; null if there is none. */
+export function yearOf(date: string | null | undefined): number | null {
+  const m = date ? /^(\d{4})(?:-(\d{2}))?/.exec(date) : null
+  if (!m) return null
+  return Number(m[1]) + (m[2] ? (Number(m[2]) - 1) / 12 : 0)
+}
+
+/** Now, in fractional years. */
+export const nowInYears = (today = new Date()) => today.getFullYear() + today.getMonth() / 12
+
+/**
+ * When an experience ran, in fractional years, or null if it has no start. An end
+ * known only to the year counts the whole year; no end means it runs until now.
+ */
+export function yearSpan(start: string | null, end: string | null, now = nowInYears()): [number, number] | null {
+  const from = yearOf(start)
+  if (from === null) return null
+  const until = yearOf(end)
+  if (until === null) return [from, Math.max(from, now)]
+  return [from, until + (end && end.length > 4 ? 1 / 12 : 1)]
+}
+
+/** "2019 – 2022", "2022 – now", or "" without a start. */
+export function period(start: string | null, end: string | null): string {
+  if (!start) return ''
+  return `${start.slice(0, 4)} – ${end ? end.slice(0, 4) : 'now'}`
+}
+
+/** "3 yr 2 mo", "8 mo", or "" without a start. */
+export function duration(start: string | null, end: string | null, now = nowInYears()): string {
+  const span = yearSpan(start, end, now)
+  if (!span) return ''
+  const months = Math.round((span[1] - span[0]) * 12)
+  if (months < 12) return `${months} mo`
+  return `${Math.floor(months / 12)} yr${months % 12 ? ` ${months % 12} mo` : ''}`
+}
+
+/** Years covered by the spans, counting overlapping time once. */
+export function coveredYears(spans: [number, number][]): number {
+  let total = 0
+  let reached = -Infinity
+  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const start = Math.max(from, reached)
+    if (to > start) total += to - start
+    reached = Math.max(reached, to)
+  }
+  return total
+}
+
+/* Evidence: "source: quote" lines. */
+
+export interface Quote {
+  source: string
+  quote: string
+}
+
+export function quotes(lines: string[]): Quote[] {
+  return lines.map((line) => {
+    const at = line.indexOf(': ')
+    return at < 0 ? { source: 'Evidence', quote: line } : { source: line.slice(0, at), quote: line.slice(at + 2) }
+  })
+}
+
+/** How much of the candidate's material backs a claim: counts quotes, nothing else. */
+export type Support = 'strong' | 'some' | 'self'
+
+export const supportOf = (quoteCount: number): Support => (quoteCount >= 2 ? 'strong' : quoteCount === 1 ? 'some' : 'self')
