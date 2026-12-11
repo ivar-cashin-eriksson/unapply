@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { signIn } from '@/lib/account'
 import { api, ApiError } from '@/lib/api'
-import { board, candidate, connection, DAIRY, fit, listing, questions, reviewForm } from '@/test/fixtures'
+import type { Connection, Fit } from '@/lib/types'
+import { board, candidate, connection, dashboard, DAIRY, fit, listing, profile, progressed, questions, reviewForm } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 
 describe('registering (/v2/candidate/setup)', () => {
@@ -148,9 +149,88 @@ describe('connecting to jobs that fit (/v2/candidate/setup/jobs)', () => {
   })
 })
 
+/** Everything Home loads, faked; by default one job connected and nothing else yet. */
+function home({ connections = [connection()], fits = [fit(), fit({ job: DAIRY.name, band: 'good' })], demo = false }: { connections?: Connection[]; fits?: Fit[]; demo?: boolean } = {}) {
+  signIn('candidate', 'alex')
+  vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ name: 'alex', has_profile: true, approved: true, demo }))
+  vi.spyOn(api, 'connections').mockResolvedValue(connections)
+  vi.spyOn(api, 'invitations').mockResolvedValue([])
+  vi.spyOn(api, 'board').mockResolvedValue(board())
+  vi.spyOn(api, 'fits').mockResolvedValue(fits)
+  vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+  vi.spyOn(api, 'dashboard').mockResolvedValue(dashboard())
+  vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [{ id: 1, skill: 'sql', text: 'A query?', answer: 'Yes.', category: 'technology', level: 4 }] }))
+}
+
+describe('Home (/v2/candidate)', () => {
+  it("shows what's waiting, what's new and the jobs by stage", async () => {
+    home({ connections: [progressed('requested', { connected_at: '2026-11-27T10:00:00' })] })
+    renderApp('/v2/candidate')
+    expect(await screen.findByRole('heading', { name: 'Your turn' })).toBeInTheDocument()
+    expect(screen.getByText('Fjord Grocery ApS asked you to apply')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Apply' })).toHaveAttribute('href', '/v2/candidate/jobs/board-fjord-grocery')
+    expect(screen.getByText('Fjord Grocery ApS revealed you for Senior Data Scientist, Pricing and Forecasting')).toBeInTheDocument()
+    const stages = screen.getByRole('list', { name: 'Your jobs by stage' })
+    expect(stages).toHaveTextContent('1Connected1Revealed1Asked to apply0Applied')
+  })
+
+  it('has no "Your turn" while nothing is waiting', async () => {
+    home()
+    renderApp('/v2/candidate')
+    expect(await screen.findByRole('heading', { name: "What's new" })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Your turn' })).not.toBeInTheDocument()
+  })
+
+  it('celebrates a good place as news, never with a number, and stays quiet about the rest', async () => {
+    home({
+      connections: [connection(), connection({ job: DAIRY.name, listing: DAIRY })],
+      fits: [
+        fit({ connected: true, place: { rank: 2, of: 30, ranked_at: '2026-11-28T09:00:00' } }),
+        fit({ job: DAIRY.name, connected: true, place: { rank: 7, of: 9, ranked_at: '2026-11-28T09:00:00' } }),
+      ],
+    })
+    renderApp('/v2/candidate')
+    expect(await screen.findByText("You're in the top 3 for Senior Data Scientist, Pricing and Forecasting at Fjord Grocery ApS!")).toBeInTheDocument()
+    expect(screen.queryByText(/Junior Data Scientist at Smørblomst Mejeri!/)).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/#\d|of 30|of 9/)
+  })
+
+  it('offers new jobs that fit, to connect to in one click', async () => {
+    home()
+    const connect = vi.spyOn(api, 'connect').mockResolvedValue(connection({ job: DAIRY.name }))
+    const { user } = renderApp('/v2/candidate')
+    const fresh = await screen.findByRole('list', { name: 'New jobs that fit' })
+    expect(within(fresh).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Junior Data Scientist'])
+    await user.click(within(fresh).getByRole('button', { name: /^Connect to Junior Data Scientist/ }))
+    expect(connect).toHaveBeenCalledWith('alex', DAIRY.name)
+    expect(within(fresh).getByRole('button', { name: /^Withdraw from Junior Data Scientist/ })).toBeInTheDocument()
+  })
+
+  it('suggests rating skills and the skills jobs ask for', async () => {
+    home()
+    renderApp('/v2/candidate')
+    expect(await screen.findByText('Rate 1 more skill')).toBeInTheDocument()
+    expect(screen.getByText('databricks')).toBeInTheDocument()
+  })
+
+  it('plays the employers in the demo: ranks, then reveals and asks the best placed to apply', async () => {
+    home({ demo: true })
+    const match = vi.spyOn(api, 'match').mockResolvedValue(undefined as never)
+    vi.spyOn(api, 'profile').mockResolvedValue(profile())
+    const reveal = vi.spyOn(api, 'reveal').mockResolvedValue(undefined as never)
+    const ask = vi.spyOn(api, 'requestApplication').mockResolvedValue(undefined as never)
+    const { user } = renderApp('/v2/candidate')
+    vi.spyOn(api, 'fits').mockResolvedValue([fit({ connected: true, place: { rank: 1, of: 13, ranked_at: '2026-11-28T09:00:00' } })])
+    await user.click(await screen.findByRole('button', { name: 'Play the employers' }))
+    await waitFor(() => expect(ask).toHaveBeenCalledWith('board-fjord-grocery', 'profile-1'))
+    expect(match).toHaveBeenCalledWith('board-fjord-grocery', 'baseline')
+    expect(reveal).toHaveBeenCalledWith('board-fjord-grocery', 'profile-1')
+  })
+})
+
 describe('questions on Home (/v2/candidate)', () => {
   it('says when John has no answers to the questions', async () => {
-    signIn('candidate', 'alex')
+    home()
     vi.spyOn(api, 'questions').mockResolvedValue(questions())
     vi.spyOn(api, 'demoAnswers').mockResolvedValue({ answers: {} })
     const { user } = renderApp('/v2/candidate')
@@ -159,7 +239,7 @@ describe('questions on Home (/v2/candidate)', () => {
   })
 
   it("prepares questions, answers them with John's answers and sends them", async () => {
-    signIn('candidate', 'alex')
+    home()
     const asked = vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [] }))
     vi.spyOn(api, 'prepareQuestions').mockResolvedValue(questions())
     vi.spyOn(api, 'demoAnswers').mockResolvedValue({ answers: { sql: 'A window function.', spark: 'On 2 TB.' } })
@@ -174,8 +254,18 @@ describe('questions on Home (/v2/candidate)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('your answers are in your profile')
   })
 
+  it('shows the first two questions, and the rest on request', async () => {
+    home()
+    const three = questions()
+    three.waiting.push({ ...three.waiting[0], skill: 'dbt', text: 'Which dbt models did you write?' })
+    vi.spyOn(api, 'questions').mockResolvedValue(three)
+    const { user } = renderApp('/v2/candidate')
+    await user.click(await screen.findByRole('button', { name: 'Show 1 more question' }))
+    expect(screen.getByLabelText('Which dbt models did you write?')).toBeInTheDocument()
+  })
+
   it('shows nothing once no questions are waiting', async () => {
-    signIn('candidate', 'alex')
+    home()
     vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [{ id: 1, skill: 'sql', text: 'A query?', answer: 'A window function.', category: 'technology', level: 4 }] }))
     renderApp('/v2/candidate')
     expect(await screen.findByRole('heading', { name: 'Hi alex' })).toBeInTheDocument()
@@ -187,7 +277,7 @@ describe('questions on Home (/v2/candidate)', () => {
 describe('signing in (/v2/sign-in)', () => {
   it('signs in by email and goes Home once set up', async () => {
     vi.spyOn(api, 'signInCandidate').mockResolvedValue({ name: 'alex' })
-    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ name: 'alex', has_profile: true, approved: true }))
+    home()
     vi.spyOn(api, 'connections').mockResolvedValue([connection()])
     const { user, location } = renderApp('/v2/sign-in')
     await user.type(await screen.findByLabelText('Email'), 'alex@example.com')
@@ -231,14 +321,6 @@ describe('signing in (/v2/sign-in)', () => {
 })
 
 describe('the everyday app (made-up data for now)', () => {
-  it('shows the jobs waiting for the candidate on Home', async () => {
-    signIn('candidate', 'alex')
-    renderApp('/v2/candidate')
-    expect(await screen.findByRole('link', { name: /reply/i })).toHaveAttribute('href', '/v2/candidate/jobs/northwind-analytics-engineer')
-    expect(screen.getByRole('link', { name: /write it/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /prepare/i })).toBeInTheDocument()
-  })
-
   it('lets a candidate opt in to a job from Find jobs', async () => {
     signIn('candidate', 'alex')
     const { user } = renderApp('/v2/candidate/jobs?tab=find')
