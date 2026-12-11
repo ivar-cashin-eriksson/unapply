@@ -45,27 +45,48 @@ describe('registering (/v2/candidate/setup)', () => {
     await waitFor(() => expect(location()).toBe('/v2/candidate/setup/review'))
   })
 
+  it('has three steps, and sends the old questions step to Home', async () => {
+    signIn('candidate', 'alex')
+    vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [] }))
+    vi.spyOn(api, 'prepareQuestions').mockResolvedValue(questions({ waiting: [], answered: [] }))
+    const { location } = renderApp('/v2/candidate/setup/questions')
+    await waitFor(() => expect(location()).toBe('/v2/candidate'))
+  })
+})
+
+describe('questions on Home (/v2/candidate)', () => {
   it('says when John has no answers to the questions', async () => {
     signIn('candidate', 'alex')
     vi.spyOn(api, 'questions').mockResolvedValue(questions())
     vi.spyOn(api, 'demoAnswers').mockResolvedValue({ answers: {} })
-    const { user } = renderApp('/v2/candidate/setup/questions')
+    const { user } = renderApp('/v2/candidate')
     await user.click(await screen.findByRole('button', { name: /fill in john's answers/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Fill in John's review")
   })
 
-  it("answers the questions with John's answers and finishes on Home", async () => {
+  it("prepares questions, answers them with John's answers and sends them", async () => {
     signIn('candidate', 'alex')
-    vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [] }))
+    const asked = vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [] }))
     vi.spyOn(api, 'prepareQuestions').mockResolvedValue(questions())
     vi.spyOn(api, 'demoAnswers').mockResolvedValue({ answers: { sql: 'A window function.', spark: 'On 2 TB.' } })
     const answer = vi.spyOn(api, 'answer').mockResolvedValue(undefined as never)
-    const { user, location } = renderApp('/v2/candidate/setup/questions')
-    await user.click(await screen.findByRole('button', { name: /fill in john's answers/i }))
+    const { user } = renderApp('/v2/candidate')
+    expect(await screen.findByRole('button', { name: 'Send answers' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /fill in john's answers/i }))
     expect(await screen.findByDisplayValue('A window function.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /finish/i }))
+    asked.mockResolvedValue(questions({ waiting: [], answered: [{ id: 1, skill: 'sql', text: 'A query?', answer: 'A window function.', category: 'technology', level: 4 }] }))
+    await user.click(screen.getByRole('button', { name: 'Send 2 answers' }))
     expect(answer).toHaveBeenCalledWith('alex', { answers: { sql: 'A window function.', spark: 'On 2 TB.' } })
-    await waitFor(() => expect(location()).toBe('/v2/candidate'))
+    expect(await screen.findByRole('status')).toHaveTextContent('your answers are in your profile')
+  })
+
+  it('shows nothing once no questions are waiting', async () => {
+    signIn('candidate', 'alex')
+    vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [{ id: 1, skill: 'sql', text: 'A query?', answer: 'A window function.', category: 'technology', level: 4 }] }))
+    renderApp('/v2/candidate')
+    expect(await screen.findByRole('heading', { name: 'Hi alex' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Preparing your questions')).not.toBeInTheDocument())
+    expect(screen.queryByRole('heading', { name: 'A few questions' })).not.toBeInTheDocument()
   })
 })
 
