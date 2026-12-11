@@ -49,7 +49,7 @@ export function Setup() {
         <Logo />
         <ThemeToggle />
       </header>
-      <main id="main" className="mx-auto max-w-3xl space-y-8 px-6 py-8">
+      <main id="main" className="mx-auto max-w-3xl space-y-8 px-6 pt-8 pb-28">
         <Stepper steps={STEPS.map((s) => s.label)} current={index} />
         {step === 'account' && <Account />}
         {step === 'material' && <Material name={name!} />}
@@ -195,9 +195,7 @@ function Questions({ name }: { name: string }) {
   const { busy, error, run } = useAction()
   const done = () => navigate('/v2/candidate')
 
-  if (questions.error) return <p role="alert" className="text-destructive">{describeError(questions.error)}</p>
-  if (!questions.data) return <LoadingStep label="Preparing your questions" />
-  const waiting = questions.data.waiting
+  const waiting = questions.data?.waiting ?? []
 
   const finish = () =>
     run(async () => {
@@ -219,7 +217,11 @@ function Questions({ name }: { name: string }) {
       <StepTitle title="A few questions">
         These fill the biggest gaps in your profile. Skip them now and answer them any time from Home.
       </StepTitle>
-      {waiting.length === 0 ? (
+      {questions.error ? (
+        <p role="alert" className="text-destructive">{describeError(questions.error)}</p>
+      ) : !questions.data ? (
+        <LoadingStep label="Preparing your questions" />
+      ) : waiting.length === 0 ? (
         <Panel className="text-sm text-muted-foreground">No questions are waiting. You're all set.</Panel>
       ) : (
         <>
@@ -248,7 +250,7 @@ function Questions({ name }: { name: string }) {
             Skip for now
           </Button>
         )}
-        <ActionButton onClick={finish} busy={busy} busyLabel="Saving">
+        <ActionButton onClick={finish} busy={busy} busyLabel="Saving" disabled={!questions.data}>
           Finish <ArrowRight aria-hidden />
         </ActionButton>
       </StepFooter>

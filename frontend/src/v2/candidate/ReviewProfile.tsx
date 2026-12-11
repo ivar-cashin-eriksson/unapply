@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, Award, Briefcase, CircleCheck, GraduationCap, Layers, Trash2, Undo2, User, X } from 'lucide-react'
+import { ArrowRight, Award, Briefcase, CircleCheck, GraduationCap, Layers, Trash2, Undo2, User, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,7 +53,7 @@ import {
 import { DateField } from '@/v2/components/date'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { Timeline, type TimelineBar, type TimelineMarker, type TimelineUndated } from '@/v2/components/timeline'
-import { ActionButton, LoadingStep, StepTitle } from '@/v2/candidate/steps'
+import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
 import { useAction } from '@/v2/candidate/useAction'
 
 /*
@@ -113,8 +113,18 @@ export function ReviewProfile({ name, back, next }: { name: string; back: string
   // Bumped when John's review replaces the form, to start the page over.
   const [round, setRound] = useState(0)
 
-  if (review.error) return <p role="alert" className="text-destructive">{describeError(review.error)}</p>
-  if (!review.data) return <LoadingStep />
+  // Until the profile is here, the step still has its bar, to go back.
+  if (review.error || !review.data)
+    return (
+      <>
+        {review.error ? <p role="alert" className="text-destructive">{describeError(review.error)}</p> : <LoadingStep />}
+        <StepFooter back={back}>
+          <ActionButton busy={false} busyLabel="Saving" disabled>
+            Approve profile <ArrowRight aria-hidden />
+          </ActionButton>
+        </StepFooter>
+      </>
+    )
   return (
     <Editor
       key={round}
@@ -328,7 +338,7 @@ function Editor({
   const allOpen = (list: string[]) => list.length > 0 && list.every((k) => open.has(k))
 
   return (
-    <div className="space-y-6 pb-24">
+    <div className="space-y-6">
       <DemoBanner
         action={
           <DemoButton onClick={fillJohns} disabled={busy}>
@@ -702,29 +712,15 @@ function Editor({
         </div>
       </section>
 
-      {/* Approve: a bar across the whole window, the page's content width inside. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur">
-        <div className="mx-auto max-w-3xl space-y-2 px-6 py-3">
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <div className="flex items-center gap-3">
-          <Button asChild variant="ghost" size="sm">
-            <Link to={back}>
-              <ArrowLeft aria-hidden /> Back
-            </Link>
-          </Button>
-          <span className="flex-1 text-sm text-muted-foreground">
-            {[unrated ? count(unrated, 'skill') + ' to rate' : '', count(unchecked, 'experience') + ' unchecked'].filter(Boolean).join(' · ')}
-          </span>
-          <ActionButton onClick={approve} busy={busy} busyLabel="Saving">
-            Approve profile <ArrowRight aria-hidden />
-          </ActionButton>
-        </div>
-        </div>
-      </div>
+      <StepFooter
+        back={back}
+        error={error}
+        status={[unrated ? count(unrated, 'skill') + ' to rate' : '', count(unchecked, 'experience') + ' unchecked'].filter(Boolean).join(' · ')}
+      >
+        <ActionButton onClick={approve} busy={busy} busyLabel="Saving">
+          Approve profile <ArrowRight aria-hidden />
+        </ActionButton>
+      </StepFooter>
     </div>
   )
 }
