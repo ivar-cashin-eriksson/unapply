@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { signIn } from '@/lib/account'
 import { api, ApiError } from '@/lib/api'
-import { candidate, questions, reviewForm } from '@/test/fixtures'
+import { board, candidate, connection, DAIRY, fit, listing, questions, reviewForm } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 
 describe('registering (/v2/candidate/setup)', () => {
@@ -87,7 +87,64 @@ describe('saying what you are looking for (/v2/candidate/setup/preferences)', ()
         dealbreakers: ['No on-call, ever'],
       },
     })
+    await waitFor(() => expect(location()).toBe('/v2/candidate/setup/jobs'))
+  })
+})
+
+describe('connecting to jobs that fit (/v2/candidate/setup/jobs)', () => {
+  const BERLIN = listing({ name: 'board-berlin', company: 'Tidevand Software GmbH', title: 'Backend Developer', locations: ['Berlin'] })
+  const setUp = () => {
+    signIn('candidate', 'alex')
+    vi.spyOn(api, 'board').mockResolvedValue(board({ listings: [listing(), DAIRY, BERLIN] }))
+    vi.spyOn(api, 'fits').mockResolvedValue([
+      fit(),
+      fit({ job: DAIRY.name, band: 'good' }),
+      fit({ job: BERLIN.name, band: 'partial', missed: [{ filter: 'location', label: 'Location: Berlin' }] }),
+    ])
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+    vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [] }))
+  }
+
+  it('lists the jobs that fit best first, and those asking for more out of the way', async () => {
+    setUp()
+    renderApp('/v2/candidate/setup/jobs')
+    const list = await screen.findByRole('list', { name: 'Jobs that fit you' })
+    const titles = within(list).getAllByRole('heading').map((h) => h.textContent)
+    expect(titles).toEqual(['Senior Data Scientist, Pricing and Forecasting', 'Junior Data Scientist'])
+    expect(within(list).getByText('Strong fit')).toBeInTheDocument()
+    expect(within(list).getByText(/Fjord Grocery runs 85 grocery stores/)).toBeInTheDocument()
+    expect(screen.queryByText('Backend Developer')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /finish/i })).toBeDisabled()
+  })
+
+  it('connects in one click, can withdraw, and finishes on Home once connected', async () => {
+    setUp()
+    const connect = vi.spyOn(api, 'connect').mockResolvedValue(connection())
+    const withdraw = vi.spyOn(api, 'withdraw').mockResolvedValue(undefined)
+    const { user, location } = renderApp('/v2/candidate/setup/jobs')
+    await user.click(await screen.findByRole('button', { name: 'Connect to Junior Data Scientist at Smørblomst Mejeri' }))
+    expect(connect).toHaveBeenCalledWith('alex', DAIRY.name)
+    expect(screen.getByText('Connected to 1 job')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Withdraw from Junior Data Scientist at Smørblomst Mejeri' }))
+    expect(withdraw).toHaveBeenCalledWith('alex', DAIRY.name)
+    expect(screen.getByRole('button', { name: /finish/i })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: /^2 more|^1 more/ }))
+    await user.click(screen.getByRole('button', { name: 'Connect to Backend Developer at Tidevand Software GmbH' }))
+    expect(screen.getByText('Location: Berlin')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /finish/i }))
     await waitFor(() => expect(location()).toBe('/v2/candidate'))
+  })
+
+  it('offers the demo jobs when the board is empty', async () => {
+    setUp()
+    const fill = vi.spyOn(api, 'createBoardDemo').mockResolvedValue({ jobs: ['board-fjord-grocery'] })
+    vi.spyOn(api, 'board').mockImplementation(async () => (fill.mock.calls.length ? board() : board({ listings: [], total: 0 })))
+    const { user } = renderApp('/v2/candidate/setup/jobs')
+    await user.click(await screen.findByRole('button', { name: 'Put the demo jobs on the board' }))
+    expect(fill).toHaveBeenCalled()
+    expect(await screen.findByRole('list', { name: 'Jobs that fit you' })).toBeInTheDocument()
   })
 })
 
@@ -131,11 +188,22 @@ describe('signing in (/v2/sign-in)', () => {
   it('signs in by email and goes Home once set up', async () => {
     vi.spyOn(api, 'signInCandidate').mockResolvedValue({ name: 'alex' })
     vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ name: 'alex', has_profile: true, approved: true }))
+    vi.spyOn(api, 'connections').mockResolvedValue([connection()])
     const { user, location } = renderApp('/v2/sign-in')
     await user.type(await screen.findByLabelText('Email'), 'alex@example.com')
     await user.click(screen.getByRole('button', { name: /sign in/i }))
     await waitFor(() => expect(location()).toBe('/v2/candidate'))
     expect(await screen.findByRole('heading', { name: 'Hi alex' })).toBeInTheDocument()
+  })
+
+  it('finishes setting up by connecting to a job, if there is none yet', async () => {
+    vi.spyOn(api, 'signInCandidate').mockResolvedValue({ name: 'alex' })
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ name: 'alex', has_profile: true, approved: true }))
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    const { user, location } = renderApp('/v2/sign-in')
+    await user.type(await screen.findByLabelText('Email'), 'alex@example.com')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+    await waitFor(() => expect(location()).toBe('/v2/candidate/setup/jobs'))
   })
 
   it('continues setting up where the candidate left off', async () => {

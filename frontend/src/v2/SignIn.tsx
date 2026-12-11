@@ -30,6 +30,8 @@ export function SignIn() {
       const candidate = await api.candidate(name)
       if (!candidate.has_profile) navigate('/v2/candidate/setup/material')
       else if (!candidate.approved) navigate('/v2/candidate/setup/review')
+      // Setting up ends by connecting to a job; without one, it isn't finished.
+      else if ((await api.connections(name)).length === 0) navigate('/v2/candidate/setup/jobs')
       else navigate('/v2/candidate')
     } catch (err) {
       setError(describeError(err))

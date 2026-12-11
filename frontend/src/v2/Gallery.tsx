@@ -15,7 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { FeedItem, MessageThread } from '@/v2/components/activity'
 import { Avatar, CompanyMark, Logo, ThemeToggle } from '@/v2/components/brand'
-import { FitMeter, JobCard, JourneyCounts, JourneyTrack, RankPill, StageBadge } from '@/v2/components/journey'
+import { FitMeter, FitPill, JobCard, JourneyCounts, JourneyTrack, RankPill, StageBadge } from '@/v2/components/journey'
 import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/components/layout'
 import { DemoBanner, DemoButton, LaterBadge, LaterPanel } from '@/v2/components/later'
 import { LevelHelp, LevelMeter, LevelScale, type Level, type LevelSize } from '@/v2/components/level'
@@ -240,6 +240,14 @@ export function Gallery() {
               <RankPill position={4} of={23} />
             </div>
           </Item>
+          <Item name="FitPill: real fit bands, from own levels">
+            <div className="flex items-center gap-2">
+              <FitPill band="strong" />
+              <FitPill band="good" />
+              <FitPill band="partial" />
+              <FitPill band="low" />
+            </div>
+          </Item>
           <Item name="JobCard">
             <div className="space-y-2">
               <JobCard job={JOBS[0]} />
@@ -438,7 +446,7 @@ export function Gallery() {
             </div>
           </Item>
           <Item name="Stepper">
-            <Stepper steps={['Account', 'Material', 'Review profile', 'Preferences']} current={2} />
+            <Stepper steps={['Account', 'Material', 'Review profile', 'Preferences', 'Connect']} current={2} />
           </Item>
           <Item name="DropZone">
             <DropZone onAdd={() => undefined} />
