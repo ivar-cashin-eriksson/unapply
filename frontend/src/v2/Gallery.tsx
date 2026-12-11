@@ -434,7 +434,7 @@ export function Gallery() {
             </div>
           </Item>
           <Item name="Stepper">
-            <Stepper steps={['Account', 'Material', 'Review profile', 'Questions']} current={2} />
+            <Stepper steps={['Account', 'Material', 'Review profile']} current={2} />
           </Item>
           <Item name="DropZone">
             <DropZone onAdd={() => undefined} />

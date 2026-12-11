@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { useAccount } from '@/lib/account'
+import { QuestionsCard } from '@/v2/candidate/Questions'
 import { FeedItem } from '@/v2/components/activity'
 import { CompanyMark } from '@/v2/components/brand'
 import { RankPill, JourneyCounts, StageBadge } from '@/v2/components/journey'
@@ -28,6 +29,8 @@ export function Home() {
   return (
     <div className="space-y-10">
       <PageHeader eyebrow="Wednesday 10 December" title={`Hi ${name}`} description="Here's what's happening with your jobs." />
+
+      {name && <QuestionsCard name={name} />}
 
       <Section title="Your turn" description="Jobs waiting for you to act.">
         {turn.length === 0 ? (

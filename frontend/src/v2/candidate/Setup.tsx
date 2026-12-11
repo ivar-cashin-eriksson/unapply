@@ -2,27 +2,23 @@ import { ArrowRight, FileText } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { signIn, useAccount } from '@/lib/account'
 import { api, describeError } from '@/lib/api'
-import type { Questions as QuestionList } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { Logo, ThemeToggle } from '@/v2/components/brand'
 import { Panel } from '@/v2/components/layout'
 import { DemoBanner, LaterPanel } from '@/v2/components/later'
 import { Stepper } from '@/v2/components/setup'
 import { ReviewProfile } from '@/v2/candidate/ReviewProfile'
-import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
+import { ActionButton, StepFooter, StepTitle } from '@/v2/candidate/steps'
 import { useAction } from '@/v2/candidate/useAction'
 
 const STEPS = [
   { path: 'account', label: 'Account' },
   { path: 'material', label: 'Material' },
   { path: 'review', label: 'Review profile' },
-  { path: 'questions', label: 'Questions' },
 ] as const
 
 type StepPath = (typeof STEPS)[number]['path']
@@ -30,8 +26,8 @@ type StepPath = (typeof STEPS)[number]['path']
 const stepUrl = (path: StepPath) => `/v2/candidate/setup/${path}`
 
 /**
- * Creating an account, once: register, see the material, approve the profile, answer
- * questions. Every step works on the real candidate in the database. For now every
+ * Creating an account, once: register, see the material, approve the profile. Then
+ * Home, which asks the questions about gaps in the profile. Every step works on the real candidate in the database. For now every
  * candidate is a John Doe demo: John's material, and recorded answers instead of
  * paid model calls.
  */
@@ -39,6 +35,8 @@ export function Setup() {
   const { step } = useParams()
   const name = useAccount('candidate')
   const index = STEPS.findIndex((s) => s.path === step)
+  // Questions were the last step; they are on Home now.
+  if (step === 'questions') return <Navigate to="/v2/candidate" replace />
   if (index < 0) return <Navigate to={stepUrl('account')} replace />
   // Every step after registering needs to know who the candidate is.
   if (step !== 'account' && !name) return <Navigate to={stepUrl('account')} replace />
@@ -53,8 +51,7 @@ export function Setup() {
         <Stepper steps={STEPS.map((s) => s.label)} current={index} />
         {step === 'account' && <Account />}
         {step === 'material' && <Material name={name!} />}
-        {step === 'review' && <ReviewProfile name={name!} back={stepUrl('material')} next={stepUrl('questions')} />}
-        {step === 'questions' && <Questions name={name!} />}
+        {step === 'review' && <ReviewProfile name={name!} back={stepUrl('material')} next="/v2/candidate" />}
       </main>
     </div>
   )
@@ -161,97 +158,6 @@ function Material({ name }: { name: string }) {
       <StepFooter back={stepUrl('account')} error={error}>
         <ActionButton onClick={build} busy={busy} busyLabel="Reading your material" disabled={!candidate.data}>
           {built ? 'Continue' : 'Build my profile'} <ArrowRight aria-hidden />
-        </ActionButton>
-      </StepFooter>
-    </div>
-  )
-}
-
-/** Questions being loaded, by candidate, so loading twice at once prepares them once. */
-const loadingQuestions = new Map<string, Promise<QuestionList>>()
-
-/**
- * The candidate's questions: those waiting, or new ones prepared if none have been.
- *
- * Preparing questions changes them, so it must not run twice; React runs a page's
- * loading twice in development, so both runs share one request.
- */
-function loadQuestions(name: string): Promise<QuestionList> {
-  let loading = loadingQuestions.get(name)
-  if (!loading) {
-    loading = (async () => {
-      const now = await api.questions(name)
-      return now.waiting.length > 0 || now.answered.length > 0 ? now : api.prepareQuestions(name)
-    })().finally(() => loadingQuestions.delete(name))
-    loadingQuestions.set(name, loading)
-  }
-  return loading
-}
-
-function Questions({ name }: { name: string }) {
-  const navigate = useNavigate()
-  const questions = useResource(() => loadQuestions(name), name)
-  const [answers, setAnswers] = useState<Record<string, string>>({})
-  const { busy, error, run } = useAction()
-  const done = () => navigate('/v2/candidate')
-
-  const waiting = questions.data?.waiting ?? []
-
-  const finish = () =>
-    run(async () => {
-      const given = Object.fromEntries(Object.entries(answers).filter(([, a]) => a.trim()))
-      if (Object.keys(given).length > 0) await api.answer(name, { answers: given })
-      done()
-    })
-  const fillJohns = () =>
-    run(async () => {
-      const johns = (await api.demoAnswers(name)).answers
-      if (Object.keys(johns).length === 0) {
-        throw new Error("John has no answers to these questions. Fill in John's review on the previous step to get his.")
-      }
-      setAnswers(johns)
-    })
-
-  return (
-    <div className="space-y-6">
-      <StepTitle title="A few questions">
-        These fill the biggest gaps in your profile. Skip them now and answer them any time from Home.
-      </StepTitle>
-      {questions.error ? (
-        <p role="alert" className="text-destructive">{describeError(questions.error)}</p>
-      ) : !questions.data ? (
-        <LoadingStep label="Preparing your questions" />
-      ) : waiting.length === 0 ? (
-        <Panel className="text-sm text-muted-foreground">No questions are waiting. You're all set.</Panel>
-      ) : (
-        <>
-          <Button variant="outline" onClick={fillJohns} disabled={busy}>
-            Fill in John's answers
-          </Button>
-          {waiting.map((q) => (
-            <div key={q.skill} className="space-y-2">
-              <Label htmlFor={`q-${q.skill}`} className="block leading-snug">
-                {q.text}
-              </Label>
-              <p className="text-xs text-muted-foreground">{q.why}</p>
-              <Textarea
-                id={`q-${q.skill}`}
-                rows={3}
-                value={answers[q.skill] ?? ''}
-                onChange={(e) => setAnswers({ ...answers, [q.skill]: e.target.value })}
-              />
-            </div>
-          ))}
-        </>
-      )}
-      <StepFooter back={stepUrl('review')} error={error}>
-        {waiting.length > 0 && (
-          <Button variant="outline" size="lg" onClick={done}>
-            Skip for now
-          </Button>
-        )}
-        <ActionButton onClick={finish} busy={busy} busyLabel="Saving" disabled={!questions.data}>
-          Finish <ArrowRight aria-hidden />
         </ActionButton>
       </StepFooter>
     </div>
