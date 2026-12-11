@@ -1,0 +1,48 @@
+/** Helpers for real jobs on the board, as the candidate's pages show them. */
+
+export const WORK_MODE_LABEL: Record<string, string> = { onsite: 'On site', hybrid: 'Hybrid', remote: 'Remote' }
+
+/**
+ * The ad's first paragraph, as plain text: what the job is, in a line or two. Skips
+ * headings and the bold line naming the company and place, which a card shows.
+ */
+export function lead(ad: string): string {
+  const paragraph = ad
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .find((p) => p && !p.startsWith('#') && !p.startsWith('**'))
+  return (paragraph ?? '').replace(/[*_`>#-]+/g, '').replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * A celebration of a good place in a job's ranking, or null when the place isn't one
+ * to celebrate: a rank is only ever shown when it is good, and never as a number.
+ *
+ * - First: "You're the top candidate".
+ * - Top 3, among at least 6.
+ * - With 100 or more, the top 5 % or 10 %.
+ * - Top 10, among at least 25.
+ */
+export function rankCheer(rank: number, of: number): string | null {
+  if (of < 2 || rank < 1) return null
+  if (rank === 1) return "You're the top candidate"
+  if (rank <= 3 && of >= 6) return "You're in the top 3"
+  if (of >= 100 && rank / of <= 0.05) return "You're in the top 5 %"
+  if (of >= 100 && rank / of <= 0.1) return "You're in the top 10 %"
+  if (rank <= 10 && of >= 25) return "You're in the top 10"
+  return null
+}
+
+/** "Just now", "5 min ago", "3 h ago", "Yesterday", "4 days ago", or "3 Dec". */
+export function ago(iso: string, now: Date = new Date()): string {
+  const then = new Date(iso)
+  const minutes = Math.round((now.getTime() - then.getTime()) / 60_000)
+  if (minutes < 1) return 'Just now'
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours} h ago`
+  const days = Math.round(hours / 24)
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return `${days} days ago`
+  return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}

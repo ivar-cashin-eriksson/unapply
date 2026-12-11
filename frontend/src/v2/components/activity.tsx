@@ -1,4 +1,4 @@
-import { BadgeCheck, Briefcase, MessageSquare, Send, Sparkles, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, Briefcase, MessageSquare, Send, Sparkles, Trophy, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -12,6 +12,7 @@ const FEED_ICON: Record<FeedKind, LucideIcon> = {
   message: MessageSquare,
   stage: BadgeCheck,
   filled: Briefcase,
+  rank: Trophy,
 }
 
 /** One line in "What's new". */

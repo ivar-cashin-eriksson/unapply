@@ -192,7 +192,7 @@ export function jobById(id: string | undefined) {
   return JOBS.find((j) => j.id === id)
 }
 
-export type FeedKind = 'job' | 'message' | 'stage' | 'filled'
+export type FeedKind = 'job' | 'message' | 'stage' | 'filled' | 'rank'
 
 export const FEED: { kind: FeedKind; text: string; when: string; jobId?: string }[] = [
   { kind: 'stage', text: 'Northwind Analytics revealed you for Analytics Engineer', when: '2 h ago', jobId: 'northwind-analytics-engineer' },

@@ -22,6 +22,8 @@ import { LevelHelp, LevelMeter, LevelScale, type Level, type LevelSize } from '@
 import { ClaimItem, SupportBadge } from '@/v2/components/profile'
 import { ChipInput, ToggleTiles } from '@/v2/components/choices'
 import { DateField } from '@/v2/components/date'
+import { ListingCard, RankCheer } from '@/v2/components/listing'
+import { rankCheer } from '@/v2/listing'
 import { ACHIEVEMENT_KINDS, EXPERIENCE_KINDS } from '@/v2/components/kinds'
 import {
   AddButton,
@@ -248,6 +250,18 @@ export function Gallery() {
               <FitPill band="low" />
             </div>
           </Item>
+          <Item name="RankCheer: a good place, never a number">
+            <div className="flex flex-wrap items-center gap-2">
+              {[[1, 40], [2, 30], [5, 120], [12, 120], [8, 40]].map(([rank, of]) => {
+                const cheer = rankCheer(rank, of)
+                return cheer && <RankCheer key={`${rank}-${of}`}>{cheer}</RankCheer>
+              })}
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">Shown only when the place is good: first, top 3, top 5 or 10 % of 100 or more, or top 10 of 25 or more. Never on Home except as news.</p>
+          </Item>
+          <Item name="ListingCard: a real job, to connect to">
+            <GalleryListing />
+          </Item>
           <Item name="JobCard">
             <div className="space-y-2">
               <JobCard job={JOBS[0]} />
@@ -460,6 +474,39 @@ export function Gallery() {
         </Group>
       </main>
     </div>
+  )
+}
+
+/** A job on the board, as setup and Home show it, connected with one click. */
+function GalleryListing() {
+  const [on, setOn] = useState(false)
+  return (
+    <ul className="max-w-2xl">
+      <ListingCard
+        listing={{
+          name: 'gallery-job',
+          company: 'Smørblomst Mejeri',
+          title: 'Junior Data Scientist',
+          ad: '# Junior Data Scientist\n\n**Smørblomst Mejeri** · Copenhagen\n\nSmørblomst is a dairy cooperative owned by 200 farms. We forecast how much milk our customers will order.',
+          vacancies: 2,
+          locations: ['Copenhagen'],
+          work_modes: ['hybrid'],
+          work_permits: ['EU'],
+          seniority: 'junior',
+          skills: ['python', 'sql', 'demand forecasting', 'danish'],
+          skill_categories: {},
+          posted_at: '2026-12-01T09:00:00',
+          closes_on: null,
+          filled_at: null,
+          demo: true,
+          counts: null,
+        }}
+        fit={{ job: 'gallery-job', band: 'strong', missed: [], connected: on, place: null }}
+        skills={new Set(['python', 'sql', 'demand forecasting'])}
+        connected={on}
+        onToggle={() => setOn(!on)}
+      />
+    </ul>
   )
 }
 

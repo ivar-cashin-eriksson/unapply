@@ -1,23 +1,19 @@
-import { ArrowRight, Check, ChevronRight, LoaderCircle, MapPin, Plus, Undo2 } from 'lucide-react'
+import { ArrowRight, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { api, describeError } from '@/lib/api'
-import { seniorityLabel } from '@/lib/format'
 import type { Fit, Listing } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
-import { CompanyMark } from '@/v2/components/brand'
-import { FitPill } from '@/v2/components/journey'
+import { ListingCard } from '@/v2/components/listing'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
 import { useAction } from '@/v2/candidate/useAction'
 
 /** How many fitting jobs show before "Show all". */
 const FIRST = 6
-
-const MODE: Record<string, string> = { onsite: 'On site', hybrid: 'Hybrid', remote: 'Remote' }
 
 interface Data {
   listings: Listing[]
@@ -40,18 +36,6 @@ async function load(name: string): Promise<Data> {
     connected: new Set(connections.map((c) => c.job)),
     skills: new Set([...review.skills.filter((s) => s.keep).map((s) => s.name), ...review.add_skills.map((s) => s.name)]),
   }
-}
-
-/**
- * The ad's first paragraph, as plain text: what the job is, in a line or two. Skips
- * headings and the bold line naming the company and place, which the card shows.
- */
-function lead(ad: string): string {
-  const paragraph = ad
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .find((p) => p && !p.startsWith('#') && !p.startsWith('**'))
-  return (paragraph ?? '').replace(/[*_`>#-]+/g, '').replace(/\s+/g, ' ').trim()
 }
 
 /**
@@ -127,48 +111,18 @@ export function ConnectJobs({ name, back, next }: { name: string; back: string; 
   const missed = listings.filter((l) => fits[l.name]?.missed.length)
   const shown = showAll ? fitting : fitting.slice(0, FIRST)
 
-  const card = (l: Listing) => {
-    const fit = fits[l.name]
-    const on = mine.has(l.name)
-    const have = l.skills.filter((s) => skills.has(s))
-    return (
-      <li
-        key={l.name}
-        className={cn('flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-start', on && 'border-ring bg-accent/20')}
-      >
-        <CompanyMark name={l.company} />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-heading font-semibold leading-snug">{l.title}</h2>
-            {fit?.band && <FitPill band={fit.band} />}
-          </div>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-            {l.company} · <MapPin className="size-3.5" aria-hidden /> {[l.locations.join(', '), l.work_modes.map((m) => MODE[m] ?? m).join(' or '), seniorityLabel(l.seniority)].filter(Boolean).join(' · ')}
-          </p>
-          {lead(l.ad) && <p className="line-clamp-2 text-sm">{lead(l.ad)}</p>}
-          {have.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">You have {have.length} of the {l.skills.length} skills it names:</span>{' '}
-              {have.slice(0, 4).join(', ')}
-              {have.length > 4 ? ', …' : ''}
-            </p>
-          )}
-          {fit?.missed.length ? <p className="text-xs text-destructive">{fit.missed.map((m) => m.label).join(' · ')}</p> : null}
-        </div>
-        <Button
-          variant={on ? 'secondary' : 'default'}
-          onClick={() => toggle(l.name)}
-          disabled={busy}
-          aria-label={on ? `Withdraw from ${l.title} at ${l.company}` : `Connect to ${l.title} at ${l.company}`}
-          className="shrink-0 self-start"
-        >
-          {pending === l.name ? <LoaderCircle className="animate-spin" aria-hidden /> : on ? <Check aria-hidden /> : <Plus aria-hidden />}
-          {on ? 'Connected' : 'Connect'}
-          {on && <Undo2 className="ml-1 opacity-60" aria-hidden />}
-        </Button>
-      </li>
-    )
-  }
+  const card = (l: Listing) => (
+    <ListingCard
+      key={l.name}
+      listing={l}
+      fit={fits[l.name]}
+      skills={skills}
+      connected={mine.has(l.name)}
+      pending={pending === l.name}
+      disabled={busy}
+      onToggle={() => toggle(l.name)}
+    />
+  )
 
   return (
     <div className="space-y-6">

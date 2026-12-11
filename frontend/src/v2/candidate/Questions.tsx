@@ -1,6 +1,7 @@
 import { CircleCheck } from 'lucide-react'
 import { useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { api, describeError } from '@/lib/api'
@@ -10,6 +11,9 @@ import { Panel, Section } from '@/v2/components/layout'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { ActionButton, LoadingStep } from '@/v2/candidate/steps'
 import { useAction } from '@/v2/candidate/useAction'
+
+/** How many questions show before "Show more". */
+const FIRST = 2
 
 /** Questions being loaded, by candidate, so loading twice at once prepares them once. */
 const loadingQuestions = new Map<string, Promise<QuestionList>>()
@@ -40,11 +44,15 @@ export function QuestionsCard({ name }: { name: string }) {
   const questions = useResource(() => loadQuestions(name), name)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [sent, setSent] = useState(0)
+  const [all, setAll] = useState(false)
   const { busy, error, run } = useAction()
 
   const waiting = questions.data?.waiting ?? []
   const given = Object.fromEntries(Object.entries(answers).filter(([, a]) => a.trim()))
   const count = Object.keys(given).length
+  // The first few, and any with an answer; the rest one click away, so Home stays short.
+  const shown = all ? waiting : waiting.filter((q, i) => i < FIRST || answers[q.skill])
+  const hidden = waiting.length - shown.length
 
   const send = () =>
     run(async () => {
@@ -88,7 +96,7 @@ export function QuestionsCard({ name }: { name: string }) {
           Answers John gave before, to try the rest of the app.
         </DemoBanner>
         <Panel className="space-y-5">
-          {waiting.map((q) => (
+          {shown.map((q) => (
             <div key={q.skill} className="space-y-2">
               <Label htmlFor={`q-${q.skill}`} className="block leading-snug">
                 {q.text}
@@ -102,6 +110,11 @@ export function QuestionsCard({ name }: { name: string }) {
               />
             </div>
           ))}
+          {hidden > 0 && (
+            <Button variant="ghost" size="sm" onClick={() => setAll(true)}>
+              Show {hidden} more {hidden === 1 ? 'question' : 'questions'}
+            </Button>
+          )}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
