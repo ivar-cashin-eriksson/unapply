@@ -8,7 +8,7 @@ import { describeError } from '@/lib/api'
 import { MAX_MESSAGE_CHARS, type Message, type Thread } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
-import type { FeedKind } from '@/v2/dummy'
+import type { FeedKind } from '@/v2/listing'
 
 const FEED_ICON: Record<FeedKind, LucideIcon> = {
   job: Sparkles,

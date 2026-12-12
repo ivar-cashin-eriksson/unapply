@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ArrowRight, Bell, Briefcase, Building2, House, Inbox, Info, Plus } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Bell, Briefcase, Building2, Clock, House, Inbox, Info, MessageSquare, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -11,19 +11,17 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import type { Thread } from '@/lib/types'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { Connection, Thread } from '@/lib/types'
 import { FeedItem, MessageThread } from '@/v2/components/activity'
 import { Avatar, CompanyMark, Logo, ThemeToggle } from '@/v2/components/brand'
-import { FitMeter, FitPill, JobCard, JourneyCounts, JourneyTrack, RankPill, StageBadge } from '@/v2/components/journey'
 import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/components/layout'
 import { DemoBanner, DemoButton, LaterBadge, LaterPanel } from '@/v2/components/later'
 import { LevelHelp, LevelMeter, LevelScale, type Level, type LevelSize } from '@/v2/components/level'
-import { ClaimItem, SupportBadge } from '@/v2/components/profile'
 import { ChipInput, ToggleTiles } from '@/v2/components/choices'
 import { DateField } from '@/v2/components/date'
-import { Celebration, ListingCard, RankCheer, StageTrack } from '@/v2/components/listing'
+import { Celebration, ConnectionTrack, FitPill, JobPill, JobRow, ListingCard, RankCheer, StageTrack, TurnRow } from '@/v2/components/listing'
 import { rankCheer } from '@/v2/listing'
 import { ACHIEVEMENT_KINDS, EXPERIENCE_KINDS } from '@/v2/components/kinds'
 import {
@@ -43,13 +41,50 @@ import {
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
 import { ActionButton, StepFooter } from '@/v2/candidate/steps'
 import { Timeline } from '@/v2/components/timeline'
-import { EXPERIENCES, JOBS } from '@/v2/dummy'
-import { STAGES } from '@/v2/journey'
 
 const COLOURS = [
   'background', 'foreground', 'card', 'primary', 'primary-foreground', 'secondary', 'muted', 'muted-foreground',
   'accent', 'accent-foreground', 'destructive', 'border', 'ring', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5',
 ]
+
+/** A connection for the gallery: revealed and asked to apply. */
+const GALLERY_CONNECTION: Connection = {
+  job: 'gallery',
+  connected_at: '2026-11-27T10:00:00',
+  listing: {
+    name: 'gallery',
+    company: 'Smørblomst Mejeri',
+    title: 'Junior Data Scientist',
+    ad: '',
+    vacancies: 2,
+    locations: ['Copenhagen'],
+    work_modes: ['hybrid'],
+    work_permits: ['EU'],
+    seniority: 'junior',
+    skills: [],
+    skill_categories: {},
+    posted_at: '2026-11-27T09:00:00',
+    closes_on: null,
+    filled_at: null,
+    demo: true,
+    counts: null,
+  },
+  stage: 'requested',
+  progress: {
+    candidate: 'alex',
+    job: 'gallery',
+    stage: 'requested',
+    revealed_at: '2026-11-28T10:00:00',
+    requested_at: '2026-11-29T10:00:00',
+    answer: null,
+    answered_at: null,
+    letter: '',
+    files: [],
+  },
+  unread_messages: 0,
+  filled_at: null,
+  hired: false,
+}
 
 /** A thread for the gallery, as the API returns one. */
 const GALLERY_THREAD: Thread = {
@@ -100,7 +135,7 @@ export function Gallery() {
             <div className="space-y-2">
               <div className="font-heading text-5xl font-semibold tracking-tight">Space Grotesk, headings</div>
               <h2 className="text-2xl font-semibold">A section heading</h2>
-              <p>Inter, body text. Candidates upload material once and opt in to the jobs they want.</p>
+              <p>Inter, body text. Candidates upload material once and connect to the jobs they want.</p>
               <p className="text-sm text-muted-foreground">Muted text for hints and metadata.</p>
               <p className="font-mono text-sm">JetBrains Mono, for numbers and code: #4 of 23</p>
             </div>
@@ -212,8 +247,8 @@ export function Gallery() {
           </Item>
           <Item name="StatTile">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <StatTile label="Opted in" value={24} />
-              <StatTile label="Revealed" value={7} hint="29% of opt-ins" />
+              <StatTile label="Connected" value={24} />
+              <StatTile label="Revealed" value={7} hint="29% of connected" />
             </div>
           </Item>
           <Item name="EmptyState">
@@ -232,26 +267,7 @@ export function Gallery() {
           </Item>
         </Group>
 
-        <Group id="jobs" title="Jobs and the journey" source="src/v2/components/journey.tsx">
-          <Item name="StageBadge">
-            <div className="flex flex-wrap gap-2">
-              {STAGES.filter((s) => s !== 'outcome').map((s) => <StageBadge key={s} stage={s} />)}
-              <StageBadge stage="outcome" outcome="offer" />
-              <StageBadge stage="outcome" outcome="not_this_time" />
-            </div>
-          </Item>
-          <Item name="JourneyTrack">
-            <Panel><JourneyTrack stage="material" /></Panel>
-          </Item>
-          <Item name="JourneyCounts">
-            <JourneyCounts counts={{ opted_in: 4, ranked: 3, revealed: 1, material: 1, interview: 1, outcome: 2 }} />
-          </Item>
-          <Item name="FitMeter and RankPill">
-            <div className="flex items-center gap-4">
-              <FitMeter fit={84} />
-              <RankPill position={4} of={23} />
-            </div>
-          </Item>
+        <Group id="jobs" title="Jobs" source="src/v2/components/listing.tsx">
           <Item name="FitPill: real fit bands, from own levels">
             <div className="flex items-center gap-2">
               <FitPill band="strong" />
@@ -286,27 +302,37 @@ export function Gallery() {
           <Item name="ListingCard: a real job, to connect to">
             <GalleryListing />
           </Item>
-          <Item name="JobCard">
-            <div className="space-y-2">
-              <JobCard job={JOBS[0]} />
-              <JobCard job={JOBS[7]} showStage={false} action={<Button>Opt in</Button>} />
+          <Item name="JobPill">
+            <div className="flex flex-wrap items-center gap-2">
+              <JobPill tone="new">New</JobPill>
+              <JobPill tone="closing" icon={Clock}>Closes in 3 days</JobPill>
+              <JobPill tone="message" icon={MessageSquare}>2 new</JobPill>
             </div>
+          </Item>
+          <Item name="JobRow: one of the candidate's jobs">
+            <Panel className="p-0">
+              <ul className="divide-y">
+                <JobRow connection={GALLERY_CONNECTION} fit={{ job: 'gallery', band: 'strong', missed: [], connected: true, place: { rank: 2, of: 30, ranked_at: '2026-12-01' } }} to="#" />
+                <JobRow connection={{ ...GALLERY_CONNECTION, job: 'gallery-2', unread_messages: 2, progress: null }} to="#" />
+                <JobRow connection={{ ...GALLERY_CONNECTION, job: 'gallery-3', filled_at: '2026-12-05', hired: true }} to="#" />
+              </ul>
+            </Panel>
+          </Item>
+          <Item name="ConnectionTrack: where a connection stands, with dates">
+            <Panel>
+              <ConnectionTrack connection={GALLERY_CONNECTION} />
+            </Panel>
+          </Item>
+          <Item name="TurnRow: something waiting for the candidate">
+            <ul>
+              <TurnRow company="Smørblomst Mejeri" title="Smørblomst Mejeri asked you to apply" detail="Junior Data Scientist">
+                <Button>Apply</Button>
+              </TurnRow>
+            </ul>
           </Item>
         </Group>
 
-        <Group id="profile" title="Profile" source="src/v2/components/profile.tsx">
-          <Item name="SupportBadge">
-            <div className="flex gap-2">
-              <SupportBadge support="strong" />
-              <SupportBadge support="some" />
-              <SupportBadge support="self" />
-            </div>
-          </Item>
-          <Item name="ClaimItem (click to see evidence)">
-            <ul className="max-w-xl space-y-2">
-              {EXPERIENCES[0].claims.map((c) => <ClaimItem key={c.text} claim={c} />)}
-            </ul>
-          </Item>
+        <Group id="profile" title="Profile" source="src/v2/components/level.tsx">
           <Item name="LevelMeter: the rule">
             <p className="max-w-xl text-sm text-muted-foreground">
               Read-only levels sit bare on the page. Levels you can change sit in a box, like any input, with a chevron

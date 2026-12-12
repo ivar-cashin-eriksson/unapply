@@ -4,11 +4,32 @@ import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { seniorityLabel } from '@/lib/format'
-import type { Connection, Fit, Listing } from '@/lib/types'
+import type { Connection, Fit, FitBand, Listing } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { CompanyMark } from '@/v2/components/brand'
-import { FitPill } from '@/v2/components/journey'
 import { closesLabel, lead, placeLine, rankCheer, STEPS, stepOf, WORK_MODE_LABEL } from '@/v2/listing'
+
+const BAND: Record<FitBand, { label: string; className: string }> = {
+  strong: { label: 'Strong fit', className: 'bg-accent text-accent-foreground' },
+  good: { label: 'Good fit', className: 'bg-secondary text-secondary-foreground' },
+  partial: { label: 'Partial fit', className: 'border text-muted-foreground' },
+  low: { label: 'Low fit', className: 'border border-dashed text-muted-foreground' },
+}
+
+/**
+ * How well a real job on the board fits, as a coarse band. Worked out from the
+ * candidate's own levels and the skills the ad names; never a score.
+ */
+export function FitPill({ band }: { band: FitBand }) {
+  return (
+    <span
+      title="From your own skill levels and the skills the ad asks for"
+      className={cn('inline-flex h-5 shrink-0 items-center rounded-full px-2 text-xs font-medium whitespace-nowrap', BAND[band].className)}
+    >
+      {BAND[band].label}
+    </span>
+  )
+}
 
 /** A small pill on a job: "New", "Closes in 3 days", "2 new messages". */
 export function JobPill({ tone, icon: Icon, children }: { tone: 'new' | 'closing' | 'message'; icon?: typeof Clock; children: ReactNode }) {
@@ -218,7 +239,7 @@ export function JobRow({ connection: c, fit, to }: { connection: Connection; fit
   const ended = ending(c)
   const cheer = !ended && fit?.place ? rankCheer(fit.place.rank, fit.place.of) : null
   return (
-    <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3', ended && 'opacity-75')}>
+    <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3', ended && !c.hired && 'opacity-75')}>
       <CompanyMark name={company} size="sm" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -235,7 +256,13 @@ export function JobRow({ connection: c, fit, to }: { connection: Connection; fit
         <span className="block truncate text-xs text-muted-foreground">{[company, l ? placeLine(l) : ''].filter(Boolean).join(' · ')}</span>
       </div>
       {ended ? (
-        <span className={cn('text-xs font-medium', c.hired ? 'text-accent-foreground' : 'text-muted-foreground')}>{ended}</span>
+        c.hired ? (
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-chart-3">
+            <PartyPopper className="size-3.5" aria-hidden /> {ended}
+          </span>
+        ) : (
+          <span className="text-xs font-medium text-muted-foreground">{ended}</span>
+        )
       ) : (
         <StageTrack progress={c.progress} label={`${title} at ${company}`} />
       )}
