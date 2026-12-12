@@ -301,7 +301,7 @@ describe('Home (/v2/candidate)', () => {
     home()
     vi.spyOn(api, 'questions').mockResolvedValue(questions())
     renderApp('/v2/candidate')
-    expect(await screen.findByText(/^Fjord Grocery ApS asks for sql\./)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'sql: Fjord Grocery ApS asks for it' })).toBeInTheDocument()
   })
 
   it('plays the employers in the demo: ranks, then reveals and asks the best placed to apply', async () => {
@@ -338,21 +338,48 @@ describe('questions on Home (/v2/candidate)', () => {
     const { user } = renderApp('/v2/candidate')
     expect(await screen.findByRole('button', { name: 'Send answers' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: /fill in john's answers/i }))
-    expect(await screen.findByDisplayValue('A window function.')).toBeInTheDocument()
+    expect(await screen.findByText('Your answer: A window function.')).toBeInTheDocument()
     asked.mockResolvedValue(questions({ waiting: [], answered: [{ id: 1, skill: 'sql', text: 'A query?', answer: 'A window function.', category: 'technology', level: 4 }] }))
     await user.click(screen.getByRole('button', { name: 'Send 2 answers' }))
     expect(answer).toHaveBeenCalledWith('alex', { answers: { sql: 'A window function.', spark: 'On 2 TB.' } })
     expect(await screen.findByRole('status')).toHaveTextContent('your answers are in your profile')
   })
 
-  it('shows the first two questions, and the rest on request', async () => {
+  it('shows a short row per question, opening the question to answer it', async () => {
     home()
-    const three = questions()
-    three.waiting.push({ ...three.waiting[0], skill: 'dbt', text: 'Which dbt models did you write?' })
-    vi.spyOn(api, 'questions').mockResolvedValue(three)
+    vi.spyOn(api, 'questions').mockResolvedValue(questions())
+    const { user } = renderApp('/v2/candidate')
+    const row = await screen.findByRole('button', { name: /^sql/ })
+    expect(screen.queryByLabelText('Tell us about a SQL query you wrote that you are proud of.')).not.toBeInTheDocument()
+    await user.click(row)
+    await user.type(screen.getByLabelText('Tell us about a SQL query you wrote that you are proud of.'), 'A window function.')
+    await user.click(row)
+    expect(screen.getByText('Your answer: A window function.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Send 1 answer' })).toBeEnabled()
+  })
+
+  it('shows the first four questions, and the rest on request', async () => {
+    home()
+    const five = questions()
+    for (const skill of ['dbt', 'git', 'looker']) five.waiting.push({ ...five.waiting[0], skill, text: `Which ${skill}?` })
+    vi.spyOn(api, 'questions').mockResolvedValue(five)
     const { user } = renderApp('/v2/candidate')
     await user.click(await screen.findByRole('button', { name: 'Show 1 more question' }))
-    expect(screen.getByLabelText('Which dbt models did you write?')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^looker/ })).toBeInTheDocument()
+  })
+
+  it('puts first the questions jobs ask for, saying who asks', async () => {
+    home()
+    const q = questions()
+    q.waiting.unshift({ ...q.waiting[0], skill: 'git', why: 'Nothing in your documents shows this yet.' })
+    vi.spyOn(api, 'questions').mockResolvedValue(q)
+    renderApp('/v2/candidate')
+    const rows = within(await screen.findByRole('list', { name: 'Questions' })).getAllByRole('button')
+    expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual([
+      'sql: Fjord Grocery ApS asks for it',
+      'git: Nothing in your documents shows this yet.',
+      'spark: Your documents mention it but say little about how you used it.',
+    ])
   })
 
   it('shows nothing once no questions are waiting', async () => {

@@ -466,7 +466,11 @@ export function Home() {
         </Section>
       )}
 
-      <QuestionsCard name={name} jobs={jobs} />
+      <QuestionsCard
+        name={name}
+        jobs={jobs}
+        fitting={listings.filter((l) => !l.filled_at && !mine.has(l.name) && (fits[l.name]?.band === 'strong' || fits[l.name]?.band === 'good'))}
+      />
     </div>
   )
 }
