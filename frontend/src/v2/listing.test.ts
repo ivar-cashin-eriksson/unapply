@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ago, lead, rankCheer } from '@/v2/listing'
+import { ago, closingSoon, lead, rankCheer, stepOf } from '@/v2/listing'
 
 describe('rankCheer: a good place, never a number', () => {
   it.each([
@@ -44,5 +44,33 @@ describe('ago', () => {
     ['2026-11-27T12:00:00', '27 Nov'],
   ])('%s is %s', (iso, said) => {
     expect(ago(iso, now)).toBe(said)
+  })
+})
+
+describe('closingSoon: only good fits not connected to, within a week', () => {
+  const now = new Date('2026-12-12T12:00:00')
+  it.each([
+    ['2026-12-15', 'strong', false, 3],
+    ['2026-12-12', 'good', false, 0],
+    ['2026-12-19', 'strong', false, 7],
+    ['2026-12-20', 'strong', false, null],
+    ['2026-12-15', 'partial', false, null],
+    ['2026-12-15', 'strong', true, null],
+    ['2026-12-10', 'strong', false, null],
+    [null, 'strong', false, null],
+  ] as const)('closes %s, %s fit, connected %s: %s', (closes, band, connected, days) => {
+    expect(closingSoon(closes, band, connected, now)).toBe(days)
+  })
+})
+
+describe('stepOf', () => {
+  it.each([
+    [null, 0, false],
+    [{ revealed_at: 'x', requested_at: null, answer: null }, 1, false],
+    [{ revealed_at: 'x', requested_at: 'y', answer: null }, 2, false],
+    [{ revealed_at: 'x', requested_at: 'y', answer: 'applied' }, 3, false],
+    [{ revealed_at: 'x', requested_at: 'y', answer: 'declined' }, 2, true],
+  ])('%o is step %i', (progress, step, declined) => {
+    expect(stepOf(progress)).toEqual({ step, declined })
   })
 })

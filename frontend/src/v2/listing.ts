@@ -46,3 +46,43 @@ export function ago(iso: string, now: Date = new Date()): string {
   if (days < 7) return `${days} days ago`
   return then.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
+
+/** Whole days from `now` to an ISO date (a day, or a time); negative once past. */
+export function daysUntil(iso: string, now: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  return Math.round((day(new Date(iso)) - day(now)) / 86_400_000)
+}
+
+/** How many days a job is open for at most to count as closing soon. */
+export const CLOSING_SOON_DAYS = 7
+
+/**
+ * Days left on a job worth hurrying for: one that fits well (strong or good), isn't
+ * connected to yet, and closes within a week. Null for any other job.
+ */
+export function closingSoon(closesOn: string | null, band: string | null | undefined, connected: boolean, now: Date): number | null {
+  if (!closesOn || connected || (band !== 'strong' && band !== 'good')) return null
+  const days = daysUntil(closesOn, now)
+  return days >= 0 && days <= CLOSING_SOON_DAYS ? days : null
+}
+
+/** "Closes today", "Closes tomorrow", "Closes in 5 days". */
+export function closesLabel(days: number): string {
+  return days === 0 ? 'Closes today' : days === 1 ? 'Closes tomorrow' : `Closes in ${days} days`
+}
+
+/** The steps of a connection, as the candidate follows them. */
+export const STEPS = ['Connected', 'Revealed', 'Asked to apply', 'Applied'] as const
+
+/** How far a connection got: an index into STEPS, and whether it ended in a decline. */
+export function stepOf(progress: { revealed_at: string | null; requested_at: string | null; answer: string | null } | null): {
+  step: number
+  declined: boolean
+} {
+  if (!progress) return { step: 0, declined: false }
+  if (progress.answer === 'applied') return { step: 3, declined: false }
+  if (progress.answer === 'declined') return { step: 2, declined: true }
+  if (progress.requested_at) return { step: 2, declined: false }
+  if (progress.revealed_at) return { step: 1, declined: false }
+  return { step: 0, declined: false }
+}

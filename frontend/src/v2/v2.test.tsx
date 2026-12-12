@@ -170,8 +170,35 @@ describe('Home (/v2/candidate)', () => {
     expect(screen.getByText('Fjord Grocery ApS asked you to apply')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Apply' })).toHaveAttribute('href', '/v2/candidate/jobs/board-fjord-grocery')
     expect(screen.getByText('Fjord Grocery ApS revealed you for Senior Data Scientist, Pricing and Forecasting')).toBeInTheDocument()
-    const stages = screen.getByRole('list', { name: 'Your jobs by stage' })
-    expect(stages).toHaveTextContent('1Connected1Revealed1Asked to apply0Applied')
+    // Asked to apply is waiting, so it's in "Your turn" and the headline, not in the news.
+    expect(screen.queryByText(/asked you to apply for/)).not.toBeInTheDocument()
+    expect(screen.getByText('Fjord Grocery ApS wants you to apply.')).toBeInTheDocument()
+    const mine = screen.getByRole('list', { name: 'Your jobs' })
+    expect(within(mine).getByRole('list', { name: 'Senior Data Scientist, Pricing and Forecasting at Fjord Grocery ApS: Asked to apply' })).toBeInTheDocument()
+  })
+
+  it('leads with the most important news, naming each employer once', async () => {
+    home({ connections: [progressed('requested')], fits: [fit({ connected: true, place: { rank: 1, of: 13, ranked_at: '2026-11-28T09:00:00' } })] })
+    renderApp('/v2/candidate')
+    expect(await screen.findByText("Fjord Grocery ApS wants you to apply, and you're the top candidate there.")).toBeInTheDocument()
+  })
+
+  it('says when all is quiet', async () => {
+    home()
+    renderApp('/v2/candidate')
+    expect(await screen.findByText('All quiet for now. 1 employer has your profile.')).toBeInTheDocument()
+  })
+
+  it('celebrates a reveal with a big banner, once', async () => {
+    home({ connections: [progressed('revealed')] })
+    const { user, unmount } = renderApp('/v2/candidate')
+    const banner = await screen.findByRole('region', { name: 'Fjord Grocery ApS revealed you!' })
+    await user.click(within(banner).getByRole('button', { name: 'Nice!' }))
+    expect(screen.queryByRole('region', { name: 'Fjord Grocery ApS revealed you!' })).not.toBeInTheDocument()
+    unmount()
+    renderApp('/v2/candidate')
+    expect(await screen.findByRole('heading', { name: "What's new" })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Fjord Grocery ApS revealed you!' })).not.toBeInTheDocument()
   })
 
   it('has no "Your turn" while nothing is waiting', async () => {
@@ -206,11 +233,56 @@ describe('Home (/v2/candidate)', () => {
     expect(within(fresh).getByRole('button', { name: /^Withdraw from Junior Data Scientist/ })).toBeInTheDocument()
   })
 
-  it('suggests rating skills and the skills jobs ask for', async () => {
+  it('asks for one skill at a time, the one the jobs ask for most, and saves the level', async () => {
     home()
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
+    const { user } = renderApp('/v2/candidate')
+    expect(await screen.findByText('How good are you at python?')).toBeInTheDocument()
+    expect(screen.getByText('1 of your jobs ask for it. Jobs rank you on your own levels.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Rate them all on your profile' })).toHaveAttribute('href', '/v2/candidate/profile')
+    const rated = reviewForm({ skills: reviewForm().skills.map((x) => (x.name === 'python' ? { ...x, level: 4 } : x)) })
+    vi.spyOn(api, 'review').mockResolvedValue(rated)
+    await user.click(within(screen.getByRole('radiogroup', { name: /python/i })).getByRole('radio', { name: /4/ }))
+    expect(save.mock.calls[0][1].skills.find((x) => x.name === 'python')?.level).toBe(4)
+    expect(save.mock.calls[0][1].approve).toBe(true)
+    expect(await screen.findByText('How good are you at cobol?')).toBeInTheDocument()
+  })
+
+  it('adds a skill the jobs ask for, to rate next', async () => {
+    home()
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
+    const { user } = renderApp('/v2/candidate')
+    await user.click(await screen.findByRole('button', { name: 'I have databricks' }))
+    expect(save.mock.calls[0][1].add_skills).toEqual([{ name: 'databricks', level: null, note: 'Added from Home.' }])
+  })
+
+  it('marks jobs posted since the last visit, and those that fit and close soon', async () => {
+    localStorage.setItem('unapply.v2.home.visit.alex', '2026-11-20T00:00:00.000Z')
+    const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)
+    home()
+    vi.spyOn(api, 'board').mockResolvedValue(board({ listings: [listing(), { ...DAIRY, closes_on: soon }] }))
     renderApp('/v2/candidate')
-    expect(await screen.findByText('Rate 1 more skill')).toBeInTheDocument()
-    expect(screen.getByText('databricks')).toBeInTheDocument()
+    const fresh = await screen.findByRole('list', { name: 'New jobs that fit' })
+    expect(within(fresh).getByText('New')).toBeInTheDocument()
+    expect(within(fresh).getByText('Closes in 3 days')).toBeInTheDocument()
+  })
+
+  it('passes on a job for good with "Not for me"', async () => {
+    home()
+    const { user, unmount } = renderApp('/v2/candidate')
+    await user.click(await screen.findByRole('button', { name: 'Not for me: Junior Data Scientist at Smørblomst Mejeri' }))
+    expect(screen.queryByRole('list', { name: 'New jobs that fit' })).not.toBeInTheDocument()
+    unmount()
+    renderApp('/v2/candidate')
+    expect(await screen.findByRole('heading', { name: "What's new" })).toBeInTheDocument()
+    expect(screen.queryByText('Junior Data Scientist')).not.toBeInTheDocument()
+  })
+
+  it('says which of the jobs asks for what a question is about', async () => {
+    home()
+    vi.spyOn(api, 'questions').mockResolvedValue(questions())
+    renderApp('/v2/candidate')
+    expect(await screen.findByText(/^Fjord Grocery ApS asks for sql\./)).toBeInTheDocument()
   })
 
   it('plays the employers in the demo: ranks, then reveals and asks the best placed to apply', async () => {
