@@ -4,7 +4,7 @@ The others are intents (employers' early reveal and application requests, kept a
 history), consents (which jobs a candidate opted in to), and each connected
 candidate's progress on a job (revealed, asked to apply, applied or declined) with
 the files of their application, the messages between a revealed candidate and the
-employer, and the candidates an employer declined.
+employer, the candidates an employer declined, and employers' accounts.
 
 The tables mirror the Pydantic schemas in `unapply.schemas`; `unapply.db.repository`
 converts between the two, so nothing else needs to know about the tables.
@@ -663,3 +663,22 @@ class MessageRow(Base):
     text: Mapped[str] = mapped_column(Text)
     sent_at: Mapped[datetime] = mapped_column(DateTime)
     read_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class EmployerAccountRow(Base):
+    """An employer's account: a company and the person who registered it.
+
+    There are no passwords yet: the email alone signs in, as for candidates. Jobs
+    belong to a company by its name (`unapply.jobs.employers`), not through a key,
+    so jobs made before the account, such as the demo jobs, are the account's too.
+    `company_key` is the name without case or extra spaces: one account a company.
+    """
+
+    __tablename__ = "employer_accounts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    company: Mapped[str] = mapped_column(String(200))
+    company_key: Mapped[str] = mapped_column(String(200), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(254), index=True, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)

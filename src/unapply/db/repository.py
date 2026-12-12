@@ -37,6 +37,7 @@ from unapply.db.models import (
     CriterionScoreRow,
     DeclineRow,
     DiscoverabilityRow,
+    EmployerAccountRow,
     EvidenceRow,
     ExperienceRow,
     IntentRow,
@@ -55,6 +56,7 @@ from unapply.db.models import (
     WithdrawalRow,
 )
 from unapply.jobs.discovery import Discoverability, DiscoveryCriteria
+from unapply.jobs.employers import EmployerAccount, employer_key
 from unapply.jobs.hiring import ApplicationFile, ChargeIntent, Progress
 from unapply.jobs.messages import Message, Sender
 from unapply.matching.audit import AuditEntry, AuditKind
@@ -1602,6 +1604,132 @@ class Repository:
                 )
             return {(c, j): n for c, j, n in s.execute(query).all()}
 
+    # Employers' accounts
+
+    def create_employer_account(
+        self, company: str, name: str, email: str
+    ) -> EmployerAccount:
+        """Register an employer: a company, who registers it and their email.
+
+        Parameters
+        ----------
+        company : str
+            The company, as written; repeated and surrounding spaces are dropped.
+        name : str
+            The name of the person registering.
+        email : str
+            The email they sign in by, stored lowercase.
+
+        Returns
+        -------
+        EmployerAccount
+            The new account.
+
+        Raises
+        ------
+        ValueError
+            If the company has an account already, compared without case, or the
+            email is taken by another employer.
+        """
+        company = " ".join(company.split())
+        email = email.strip().lower()
+        with self.transaction() as s:
+            key = employer_key(company)
+            if s.scalar(select(EmployerAccountRow.id).filter_by(company_key=key)):
+                raise ValueError(f"{company} already has an account")
+            if s.scalar(select(EmployerAccountRow.id).filter_by(email=email)):
+                raise ValueError(f"{email} is already registered")
+            row = EmployerAccountRow(
+                company=company,
+                company_key=key,
+                name=name.strip(),
+                email=email,
+                created_at=datetime.now(),
+            )
+            s.add(row)
+            s.flush()
+            return _load_employer_account(row)
+
+    def employer_account(self, company: str) -> EmployerAccount | None:
+        """Read a company's account.
+
+        Parameters
+        ----------
+        company : str
+            The company, compared without case or extra spaces.
+
+        Returns
+        -------
+        EmployerAccount or None
+            The account, or None if nobody registered the company, as for the demo
+            companies on the board.
+        """
+        with self.transaction() as s:
+            row = s.scalar(
+                select(EmployerAccountRow).filter_by(company_key=employer_key(company))
+            )
+            return _load_employer_account(row) if row else None
+
+    def employer_account_by_email(self, email: str) -> EmployerAccount | None:
+        """Find the employer who registered with an email.
+
+        Parameters
+        ----------
+        email : str
+            The email, in any case.
+
+        Returns
+        -------
+        EmployerAccount or None
+            Their account, or None if no employer registered with it.
+        """
+        with self.transaction() as s:
+            row = s.scalar(
+                select(EmployerAccountRow).filter_by(email=email.strip().lower())
+            )
+            return _load_employer_account(row) if row else None
+
+    def change_employer_account(
+        self, company: str, name: str, email: str
+    ) -> EmployerAccount:
+        """Change who an employer's account is for: their name and email.
+
+        Parameters
+        ----------
+        company : str
+            The company, compared without case or extra spaces.
+        name : str
+            The person's name.
+        email : str
+            The email they sign in by from now on, stored lowercase.
+
+        Returns
+        -------
+        EmployerAccount
+            The changed account.
+
+        Raises
+        ------
+        NotFound
+            If the company has no account.
+        ValueError
+            If another employer registered with the email.
+        """
+        email = email.strip().lower()
+        with self.transaction() as s:
+            row = s.scalar(
+                select(EmployerAccountRow).filter_by(company_key=employer_key(company))
+            )
+            if row is None:
+                raise NotFound(f"{company} has no account")
+            taken = s.scalar(select(EmployerAccountRow.id).filter_by(email=email))
+            if taken is not None and taken != row.id:
+                raise ValueError(f"{email} is already registered")
+            row.name = name.strip()
+            row.email = email
+            s.flush()
+            return _load_employer_account(row)
+
     # Skill taxonomy
 
     def save_taxonomy(self, taxonomy: Taxonomy) -> None:
@@ -2190,4 +2318,10 @@ def _load_message(row: MessageRow) -> Message:
         text=row.text,
         sent_at=row.sent_at,
         read_at=row.read_at,
+    )
+
+
+def _load_employer_account(row: EmployerAccountRow) -> EmployerAccount:
+    return EmployerAccount(
+        company=row.company, name=row.name, email=row.email, created_at=row.created_at
     )
