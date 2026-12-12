@@ -270,7 +270,8 @@ describe('Home (/v2/candidate)', () => {
     expect(await within(card).findByText('Added: rate it')).toBeInTheDocument()
     // Not asked about in the one-at-a-time card as well.
     expect(screen.getByText(asked('python'))).toBeInTheDocument()
-    await user.click(within(within(card).getByRole('radiogroup', { name: /databricks/i })).getByRole('radio', { name: /3/ }))
+    await user.click(within(card).getByRole('button', { name: /^databricks level: .*Change$/ }))
+    await user.click(within(await screen.findByRole('listbox', { name: 'Levels' })).getAllByRole('option')[2])
     expect(save.mock.calls[1][1].add_skills).toEqual([{ name: 'databricks', level: 3, note: 'Added from Home.' }])
   })
 
