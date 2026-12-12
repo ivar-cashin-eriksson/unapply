@@ -12,8 +12,8 @@ import { SignIn } from '@/v2/SignIn'
 import { Start } from '@/v2/Start'
 
 /**
- * The new UI, under /v2 while it grows next to the current app. It uses made-up data
- * only (src/v2/dummy.ts). When it replaces the current app, these routes move to /.
+ * The new UI, under /v2 while it grows next to the current app, on the real API.
+ * When it replaces the current app, these routes move to /.
  */
 export function V2Routes() {
   return (

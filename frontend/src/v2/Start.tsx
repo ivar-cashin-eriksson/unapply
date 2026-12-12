@@ -26,7 +26,7 @@ export function Start() {
           <h1 className="text-5xl font-semibold tracking-tight">Apply without applying.</h1>
           <p className="text-lg text-muted-foreground">
             {side === 'candidate'
-              ? 'Upload once. Opt in to the jobs you want. Be 1 of 20, not 1 of 200.'
+              ? 'Upload once. Connect to the jobs you want in one click. You write only when an employer asks.'
               : 'A short, explained shortlist instead of a pile of cover letters.'}
           </p>
         </div>

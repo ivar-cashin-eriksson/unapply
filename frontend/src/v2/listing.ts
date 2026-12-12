@@ -110,3 +110,6 @@ export function placeLine(l: { locations: string[]; work_modes: string[] }): str
 
 /** A job's own page. */
 export const jobUrl = (job: string) => `/v2/candidate/jobs/${encodeURIComponent(job)}`
+
+/** What a line in "What's new" is about, for its icon. */
+export type FeedKind = 'job' | 'message' | 'stage' | 'filled' | 'rank'

@@ -17,7 +17,7 @@ import { EmptyState, PageHeader, Panel, Section } from '@/v2/components/layout'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { Celebration, ListingCard, StageTrack, TurnRow } from '@/v2/components/listing'
 import { SkillChip } from '@/v2/components/review'
-import type { FeedKind } from '@/v2/dummy'
+import type { FeedKind } from '@/v2/listing'
 import { ago, closingSoon, jobUrl, rankCheer, recall, remember, rememberKey, stepOf } from '@/v2/listing'
 
 /** How many lines "What's new" shows, jobs "Your jobs" lists, and new jobs. */
