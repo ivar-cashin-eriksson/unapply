@@ -16,7 +16,7 @@ import { LevelMeter } from '@/v2/components/level'
 import { EmptyState, PageHeader, Panel, Section } from '@/v2/components/layout'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { Celebration, ListingCard, StageTrack } from '@/v2/components/listing'
-import { CategoryDot } from '@/v2/components/review'
+import { SkillChip } from '@/v2/components/review'
 import type { FeedKind } from '@/v2/dummy'
 import { ago, closingSoon, rankCheer, stepOf } from '@/v2/listing'
 
@@ -160,6 +160,7 @@ export function Home() {
   useEffect(() => localStorage.setItem(storageKey(name, 'visit'), now.toISOString()), [name, now])
   const [dismissed, setDismissed] = useState(() => readSet(name, 'dismissed'))
   const [celebrated, setCelebrated] = useState(() => readSet(name, 'celebrated'))
+  const [added, setAdded] = useState<string[]>([])
 
   const today = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
   if (data.error || !data.data)
@@ -224,7 +225,10 @@ export function Home() {
       skills: review.skills.map((s) => (s.name === skill ? { ...s, level } : s)),
       add_skills: review.add_skills.map((s) => (s.name === skill ? { ...s, level } : s)),
     })
-  const addSkill = (skill: string) => saveProfile({ ...review, add_skills: [...review.add_skills, { name: skill, level: null, note: 'Added from Home.' }] })
+  const addSkill = (skill: string) => {
+    setAdded([...added, skill])
+    return saveProfile({ ...review, add_skills: [...review.add_skills, { name: skill, level: null, note: 'Added from Home.' }] })
+  }
   // The demo has no employers at work: this does what they would, for real, with the
   // free baseline scorer. Every job connected to is ranked; the best placed reveals
   // the candidate and asks them to apply, the next reveals them.
@@ -260,7 +264,11 @@ export function Home() {
     (a, b) => named(b, jobs) - named(a, jobs) || named(b, listings) - named(a, listings) || a.localeCompare(b),
   )
   const listed = new Set([...review.skills.map((s) => s.name), ...review.add_skills.map((s) => s.name)])
-  const wanted = dashboard.in_demand.filter((s) => !listed.has(s)).sort((a, b) => named(b, jobs) - named(a, jobs)).slice(0, 5)
+  // Skills added here stay in their card, to rate right there, until the next visit.
+  const wanted = dashboard.in_demand.filter((s) => !listed.has(s) || added.includes(s)).sort((a, b) => named(b, jobs) - named(a, jobs)).slice(0, 5)
+  const queue = unrated.filter((s) => !added.includes(s))
+  const levelOf = (skill: string) => (review.skills.find((s) => s.name === skill) ?? review.add_skills.find((s) => s.name === skill))?.level ?? null
+  const categoryOf = (skill: string) => review.skills.find((s) => s.name === skill)?.category ?? dashboard.skill_categories[skill] ?? null
 
   // New jobs that fit: not connected to on arrival, not passed on, posted since the last visit first.
   const before = new Set(connections.map((c) => c.job))
@@ -375,22 +383,27 @@ export function Home() {
         {(unrated.length > 0 || wanted.length > 0) && (
           <Section title="Improve your chances" link={{ to: '/v2/candidate/profile', label: 'Your profile' }}>
             <ul className="space-y-2">
-              {unrated[0] && (
+              {queue[0] && (
                 <li className="space-y-3 rounded-xl border bg-card p-4">
                   <div className="flex items-start gap-3">
                     <Gauge className="mt-0.5 size-5 shrink-0 text-accent-foreground" aria-hidden />
                     <span className="text-sm">
-                      <span className="block font-medium">How good are you at {unrated[0]}?</span>
-                      <span className="text-muted-foreground">
-                        {named(unrated[0], jobs) > 0
-                          ? `${named(unrated[0], jobs)} of your jobs ask for it. Jobs rank you on your own levels.`
+                      <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                        How good are you at{" "}
+                        <span className="whitespace-nowrap">
+                          <SkillChip name={queue[0]} category={categoryOf(queue[0])} />?
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-muted-foreground">
+                        {named(queue[0], jobs) > 0
+                          ? `${named(queue[0], jobs)} of your jobs ask for it. Jobs rank you on your own levels.`
                           : 'Jobs rank you on your own levels; a skill without one counts for little.'}
                       </span>
                     </span>
                   </div>
-                  <LevelMeter key={unrated[0]} self={null} label={unrated[0]} onChange={(level) => rate(unrated[0], level)} />
+                  <LevelMeter key={queue[0]} self={null} label={queue[0]} onChange={(level) => rate(queue[0], level)} />
                   <p className="text-xs text-muted-foreground">
-                    {unrated.length > 1 ? `${unrated.length - 1} more to rate. ` : ''}
+                    {queue.length > 1 ? `${queue.length - 1} more to rate. ` : ''}
                     <Link to="/v2/candidate/profile" className="font-medium text-foreground underline">
                       Rate them all on your profile
                     </Link>
@@ -402,18 +415,24 @@ export function Home() {
                   <Search className="mt-0.5 size-5 shrink-0 text-accent-foreground" aria-hidden />
                   <span className="min-w-0 flex-1 text-sm">
                     <span className="block font-medium">Skills jobs ask for that you don't list</span>
-                    <span className="text-muted-foreground">Add the ones you have; you'll rate them next.</span>
+                    <span className="text-muted-foreground">Add the ones you have, and say how good you are.</span>
                     <ul className="mt-2 space-y-1.5" aria-label="Skills jobs ask for that you don't list">
                       {wanted.map((s) => (
-                        <li key={s} className="flex items-center gap-2">
-                          <CategoryDot category={dashboard.skill_categories[s] ?? null} />
-                          <span className="flex-1">
-                            {s}
-                            {named(s, jobs) > 0 && <span className="text-xs text-muted-foreground"> · {named(s, jobs)} of your jobs</span>}
-                          </span>
-                          <Button variant="outline" size="xs" onClick={() => addSkill(s)} disabled={busy} aria-label={`I have ${s}`}>
-                            <Plus aria-hidden /> I have this
-                          </Button>
+                        <li key={s} className="flex min-h-7 flex-wrap items-center gap-2">
+                          <SkillChip name={s} category={categoryOf(s)} />
+                          {added.includes(s) ? (
+                            <>
+                              <span className="flex-1 text-xs text-muted-foreground">{levelOf(s) ? 'Added' : 'Added: rate it'}</span>
+                              <LevelMeter self={levelOf(s)} label={s} showName={false} onChange={(level) => rate(s, level)} />
+                            </>
+                          ) : (
+                            <>
+                              <span className="flex-1 text-xs text-muted-foreground">{named(s, jobs) > 0 && `${named(s, jobs)} of your jobs`}</span>
+                              <Button variant="outline" size="xs" onClick={() => addSkill(s)} disabled={busy} aria-label={`I have ${s}`}>
+                                <Plus aria-hidden /> I have this
+                              </Button>
+                            </>
+                          )}
                         </li>
                       ))}
                     </ul>

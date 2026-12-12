@@ -162,6 +162,9 @@ function home({ connections = [connection()], fits = [fit(), fit({ job: DAIRY.na
   vi.spyOn(api, 'questions').mockResolvedValue(questions({ waiting: [], answered: [{ id: 1, skill: 'sql', text: 'A query?', answer: 'Yes.', category: 'technology', level: 4 }] }))
 }
 
+/** The rate card's question, whose skill sits in a pill of its own. */
+const asked = (skill: string) => (_: string, el: Element | null) => el?.textContent === `How good are you at ${skill}?` && el.classList.contains('font-medium')
+
 describe('Home (/v2/candidate)', () => {
   it("shows what's waiting, what's new and the jobs by stage", async () => {
     home({ connections: [progressed('requested', { connected_at: '2026-11-27T10:00:00' })] })
@@ -237,7 +240,7 @@ describe('Home (/v2/candidate)', () => {
     home()
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
     const { user } = renderApp('/v2/candidate')
-    expect(await screen.findByText('How good are you at python?')).toBeInTheDocument()
+    expect(await screen.findByText(asked('python'))).toBeInTheDocument()
     expect(screen.getByText('1 of your jobs ask for it. Jobs rank you on your own levels.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Rate them all on your profile' })).toHaveAttribute('href', '/v2/candidate/profile')
     const rated = reviewForm({ skills: reviewForm().skills.map((x) => (x.name === 'python' ? { ...x, level: 4 } : x)) })
@@ -245,7 +248,7 @@ describe('Home (/v2/candidate)', () => {
     await user.click(within(screen.getByRole('radiogroup', { name: /python/i })).getByRole('radio', { name: /4/ }))
     expect(save.mock.calls[0][1].skills.find((x) => x.name === 'python')?.level).toBe(4)
     expect(save.mock.calls[0][1].approve).toBe(true)
-    expect(await screen.findByText('How good are you at cobol?')).toBeInTheDocument()
+    expect(await screen.findByText(asked('cobol'))).toBeInTheDocument()
   })
 
   it('adds a skill the jobs ask for, to rate next', async () => {
@@ -254,6 +257,21 @@ describe('Home (/v2/candidate)', () => {
     const { user } = renderApp('/v2/candidate')
     await user.click(await screen.findByRole('button', { name: 'I have databricks' }))
     expect(save.mock.calls[0][1].add_skills).toEqual([{ name: 'databricks', level: null, note: 'Added from Home.' }])
+  })
+
+  it('keeps an added skill in its card, to rate right there', async () => {
+    home()
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
+    vi.spyOn(api, 'review').mockResolvedValueOnce(reviewForm())
+    const { user } = renderApp('/v2/candidate')
+    vi.spyOn(api, 'review').mockResolvedValue(reviewForm({ add_skills: [{ name: 'databricks', level: null, note: 'Added from Home.' }] }))
+    await user.click(await screen.findByRole('button', { name: 'I have databricks' }))
+    const card = screen.getByRole('list', { name: "Skills jobs ask for that you don't list" })
+    expect(await within(card).findByText('Added: rate it')).toBeInTheDocument()
+    // Not asked about in the one-at-a-time card as well.
+    expect(screen.getByText(asked('python'))).toBeInTheDocument()
+    await user.click(within(within(card).getByRole('radiogroup', { name: /databricks/i })).getByRole('radio', { name: /3/ }))
+    expect(save.mock.calls[1][1].add_skills).toEqual([{ name: 'databricks', level: 3, note: 'Added from Home.' }])
   })
 
   it('marks jobs posted since the last visit, and those that fit and close soon', async () => {
