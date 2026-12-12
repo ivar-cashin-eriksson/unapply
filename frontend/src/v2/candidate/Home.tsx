@@ -423,7 +423,7 @@ export function Home() {
                           {added.includes(s) ? (
                             <>
                               <span className="flex-1 text-xs text-muted-foreground">{levelOf(s) ? 'Added' : 'Added: rate it'}</span>
-                              <LevelMeter self={levelOf(s)} label={s} showName={false} onChange={(level) => rate(s, level)} />
+                              <LevelMeter size="compact" self={levelOf(s)} label={s} onChange={(level) => rate(s, level)} />
                             </>
                           ) : (
                             <>
