@@ -1,5 +1,5 @@
 import { ArrowRight, Gauge, MessageSquare, Plus, Search, Sparkles } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
@@ -15,10 +15,10 @@ import { CompanyMark } from '@/v2/components/brand'
 import { LevelMeter } from '@/v2/components/level'
 import { EmptyState, PageHeader, Panel, Section } from '@/v2/components/layout'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
-import { Celebration, ListingCard, StageTrack } from '@/v2/components/listing'
+import { Celebration, ListingCard, StageTrack, TurnRow } from '@/v2/components/listing'
 import { SkillChip } from '@/v2/components/review'
 import type { FeedKind } from '@/v2/dummy'
-import { ago, closingSoon, rankCheer, stepOf } from '@/v2/listing'
+import { ago, closingSoon, jobUrl, rankCheer, recall, remember, rememberKey, stepOf } from '@/v2/listing'
 
 /** How many lines "What's new" shows, jobs "Your jobs" lists, and new jobs. */
 const NEWS = 6
@@ -48,20 +48,6 @@ async function load(name: string): Promise<HomeData> {
   return { candidate, connections, invitations, listings: board.listings, fits: Object.fromEntries(fits.map((f) => [f.job, f])), review, dashboard }
 }
 
-/* What the browser remembers per candidate: the last visit, jobs passed on, milestones celebrated. */
-const KEY = { visit: 'visit', dismissed: 'dismissed', celebrated: 'celebrated' } as const
-const storageKey = (name: string, what: keyof typeof KEY) => `unapply.v2.home.${KEY[what]}.${name}`
-function readSet(name: string, what: 'dismissed' | 'celebrated'): Set<string> {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(storageKey(name, what)) ?? '[]') as string[])
-  } catch {
-    return new Set()
-  }
-}
-const writeSet = (name: string, what: 'dismissed' | 'celebrated', set: Set<string>) =>
-  localStorage.setItem(storageKey(name, what), JSON.stringify([...set]))
-
-const jobUrl = (job: string) => `/v2/candidate/jobs/${encodeURIComponent(job)}`
 const at = (l: Listing | null, job: string) => (l ? `${l.title} at ${l.company}` : job)
 const companyOf = (c: { listing: Listing | null }, fallback = 'The employer') => c.listing?.company ?? fallback
 
@@ -156,10 +142,10 @@ export function Home() {
   const { busy, error, run } = useAction()
   const [now] = useState(() => new Date())
   // The visit before this one, to mark jobs posted since; this visit is remembered for the next.
-  const [lastVisit] = useState(() => localStorage.getItem(storageKey(name, 'visit')))
-  useEffect(() => localStorage.setItem(storageKey(name, 'visit'), now.toISOString()), [name, now])
-  const [dismissed, setDismissed] = useState(() => readSet(name, 'dismissed'))
-  const [celebrated, setCelebrated] = useState(() => readSet(name, 'celebrated'))
+  const [lastVisit] = useState(() => localStorage.getItem(rememberKey(name, 'visit')))
+  useEffect(() => localStorage.setItem(rememberKey(name, 'visit'), now.toISOString()), [name, now])
+  const [dismissed, setDismissed] = useState(() => recall(name, 'dismissed'))
+  const [celebrated, setCelebrated] = useState(() => recall(name, 'celebrated'))
   const [added, setAdded] = useState<string[]>([])
 
   const today = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -198,12 +184,12 @@ export function Home() {
   const dismiss = (job: string) => {
     const next = new Set(dismissed).add(job)
     setDismissed(next)
-    writeSet(name, 'dismissed', next)
+    remember(name, 'dismissed', next)
   }
   const celebrate = (id: string) => {
     const next = new Set(celebrated).add(id)
     setCelebrated(next)
-    writeSet(name, 'celebrated', next)
+    remember(name, 'celebrated', next)
   }
   const answerInvitation = (job: string, yes: boolean) =>
     run(async () => {
@@ -472,19 +458,5 @@ export function Home() {
         fitting={listings.filter((l) => !l.filled_at && !mine.has(l.name) && (fits[l.name]?.band === 'strong' || fits[l.name]?.band === 'good'))}
       />
     </div>
-  )
-}
-
-/** One thing waiting for the candidate: who, what, and what to do. */
-function TurnRow({ company, title, detail, children }: { company: string; title: string; detail: string; children: ReactNode }) {
-  return (
-    <li className="flex flex-wrap items-center gap-4 rounded-xl border border-ring/40 bg-card p-4">
-      <CompanyMark name={company} />
-      <div className="min-w-0 flex-1">
-        <div className="font-medium">{title}</div>
-        <div className="text-sm text-muted-foreground">{detail}</div>
-      </div>
-      <div className="flex gap-2">{children}</div>
-    </li>
   )
 }

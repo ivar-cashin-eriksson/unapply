@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import type { Thread } from '@/lib/types'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { FeedItem, MessageThread } from '@/v2/components/activity'
@@ -42,13 +43,22 @@ import {
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
 import { ActionButton, StepFooter } from '@/v2/candidate/steps'
 import { Timeline } from '@/v2/components/timeline'
-import { EXPERIENCES, JOBS, MESSAGES } from '@/v2/dummy'
+import { EXPERIENCES, JOBS } from '@/v2/dummy'
 import { STAGES } from '@/v2/journey'
 
 const COLOURS = [
   'background', 'foreground', 'card', 'primary', 'primary-foreground', 'secondary', 'muted', 'muted-foreground',
   'accent', 'accent-foreground', 'destructive', 'border', 'ring', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5',
 ]
+
+/** A thread for the gallery, as the API returns one. */
+const GALLERY_THREAD: Thread = {
+  unread: 0,
+  messages: [
+    { id: 1, sender: 'employer', text: 'Hi! We liked your forecasting work. Could you start in March?', sent_at: '2026-12-10T09:12:00', read_at: '2026-12-10T10:00:00' },
+    { id: 2, sender: 'candidate', text: 'Thanks! March works well for me.', sent_at: '2026-12-10T10:03:00', read_at: null },
+  ],
+}
 
 const GROUPS = ['Theme', 'Primitives', 'Layout', 'Jobs', 'Profile', 'Review', 'Activity', 'Setup'] as const
 
@@ -366,7 +376,13 @@ export function Gallery() {
           </Item>
           <Item name="MessageThread">
             <Panel className="max-w-xl">
-              <MessageThread messages={MESSAGES['fjord-data-engineer']} them="Fjord Energy" />
+              <MessageThread
+                them="Fjord Grocery ApS"
+                threadKey="gallery"
+                load={async () => GALLERY_THREAD}
+                markRead={async () => GALLERY_THREAD}
+                send={async (text) => ({ id: Date.now(), sender: 'candidate', text, sent_at: new Date().toISOString(), read_at: null })}
+              />
             </Panel>
           </Item>
         </Group>
