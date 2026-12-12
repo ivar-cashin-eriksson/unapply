@@ -86,3 +86,27 @@ export function stepOf(progress: { revealed_at: string | null; requested_at: str
   if (progress.revealed_at) return { step: 1, declined: false }
   return { step: 0, declined: false }
 }
+
+/*
+ * What the browser remembers per candidate, until the API has somewhere to keep it:
+ * the last visit, jobs passed on with "Not for me", milestones celebrated.
+ */
+export type Remembered = 'visit' | 'dismissed' | 'celebrated'
+export const rememberKey = (name: string, what: Remembered) => `unapply.v2.home.${what}.${name}`
+export function recall(name: string, what: 'dismissed' | 'celebrated'): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(rememberKey(name, what)) ?? '[]') as string[])
+  } catch {
+    return new Set()
+  }
+}
+export const remember = (name: string, what: 'dismissed' | 'celebrated', set: Set<string>) =>
+  localStorage.setItem(rememberKey(name, what), JSON.stringify([...set]))
+
+/** Where a job is: its places, how it works and how senior, joined for a card. */
+export function placeLine(l: { locations: string[]; work_modes: string[] }): string {
+  return [l.locations.join(', '), l.work_modes.map((m) => WORK_MODE_LABEL[m] ?? m).join(' or ')].filter(Boolean).join(' · ')
+}
+
+/** A job's own page. */
+export const jobUrl = (job: string) => `/v2/candidate/jobs/${encodeURIComponent(job)}`

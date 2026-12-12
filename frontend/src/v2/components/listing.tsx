@@ -1,13 +1,31 @@
-import { Check, Clock, LoaderCircle, MapPin, PartyPopper, Plus, Undo2, X } from 'lucide-react'
+import { Check, Clock, LoaderCircle, MapPin, MessageSquare, PartyPopper, Plus, Undo2, X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { seniorityLabel } from '@/lib/format'
-import type { Fit, Listing } from '@/lib/types'
+import type { Connection, Fit, Listing } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { CompanyMark } from '@/v2/components/brand'
 import { FitPill } from '@/v2/components/journey'
-import { closesLabel, lead, STEPS, stepOf, WORK_MODE_LABEL } from '@/v2/listing'
+import { closesLabel, lead, placeLine, rankCheer, STEPS, stepOf, WORK_MODE_LABEL } from '@/v2/listing'
+
+/** A small pill on a job: "New", "Closes in 3 days", "2 new messages". */
+export function JobPill({ tone, icon: Icon, children }: { tone: 'new' | 'closing' | 'message'; icon?: typeof Clock; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex h-5 items-center gap-1 rounded-full px-2 text-xs font-semibold whitespace-nowrap',
+        tone === 'new' && 'bg-chart-2/15 text-chart-2',
+        tone === 'closing' && 'bg-chart-5/15 text-chart-5',
+        tone === 'message' && 'bg-primary text-primary-foreground',
+      )}
+    >
+      {Icon && <Icon className="size-3" aria-hidden />}
+      {children}
+    </span>
+  )
+}
 
 /**
  * A real job on the board, to connect to in one click: who, what, where, how well
@@ -24,6 +42,7 @@ export function ListingCard({
   isNew,
   closesIn,
   onDismiss,
+  to,
 }: {
   listing: Listing
   fit?: Fit
@@ -40,21 +59,33 @@ export function ListingCard({
   closesIn?: number | null
   /** Hide the job from now on: "Not for me". */
   onDismiss?: () => void
+  /** The job's own page, linked from its title. */
+  to?: string
 }) {
   const have = l.skills.filter((s) => skills.has(s))
+  const cheer = connected && fit?.place ? rankCheer(fit.place.rank, fit.place.of) : null
   const where = [l.locations.join(', '), l.work_modes.map((m) => WORK_MODE_LABEL[m] ?? m).join(' or '), seniorityLabel(l.seniority)]
   return (
     <li className={cn('flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-start', connected && 'border-ring bg-accent/20')}>
       <CompanyMark name={l.company} />
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="font-heading font-semibold leading-snug">{l.title}</h3>
+          <h3 className="font-heading font-semibold leading-snug">
+            {to ? (
+              <Link to={to} className="rounded-sm outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+                {l.title}
+              </Link>
+            ) : (
+              l.title
+            )}
+          </h3>
           {fit?.band && <FitPill band={fit.band} />}
-          {isNew && <span className="inline-flex h-5 items-center rounded-full bg-chart-2/15 px-2 text-xs font-semibold text-chart-2">New</span>}
+          {cheer && <RankCheer>{cheer}</RankCheer>}
+          {isNew && <JobPill tone="new">New</JobPill>}
           {closesIn != null && (
-            <span className="inline-flex h-5 items-center gap-1 rounded-full bg-chart-5/15 px-2 text-xs font-semibold text-chart-5">
-              <Clock className="size-3" aria-hidden /> {closesLabel(closesIn)}
-            </span>
+            <JobPill tone="closing" icon={Clock}>
+              {closesLabel(closesIn)}
+            </JobPill>
           )}
         </div>
         <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
@@ -151,5 +182,103 @@ export function Celebration({ title, children, onDismiss }: { title: string; chi
         <Button onClick={onDismiss}>Nice!</Button>
       </div>
     </section>
+  )
+}
+
+/** One thing waiting for the candidate: who, what, and what to do. */
+export function TurnRow({ company, title, detail, children }: { company: string; title: string; detail: string; children: ReactNode }) {
+  return (
+    <li className="flex flex-wrap items-center gap-4 rounded-xl border border-ring/40 bg-card p-4">
+      <CompanyMark name={company} />
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">{title}</div>
+        <div className="text-sm text-muted-foreground">{detail}</div>
+      </div>
+      <div className="flex gap-2">{children}</div>
+    </li>
+  )
+}
+
+/** How a closed connection ended, in a word. */
+function ending(c: Connection): string | null {
+  if (c.hired) return 'You got the job'
+  if (c.progress?.answer === 'declined') return 'You declined'
+  if (c.filled_at) return 'Filled'
+  return null
+}
+
+/**
+ * One of the candidate's jobs, in a list: who, what, where, and how far it got. A
+ * good place in the ranking shows as a cheer, never a number; unread messages too.
+ */
+export function JobRow({ connection: c, fit, to }: { connection: Connection; fit?: Fit; to: string }) {
+  const l = c.listing
+  const company = l?.company ?? c.job
+  const title = l?.title ?? c.job
+  const ended = ending(c)
+  const cheer = !ended && fit?.place ? rankCheer(fit.place.rank, fit.place.of) : null
+  return (
+    <li className={cn('flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3', ended && 'opacity-75')}>
+      <CompanyMark name={company} size="sm" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={to} className="truncate rounded-sm text-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+            {title}
+          </Link>
+          {cheer && <RankCheer>{cheer}</RankCheer>}
+          {c.unread_messages > 0 && (
+            <JobPill tone="message" icon={MessageSquare}>
+              {c.unread_messages} new
+            </JobPill>
+          )}
+        </div>
+        <span className="block truncate text-xs text-muted-foreground">{[company, l ? placeLine(l) : ''].filter(Boolean).join(' · ')}</span>
+      </div>
+      {ended ? (
+        <span className={cn('text-xs font-medium', c.hired ? 'text-accent-foreground' : 'text-muted-foreground')}>{ended}</span>
+      ) : (
+        <StageTrack progress={c.progress} label={`${title} at ${company}`} />
+      )}
+    </li>
+  )
+}
+
+/**
+ * Where a connection stands, large, for the job's own page: the four steps with the
+ * day each was reached. A declined request ends at the third step, marked declined.
+ */
+export function ConnectionTrack({ connection: c }: { connection: Connection }) {
+  const { step, declined } = stepOf(c.progress)
+  const p = c.progress
+  const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null)
+  const dates = [day(c.connected_at), day(p?.revealed_at), day(p?.requested_at), p?.answer === 'applied' ? day(p.answered_at) : null]
+  return (
+    <ol className="flex w-full items-start" aria-label={`Where you are: ${declined ? 'declined' : STEPS[step]}`}>
+      {STEPS.map((s, i) => {
+        const done = i < step
+        const here = i === step
+        return (
+          <li key={s} className="relative flex flex-1 flex-col items-center gap-1.5 text-center" aria-current={here ? 'step' : undefined}>
+            {i > 0 && (
+              <span aria-hidden className={cn('absolute top-3 right-1/2 h-0.5 w-full -translate-y-1/2', i <= step ? 'bg-ring' : 'bg-border')} />
+            )}
+            <span
+              className={cn(
+                'relative z-10 flex size-6 items-center justify-center rounded-full border-2 bg-card text-xs',
+                done && 'border-ring bg-ring text-primary-foreground',
+                here && (declined ? 'border-destructive bg-destructive text-white' : 'border-ring ring-4 ring-ring/20'),
+                here && step === STEPS.length - 1 && !declined && 'bg-ring text-primary-foreground',
+                !done && !here && 'border-border',
+              )}
+            >
+              {(done || (here && step === STEPS.length - 1 && !declined)) && <Check className="size-3.5" aria-hidden />}
+              {here && declined && <X className="size-3.5" aria-hidden />}
+            </span>
+            <span className={cn('text-xs', here ? 'font-semibold' : 'text-muted-foreground')}>{here && declined ? 'Declined' : s}</span>
+            {dates[i] && (i <= step) && <span className="text-[11px] text-muted-foreground tabular-nums">{dates[i]}</span>}
+          </li>
+        )
+      })}
+    </ol>
   )
 }

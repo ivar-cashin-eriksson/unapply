@@ -1,22 +1,17 @@
-import { ArrowLeftRight, ArrowRight, Ban, Building2, FileText, House, IdCard, MapPin, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Ban, Building2, FileText, IdCard, MapPin, Wallet, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 
 import { Input } from '@/components/ui/input'
 import { api, describeError } from '@/lib/api'
-import type { Preferences as PreferencesForm, ReviewForm, WorkMode } from '@/lib/types'
+import type { Preferences as PreferencesForm, ReviewForm } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { ChipInput, ToggleTiles } from '@/v2/components/choices'
-import type { Tone } from '@/v2/components/kinds'
+import { WORK_MODES } from '@/v2/components/kinds'
 import { Panel } from '@/v2/components/layout'
 import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
 import { useAction } from '@/v2/candidate/useAction'
 
-const WORK_MODES: { value: WorkMode; label: string; icon: LucideIcon; tone: Tone }[] = [
-  { value: 'onsite', label: 'On site', icon: Building2, tone: 'chart-1' },
-  { value: 'hybrid', label: 'Hybrid', icon: ArrowLeftRight, tone: 'chart-2' },
-  { value: 'remote', label: 'Remote', icon: House, tone: 'chart-4' },
-]
 
 const CURRENCIES = ['DKK', 'SEK', 'NOK', 'EUR', 'GBP', 'USD']
 

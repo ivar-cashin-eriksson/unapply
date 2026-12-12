@@ -1,8 +1,10 @@
 import {
+  ArrowLeftRight,
   Award,
   Backpack,
   BadgeCheck,
   Briefcase,
+  Building2,
   GraduationCap,
   HandHeart,
   Heart,
@@ -14,7 +16,7 @@ import {
 } from 'lucide-react'
 
 import { CATEGORIES } from '@/lib/format'
-import type { AchievementKind, ExperienceKind, PersonalKind, SkillCategory } from '@/lib/types'
+import type { AchievementKind, ExperienceKind, PersonalKind, SkillCategory, WorkMode } from '@/lib/types'
 
 /*
  * What each kind of profile item looks like: its name, icon and colour. Colours are
@@ -69,6 +71,13 @@ export const NOTE_KINDS: Record<PersonalKind, Look> = {
   family: { label: 'Family and life', icon: House, tone: 'chart-5' },
   other: { label: 'Other', icon: MessageCircle, tone: 'muted' },
 }
+
+/** The ways of working a job offers or a candidate accepts. */
+export const WORK_MODES: { value: WorkMode; label: string; icon: LucideIcon; tone: Tone }[] = [
+  { value: 'onsite', label: 'On site', icon: Building2, tone: 'chart-1' },
+  { value: 'hybrid', label: 'Hybrid', icon: ArrowLeftRight, tone: 'chart-2' },
+  { value: 'remote', label: 'Remote', icon: House, tone: 'chart-4' },
+]
 
 export type CategoryKey = SkillCategory | 'other'
 
