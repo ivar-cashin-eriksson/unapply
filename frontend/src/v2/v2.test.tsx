@@ -698,13 +698,55 @@ describe('Profile (/v2/candidate/profile)', () => {
   })
 })
 
-describe('the everyday app (made-up data for now)', () => {
-  it('renders every page without crashing', async () => {
-    signIn('candidate', 'alex')
-    for (const path of ['/v2/candidate/grow', '/v2/candidate/profile', '/v2/components']) {
-      const { unmount } = renderApp(path)
-      expect((await screen.findAllByRole('heading', { level: 1 })).length).toBeGreaterThan(0)
-      unmount()
-    }
+describe('Grow (/v2/candidate/grow)', () => {
+  it('lists the skills jobs ask for that the profile lacks, the candidate\'s own jobs first', async () => {
+    home()
+    renderApp('/v2/candidate/grow')
+    const list = await screen.findByRole('list', { name: 'Skills jobs ask for' })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows[0]).toHaveTextContent('sql')
+    expect(rows[0]).toHaveTextContent('Fjord Grocery ApS')
+    expect(within(list).getByText('1 job that fits you')).toBeInTheDocument()
+  })
+
+  it('adds a skill the candidate has after all', async () => {
+    home()
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
+    const { user } = renderApp('/v2/candidate/grow')
+    await user.click(await screen.findByRole('button', { name: 'I have sql' }))
+    expect(save.mock.calls[0][1].add_skills).toEqual([{ name: 'sql', level: null, note: 'Added from Grow.' }])
+    expect(save.mock.calls[0][1].approve).toBe(true)
+    expect(await screen.findAllByText('Added: rate it on your profile')).not.toHaveLength(0)
+  })
+
+  it('compares own levels with other candidates\' own levels, never an estimate', async () => {
+    home()
+    const d = dashboard()
+    d.areas[0].skills[0] = { ...d.areas[0].skills[0], self_level: 2 }
+    vi.spyOn(api, 'dashboard').mockResolvedValue(d)
+    renderApp('/v2/candidate/grow')
+    const list = await screen.findByRole('list', { name: 'Skills others rate themselves higher in' })
+    expect(list).toHaveTextContent('You: 2 Basic · most say 4 Advanced')
+  })
+
+  it('says when too few candidates share a skill to compare', async () => {
+    home()
+    vi.spyOn(api, 'dashboard').mockResolvedValue(dashboard({ compared_with: 0 }))
+    renderApp('/v2/candidate/grow')
+    expect(await screen.findByText('Too few candidates yet')).toBeInTheDocument()
+  })
+
+  it('counts every job by how far it got', async () => {
+    home({ connections: [progressed('requested')] })
+    renderApp('/v2/candidate/grow')
+    const numbers = await screen.findByRole('list', { name: 'Your jobs by how far they got' })
+    expect(within(numbers).getAllByRole('listitem').map((li) => li.firstChild?.textContent)).toEqual(['1', '1', '1', '0', '0'])
+  })
+})
+
+describe('the component gallery (/v2/components)', () => {
+  it('renders without crashing', async () => {
+    renderApp('/v2/components')
+    expect((await screen.findAllByRole('heading', { level: 1 })).length).toBeGreaterThan(0)
   })
 })
