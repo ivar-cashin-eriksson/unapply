@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { api, describeError } from '@/lib/api'
-import type { Questions as QuestionList } from '@/lib/types'
+import type { Listing, Questions as QuestionList } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { Panel, Section } from '@/v2/components/layout'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
@@ -38,9 +38,10 @@ function loadQuestions(name: string): Promise<QuestionList> {
 
 /**
  * Questions about the biggest gaps in the profile, on Home: answered any time, never
- * in the way of setting up. Shows nothing once none are waiting.
+ * in the way of setting up. Each says which of the candidate's `jobs` asks for the
+ * skill, when one does. Shows nothing once none are waiting.
  */
-export function QuestionsCard({ name }: { name: string }) {
+export function QuestionsCard({ name, jobs = [] }: { name: string; jobs?: Listing[] }) {
   const questions = useResource(() => loadQuestions(name), name)
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [sent, setSent] = useState(0)
@@ -50,6 +51,13 @@ export function QuestionsCard({ name }: { name: string }) {
   const waiting = questions.data?.waiting ?? []
   const given = Object.fromEntries(Object.entries(answers).filter(([, a]) => a.trim()))
   const count = Object.keys(given).length
+  /** Why answer: the candidate's jobs that name the skill, or the question's own reason. */
+  const why = (skill: string, own: string) => {
+    const asking = jobs.filter((l) => l.skills.includes(skill)).map((l) => l.company)
+    if (asking.length === 0) return own
+    const who = asking.length <= 2 ? asking.join(' and ') : `${asking.slice(0, 2).join(', ')} and ${asking.length - 2} more of your jobs`
+    return `${who} ${asking.length === 1 ? 'asks' : 'ask'} for ${skill}. ${own}`
+  }
   // The first few, and any with an answer; the rest one click away, so Home stays short.
   const shown = all ? waiting : waiting.filter((q, i) => i < FIRST || answers[q.skill])
   const hidden = waiting.length - shown.length
@@ -101,7 +109,7 @@ export function QuestionsCard({ name }: { name: string }) {
               <Label htmlFor={`q-${q.skill}`} className="block leading-snug">
                 {q.text}
               </Label>
-              <p className="text-xs text-muted-foreground">{q.why}</p>
+              <p className="text-xs text-muted-foreground">{why(q.skill, q.why)}</p>
               <Textarea
                 id={`q-${q.skill}`}
                 rows={3}

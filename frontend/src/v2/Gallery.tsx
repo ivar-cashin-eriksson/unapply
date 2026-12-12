@@ -22,7 +22,7 @@ import { LevelHelp, LevelMeter, LevelScale, type Level, type LevelSize } from '@
 import { ClaimItem, SupportBadge } from '@/v2/components/profile'
 import { ChipInput, ToggleTiles } from '@/v2/components/choices'
 import { DateField } from '@/v2/components/date'
-import { ListingCard, RankCheer } from '@/v2/components/listing'
+import { Celebration, ListingCard, RankCheer, StageTrack } from '@/v2/components/listing'
 import { rankCheer } from '@/v2/listing'
 import { ACHIEVEMENT_KINDS, EXPERIENCE_KINDS } from '@/v2/components/kinds'
 import {
@@ -258,6 +258,20 @@ export function Gallery() {
               })}
             </div>
             <p className="mt-2 text-sm text-muted-foreground">Shown only when the place is good: first, top 3, top 5 or 10 % of 100 or more, or top 10 of 25 or more. Never on Home except as news.</p>
+          </Item>
+          <Item name="StageTrack: how far a connection got, no rank">
+            <div className="space-y-2">
+              <StageTrack label="Connected" progress={null} />
+              <StageTrack label="Revealed" progress={{ revealed_at: '2026-12-01', requested_at: null, answer: null }} />
+              <StageTrack label="Asked" progress={{ revealed_at: '2026-12-01', requested_at: '2026-12-02', answer: null }} />
+              <StageTrack label="Applied" progress={{ revealed_at: '2026-12-01', requested_at: '2026-12-02', answer: 'applied' }} />
+              <StageTrack label="Declined" progress={{ revealed_at: '2026-12-01', requested_at: '2026-12-02', answer: 'declined' }} />
+            </div>
+          </Item>
+          <Item name="Celebration: a milestone, once">
+            <Celebration title="Smørblomst Mejeri revealed you!" onDismiss={() => undefined}>
+              Out of everyone connected to Junior Data Scientist, they want to know who you are.
+            </Celebration>
           </Item>
           <Item name="ListingCard: a real job, to connect to">
             <GalleryListing />
@@ -505,6 +519,9 @@ function GalleryListing() {
         skills={new Set(['python', 'sql', 'demand forecasting'])}
         connected={on}
         onToggle={() => setOn(!on)}
+        isNew
+        closesIn={on ? null : 3}
+        onDismiss={() => undefined}
       />
     </ul>
   )
