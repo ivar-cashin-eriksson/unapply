@@ -4,9 +4,7 @@ import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { signIn } from '@/lib/account'
 import { LevelMeter, type Level, type LevelSize } from '@/v2/components/level'
-import { renderApp } from '@/test/render'
 
 function Editable({ size = 'default' }: { size?: LevelSize }) {
   const [level, setLevel] = useState<Level>(3)
@@ -56,16 +54,5 @@ describe('LevelMeter', () => {
       </TooltipProvider>,
     )
     expect(screen.getByLabelText('Python level: 4 Advanced, evidence 3 Working')).toHaveTextContent('4')
-  })
-
-  it('keeps profile level changes waiting until confirmed', async () => {
-    signIn('candidate', 'alex')
-    const { user } = renderApp('/v2/candidate/profile')
-    const sql = await screen.findAllByRole('radiogroup', { name: 'SQL level' })
-    expect(screen.queryByText(/changes? waiting/)).not.toBeInTheDocument()
-    await user.click(sql[0].querySelector('[aria-label="3 Working"]')!)
-    expect(screen.getByText(/1 change waiting/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(screen.queryByText(/changes? waiting/)).not.toBeInTheDocument()
   })
 })

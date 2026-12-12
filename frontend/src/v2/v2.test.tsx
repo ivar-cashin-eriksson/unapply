@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { signIn } from '@/lib/account'
 import { api, ApiError } from '@/lib/api'
-import type { Connection, Fit } from '@/lib/types'
+import type { Connection, Discoverability, Fit } from '@/lib/types'
 import { board, candidate, connection, dashboard, DAIRY, fit, listing, profile, progressed, questions, reviewForm } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 
@@ -589,14 +589,116 @@ describe("a job's page (/v2/candidate/jobs/:job)", () => {
   })
 })
 
-describe('the everyday app (made-up data for now)', () => {
+const FOUND_OFF: Discoverability = {
+  on: false,
+  enabled_at: null,
+  disabled_at: null,
+  seniorities: [],
+  locations: [],
+  work_modes: [],
+  skills: [],
+  title_words: [],
+  salary_min: null,
+  salary_currency: null,
+}
+
+/** The profile page, with the calls it makes mocked. */
+function profilePage() {
+  signIn('candidate', 'alex')
+  vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ name: 'alex', has_profile: true, approved: true }))
+  vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+  vi.spyOn(api, 'contact').mockResolvedValue({ name: 'Alex Jensen', email: 'alex@example.com', phone: null })
+  vi.spyOn(api, 'discoverability').mockResolvedValue(FOUND_OFF)
+}
+
+describe('Profile (/v2/candidate/profile)', () => {
+  it('rates many skills at once, saved together', async () => {
+    profilePage()
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
+    const { user } = renderApp('/v2/candidate/profile')
+    const python = (await screen.findAllByRole('radiogroup', { name: 'python level' }))[0]
+    await user.click(within(python).getByRole('radio', { name: /^3/ }))
+    await user.click(within(screen.getAllByRole('radiogroup', { name: 'cobol level' })[0]).getByRole('radio', { name: /^1/ }))
+    expect(screen.getByText(/2 levels changed/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const sent = save.mock.calls[0][1]
+    expect(sent.skills.map((x) => [x.name, x.level])).toEqual([
+      ['python', 3],
+      ['forecasting', 4],
+      ['cobol', 1],
+    ])
+    expect(sent.approve).toBe(true)
+    await waitFor(() => expect(screen.queryByText(/levels changed/)).not.toBeInTheDocument())
+  })
+
+  it('undoes level changes not saved yet', async () => {
+    profilePage()
+    const { user } = renderApp('/v2/candidate/profile')
+    await user.click(within((await screen.findAllByRole('radiogroup', { name: 'python level' }))[0]).getByRole('radio', { name: /^3/ }))
+    expect(screen.getByText(/1 level changed/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(screen.queryByText(/level changed/)).not.toBeInTheDocument()
+  })
+
+  it('shows only the skills not rated yet, on request', async () => {
+    profilePage()
+    const { user } = renderApp('/v2/candidate/profile')
+    await user.click(await screen.findByRole('button', { name: 'Not rated (2)' }))
+    expect(screen.queryAllByRole('radiogroup', { name: 'forecasting level' })).toHaveLength(0)
+    expect(screen.getAllByRole('radiogroup', { name: 'python level' }).length).toBeGreaterThan(0)
+  })
+
   it('never shows the candidate a skill estimate (docs/decisions.md)', async () => {
-    signIn('candidate', 'alex')
+    profilePage()
     renderApp('/v2/candidate/profile')
     expect((await screen.findAllByRole('radiogroup')).length).toBeGreaterThan(0)
     expect(document.querySelector('[aria-label*="evidence"]')).toBeNull()
   })
 
+  it('shows how employers see the candidate, and what stays hidden', async () => {
+    profilePage()
+    renderApp('/v2/candidate/profile')
+    expect(await screen.findByRole('list', { name: 'Roles employers see' })).toHaveTextContent('Data Scientist, Nordic Retail Group')
+    expect(within(screen.getByRole('list', { name: 'Hidden until they reveal you' })).getByText(/Your name and contact details/)).toBeInTheDocument()
+  })
+
+  it('lets employers find the candidate, for the jobs they choose, and stops it', async () => {
+    profilePage()
+    const on: Discoverability = { ...FOUND_OFF, on: true, enabled_at: '2026-12-12T10:00:00', locations: ['Copenhagen'], work_modes: ['hybrid'] }
+    const save = vi.spyOn(api, 'saveDiscoverability').mockResolvedValue(on)
+    const stop = vi.spyOn(api, 'stopDiscoverability').mockResolvedValue(FOUND_OFF)
+    const { user } = renderApp('/v2/candidate/profile')
+    await user.click(await screen.findByRole('button', { name: 'Choose which jobs' }))
+    await user.click(screen.getByRole('checkbox', { name: /junior/i }))
+    await user.click(screen.getByRole('button', { name: 'Turn on' }))
+    expect(save).toHaveBeenCalledWith('alex', expect.objectContaining({ seniorities: ['junior'], locations: ['Copenhagen'], work_modes: ['hybrid'] }))
+    expect(await screen.findByText('Employers can find you')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Turn off' }))
+    expect(stop).toHaveBeenCalledWith('alex')
+  })
+
+  it('edits what the candidate looks for, and comes back to the profile', async () => {
+    profilePage()
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
+    const { user, location } = renderApp('/v2/candidate/profile')
+    await user.click(within((await screen.findByRole('heading', { name: "What you're looking for" })).closest('section')!).getByRole('link', { name: 'Edit' }))
+    expect(screen.queryByRole('list', { name: 'Steps' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /^Save/ }))
+    expect(save).toHaveBeenCalled()
+    await waitFor(() => expect(location()).toBe('/v2/candidate/profile'))
+  })
+
+  it('changes the contact details employers see at a reveal', async () => {
+    profilePage()
+    const save = vi.spyOn(api, 'saveContact').mockResolvedValue({ name: 'Alex Jensen', email: 'alex@example.com', phone: '+45 12 34 56 78' })
+    const { user } = renderApp('/v2/candidate/profile')
+    await user.type(await screen.findByLabelText('Phone'), '+45 12 34 56 78')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(save).toHaveBeenCalledWith('alex', { name: 'Alex Jensen', email: 'alex@example.com', phone: '+45 12 34 56 78' })
+  })
+})
+
+describe('the everyday app (made-up data for now)', () => {
   it('renders every page without crashing', async () => {
     signIn('candidate', 'alex')
     for (const path of ['/v2/candidate/grow', '/v2/candidate/profile', '/v2/components']) {

@@ -24,7 +24,7 @@ const isEmpty = (p: PreferencesForm) =>
  * The profile was approved on the step before, so this saves it again with the
  * preferences changed and nothing else.
  */
-export function Preferences({ name, back, next }: { name: string; back: string; next: string }) {
+export function Preferences({ name, back, next, done = 'Finish' }: { name: string; back: string; next: string; done?: string }) {
   const review = useResource(() => api.review(name), name)
   if (review.error || !review.data)
     return (
@@ -33,19 +33,19 @@ export function Preferences({ name, back, next }: { name: string; back: string; 
         {review.error ? <p role="alert" className="text-destructive">{describeError(review.error)}</p> : <LoadingStep />}
         <StepFooter back={back}>
           <ActionButton busy={false} busyLabel="Saving" disabled>
-            Finish <ArrowRight aria-hidden />
+            {done} <ArrowRight aria-hidden />
           </ActionButton>
         </StepFooter>
       </>
     )
-  return <Editor name={name} form={review.data} back={back} next={next} />
+  return <Editor name={name} form={review.data} back={back} next={next} done={done} />
 }
 
 function Title() {
   return <StepTitle title="What you're looking for">We only show you jobs that fit. Leave anything blank to keep it open.</StepTitle>
 }
 
-function Editor({ name, form, back, next }: { name: string; form: ReviewForm; back: string; next: string }) {
+function Editor({ name, form, back, next, done }: { name: string; form: ReviewForm; back: string; next: string; done: string }) {
   const navigate = useNavigate()
   const [p, setP] = useState(form.preferences)
   const { busy, error, run } = useAction()
@@ -106,7 +106,7 @@ function Editor({ name, form, back, next }: { name: string; form: ReviewForm; ba
       </Panel>
       <StepFooter back={back} error={error} status="Blank means open to anything.">
         <ActionButton onClick={finish} busy={busy} busyLabel="Saving">
-          Finish <ArrowRight aria-hidden />
+          {done} <ArrowRight aria-hidden />
         </ActionButton>
       </StepFooter>
     </div>
