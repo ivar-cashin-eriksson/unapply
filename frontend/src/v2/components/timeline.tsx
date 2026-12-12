@@ -170,8 +170,9 @@ export function Timeline({
           <div aria-hidden className="grid grid-cols-[130px_1fr] gap-2.5">
             <span />
             <div className="relative h-4">
-              {[...labelled].map((y) => (
-                <span key={y} style={{ left: pct(y) }} className="absolute -translate-x-1/2 font-mono text-[11px] text-muted-foreground">
+              {[...labelled].map((y, i) => (
+                // Every other label only on a narrow screen, so they don't run together.
+                <span key={y} style={{ left: pct(y) }} className={cn('absolute -translate-x-1/2 font-mono text-[11px] text-muted-foreground', i % 2 === 1 && 'max-sm:hidden')}>
                   {y}
                 </span>
               ))}
