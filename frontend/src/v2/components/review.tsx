@@ -330,3 +330,14 @@ export function Field({ label, children, className }: { label: string; children:
     </label>
   )
 }
+
+/** A skill as a pill: its category's dot and its name, with a level control or anything else after. */
+export function SkillChip({ name, category, children }: { name: string; category: SkillCategory | null; children?: ReactNode }) {
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full border bg-card py-0.5 pl-2.5 text-[13px]', children ? 'pr-0.5' : 'pr-2.5')}>
+      <CategoryDot category={category} />
+      {name}
+      {children}
+    </span>
+  )
+}
