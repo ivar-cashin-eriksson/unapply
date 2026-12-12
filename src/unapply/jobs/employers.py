@@ -1,7 +1,9 @@
 """Employer accounts: which company each job belongs to.
 
 An employer signs in as a company and sees only that company's jobs. There are no
-passwords yet: the sign-in is a demo, so this module only groups jobs by company.
+passwords yet: the sign-in is a demo. An account (`EmployerAccount`) says who
+registered a company and the email they sign in by; this module groups jobs by
+company, with or without an account.
 
 A job's employer is the account that created it (the `employer` setting), or else
 the company named in its ad or rubric, so jobs created before accounts, and the demo
@@ -12,6 +14,7 @@ employer.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
@@ -37,6 +40,29 @@ class Employer(BaseModel):
     name: str
     jobs: list[str]
     filled: list[str]
+
+
+class EmployerAccount(BaseModel):
+    """Who registered a company, and the email they sign in by.
+
+    There are no passwords yet: the email alone signs in, as for candidates.
+
+    Parameters
+    ----------
+    company : str
+        The company, as registered.
+    name : str
+        The person who registered it.
+    email : str
+        The email they sign in by, lowercase.
+    created_at : datetime
+        When they registered.
+    """
+
+    company: str
+    name: str
+    email: str
+    created_at: datetime
 
 
 def employer_key(name: str) -> str:

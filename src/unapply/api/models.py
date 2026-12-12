@@ -105,7 +105,7 @@ class Registration(BaseModel):
 
 
 class SignIn(BaseModel):
-    """A candidate signing in.
+    """A candidate or an employer signing in.
 
     Parameters
     ----------
@@ -115,6 +115,43 @@ class SignIn(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
+    email: str = Field(pattern=EMAIL_PATTERN, max_length=254)
+
+
+class EmployerRegistration(BaseModel):
+    """An employer registering their company.
+
+    Parameters
+    ----------
+    company : str
+        The company, at most 200 characters.
+    name : str
+        The name of the person registering, at most 200 characters.
+    email : str
+        The email they sign in by.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    company: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=200)
+    email: str = Field(pattern=EMAIL_PATTERN, max_length=254)
+
+
+class EmployerContact(BaseModel):
+    """Who an employer's account is for, as they change it.
+
+    Parameters
+    ----------
+    name : str
+        Their name, at most 200 characters.
+    email : str
+        The email they sign in by.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=200)
     email: str = Field(pattern=EMAIL_PATTERN, max_length=254)
 
 

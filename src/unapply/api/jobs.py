@@ -12,6 +12,7 @@ from unapply.api.candidates import demos, free_name
 from unapply.api.deps import AllowAPI, Context, Ctx
 from unapply.api.models import JobAd, JobSummary, NewJob, RubricExtraction, RubricForm
 from unapply.app import demo
+from unapply.evaluation.pool import load_pool, store_pool_candidates
 from unapply.jobs.board import closing_date, job_links
 from unapply.jobs.employers import Employer, employer_jobs, employers, job_employer
 from unapply.jobs.extract import extract_job
@@ -169,12 +170,17 @@ def save_rubric(name: str, body: RubricForm, ctx: Ctx) -> Rubric:
 
 
 @demos.post("/job", status_code=status.HTTP_201_CREATED, tags=["demos"])
-def create_demo_job(ctx: Ctx, employer: str | None = None) -> JobSummary:
+def create_demo_job(
+    ctx: Ctx, employer: str | None = None, pool: bool = False
+) -> JobSummary:
     """Create a Fjord Grocery demo job, which replays a recorded rubric for free.
 
     Named "fjord-grocery-demo", or with a number if taken. Its ad is fixed, so the
     recording fits it. It belongs to `employer`, the signed-in company, or else
-    to Fjord Grocery ApS.
+    to Fjord Grocery ApS. With `pool`, the 12 synthetic candidates of the
+    shortlist demo are stored too, unless they are already: as demo candidates
+    they count as connected to every demo job, so the job has candidates to rank
+    once its rubric is approved.
     """
     if not demo.available():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "The demo isn't installed.")
@@ -188,6 +194,8 @@ def create_demo_job(ctx: Ctx, employer: str | None = None) -> JobSummary:
         title=None,
         employer=employer or DEMO_EMPLOYER,
     )
+    if pool:
+        store_pool_candidates(ctx.repo, load_pool())
     return summary(ctx, name)
 
 
