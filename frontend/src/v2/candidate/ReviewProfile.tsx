@@ -53,8 +53,8 @@ import {
 import { DateField } from '@/v2/components/date'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { Timeline, type TimelineBar, type TimelineMarker, type TimelineUndated } from '@/v2/components/timeline'
-import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
-import { useAction } from '@/v2/candidate/useAction'
+import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/components/steps'
+import { useAction } from '@/v2/useAction'
 
 /*
  * The setup's "Check your profile" step (docs/design/review-profile-mockup.html).

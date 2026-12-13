@@ -183,10 +183,10 @@ export function StageTrack({ progress, label }: { progress: Parameters<typeof st
 }
 
 /**
- * A big, once-only banner for a milestone: the first reveal, being asked to apply, a
- * top place, a job won. Dismissed for good with its button.
+ * A big banner for a milestone: the first reveal, being asked to apply, a top place,
+ * a job won or filled. With `onDismiss`, once only: dismissed for good with its button.
  */
-export function Celebration({ title, children, onDismiss }: { title: string; children: ReactNode; onDismiss: () => void }) {
+export function Celebration({ title, children, onDismiss }: { title: string; children: ReactNode; onDismiss?: () => void }) {
   return (
     <section
       aria-label={title}
@@ -200,17 +200,32 @@ export function Celebration({ title, children, onDismiss }: { title: string; chi
           <h2 className="font-heading text-2xl font-semibold tracking-tight">{title}</h2>
           <p className="text-muted-foreground">{children}</p>
         </div>
-        <Button onClick={onDismiss}>Nice!</Button>
+        {onDismiss && <Button onClick={onDismiss}>Nice!</Button>}
       </div>
     </section>
   )
 }
 
-/** One thing waiting for the candidate: who, what, and what to do. */
-export function TurnRow({ company, title, detail, children }: { company: string; title: string; detail: string; children: ReactNode }) {
+/**
+ * One thing waiting for you: who, what, and what to do. `company` draws its mark;
+ * `lead` puts something else there, such as a candidate's avatar.
+ */
+export function TurnRow({
+  company,
+  lead,
+  title,
+  detail,
+  children,
+}: {
+  company?: string
+  lead?: ReactNode
+  title: string
+  detail: string
+  children: ReactNode
+}) {
   return (
     <li className="flex flex-wrap items-center gap-4 rounded-xl border border-ring/40 bg-card p-4">
-      <CompanyMark name={company} />
+      {lead ?? (company && <CompanyMark name={company} />)}
       <div className="min-w-0 flex-1">
         <div className="font-medium">{title}</div>
         <div className="text-sm text-muted-foreground">{detail}</div>

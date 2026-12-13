@@ -872,3 +872,72 @@ def test_hiring_someone_found_in_a_search_tells_them(client, repo):
     (invitation,) = ok(client.get(f"/candidates/{name}/invitations"))
     assert invitation["filled_at"] == state["filled_at"] and invitation["hired"]
     assert repo.progress(name, job).hired_at is not None
+
+
+def test_the_made_up_candidates_of_a_demo_job_answer_when_played(client):
+    job = ok(client.post("/demos/shortlist"), 201)["name"]
+    ok(client.post(f"/jobs/{job}/match"))
+    asked, written, untouched = [
+        c["profile_id"]
+        for c in ok(client.get(f"/jobs/{job}/shortlist"))["candidates"][:3]
+    ]
+    john, john_id = john_on(client, job)
+    for profile_id in (asked, written, john_id):
+        ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+    for profile_id in (asked, john_id):
+        ok(client.post(f"/jobs/{job}/candidates/{profile_id}/request-application"), 201)
+    for profile_id in (asked, written, john_id):
+        ok(
+            client.post(
+                f"/jobs/{job}/candidates/{profile_id}/messages", json={"text": "Hello!"}
+            ),
+            201,
+        )
+
+    # The pool candidate asked to apply applies, with a letter; both write back.
+    assert ok(client.post(f"/demos/jobs/{job}/answers")) == {"applied": 1, "replied": 2}
+    shortlist = {
+        c["profile_id"]: c
+        for c in ok(client.get(f"/jobs/{job}/shortlist"))["candidates"]
+    }
+    progress = shortlist[asked]["progress"]
+    assert progress["stage"] == "applied"
+    assert progress["letter"].startswith("Thank you for asking me to apply for")
+    assert shortlist[asked]["contact"]["name"] in progress["letter"]
+    assert shortlist[written]["progress"]["stage"] == "revealed"
+    assert shortlist[untouched]["progress"]["stage"] == "connected"
+    for profile_id in (asked, written):
+        thread = ok(client.get(f"/jobs/{job}/candidates/{profile_id}/messages"))
+        assert [m["sender"] for m in thread["messages"]] == ["employer", "candidate"]
+
+    # A real candidate, even a demo one, answers only for themselves.
+    assert connection(client, john, job)["progress"]["answer"] is None
+    john_thread = ok(client.get(f"/jobs/{job}/candidates/{john_id}/messages"))
+    assert [m["sender"] for m in john_thread["messages"]] == ["employer"]
+
+    # Played again, nobody answers twice.
+    assert ok(client.post(f"/demos/jobs/{job}/answers")) == {"applied": 0, "replied": 0}
+
+
+def test_the_made_up_candidates_answer_no_more_once_the_job_is_filled(client):
+    job = ok(client.post("/demos/shortlist"), 201)["name"]
+    ok(client.post(f"/jobs/{job}/match"))
+    profile_id = ok(client.get(f"/jobs/{job}/shortlist"))["candidates"][0]["profile_id"]
+    ok(client.post(f"/jobs/{job}/candidates/{profile_id}/reveal"), 201)
+    message = {"text": "Hello!"}
+    ok(client.post(f"/jobs/{job}/candidates/{profile_id}/messages", json=message), 201)
+    ok(client.post(f"/jobs/{job}/fill", json={"hired": [profile_id]}))
+
+    response = client.post(f"/demos/jobs/{job}/answers")
+    assert response.status_code == 409
+    assert "filled" in response.json()["detail"]
+    thread = ok(client.get(f"/jobs/{job}/candidates/{profile_id}/messages"))
+    assert [m["sender"] for m in thread["messages"]] == ["employer"]
+
+
+def test_only_a_demo_jobs_candidates_answer_by_themselves(client):
+    ad = "# Analyst\n\nWe hire an analyst."
+    job = ok(client.post("/jobs", json={"name": "analyst", "ad": ad}), 201)["name"]
+    response = client.post(f"/demos/jobs/{job}/answers")
+    assert response.status_code == 409
+    assert "demo" in response.json()["detail"]

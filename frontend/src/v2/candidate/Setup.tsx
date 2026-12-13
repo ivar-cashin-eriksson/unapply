@@ -14,8 +14,8 @@ import { Stepper } from '@/v2/components/setup'
 import { ConnectJobs } from '@/v2/candidate/ConnectJobs'
 import { Preferences } from '@/v2/candidate/Preferences'
 import { ReviewProfile } from '@/v2/candidate/ReviewProfile'
-import { ActionButton, StepFooter, StepTitle } from '@/v2/candidate/steps'
-import { useAction } from '@/v2/candidate/useAction'
+import { ActionButton, StepFooter, StepTitle } from '@/v2/components/steps'
+import { useAction } from '@/v2/useAction'
 
 const STEPS = [
   { path: 'account', label: 'Account' },

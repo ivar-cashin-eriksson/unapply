@@ -36,6 +36,14 @@
   --chart-3: #D06454;
   --chart-4: #009CA3;
   --chart-5: #9773D0;
+  /*
+   * The candidates compared on a spider chart, in this order. Checked as a set: every
+   * pair stays apart, colour-blind readers included, in both modes. Series 2 and 3 are
+   * under 3:1 on the light card, so a chart using them always has a legend and a table.
+   */
+  --series-1: #257DE0;
+  --series-2: #F47230;
+  --series-3: #00B894;
   --sidebar: #181D23;
   --sidebar-foreground: #F6F7F8;
   --sidebar-primary: #8BB705;
@@ -76,6 +84,9 @@
   --chart-3: #F49383;
   --chart-4: #30C8CF;
   --chart-5: #BD9FF2;
+  --series-1: #338CED;
+  --series-2: #E76624;
+  --series-3: #00A888;
   --sidebar: #050709;
   --sidebar-foreground: #EBEDEF;
   --sidebar-primary: #9AC72B;
@@ -84,4 +95,28 @@
   --sidebar-accent-foreground: #EBEDEF;
   --sidebar-border: #2E3133;
   --sidebar-ring: #9AC72B;
+}
+
+/*
+ * The employer side: the same design with its own accent (indigo instead of lime),
+ * so either side is recognisable at a glance. `data-side="employer"` is set on
+ * <html> while an employer page is open (`useSide`), so dialogs and menus, which
+ * render outside the page, take it too. Only the accent changes: the chart colours
+ * stay, since skill categories and avatars use them on both sides.
+ */
+[data-side='employer'] {
+  --accent: #E8EBFD;
+  --accent-foreground: #2E3A99;
+  --ring: #5468E8;
+  --sidebar-primary: #5468E8;
+  --sidebar-ring: #5468E8;
+}
+
+.dark[data-side='employer'],
+.dark [data-side='employer'] {
+  --accent: #1E2346;
+  --accent-foreground: #BAC4FF;
+  --ring: #8C9BFF;
+  --sidebar-primary: #8C9BFF;
+  --sidebar-ring: #8C9BFF;
 }

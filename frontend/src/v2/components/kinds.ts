@@ -26,13 +26,13 @@ import type { AchievementKind, ExperienceKind, PersonalKind, SkillCategory, Work
 export type Tone = 'chart-1' | 'chart-2' | 'chart-3' | 'chart-4' | 'chart-5' | 'muted'
 
 /** Tailwind classes per tone, written out in full so Tailwind finds them. */
-export const TONE: Record<Tone, { tile: string; dot: string; bar: string; barActive: string; text: string }> = {
-  'chart-1': { tile: 'bg-chart-1/15 text-chart-1', dot: 'bg-chart-1', bar: 'bg-chart-1/30', barActive: 'bg-chart-1/55 ring-2 ring-chart-1', text: 'text-chart-1' },
-  'chart-2': { tile: 'bg-chart-2/15 text-chart-2', dot: 'bg-chart-2', bar: 'bg-chart-2/30', barActive: 'bg-chart-2/55 ring-2 ring-chart-2', text: 'text-chart-2' },
-  'chart-3': { tile: 'bg-chart-3/15 text-chart-3', dot: 'bg-chart-3', bar: 'bg-chart-3/30', barActive: 'bg-chart-3/55 ring-2 ring-chart-3', text: 'text-chart-3' },
-  'chart-4': { tile: 'bg-chart-4/15 text-chart-4', dot: 'bg-chart-4', bar: 'bg-chart-4/30', barActive: 'bg-chart-4/55 ring-2 ring-chart-4', text: 'text-chart-4' },
-  'chart-5': { tile: 'bg-chart-5/15 text-chart-5', dot: 'bg-chart-5', bar: 'bg-chart-5/30', barActive: 'bg-chart-5/55 ring-2 ring-chart-5', text: 'text-chart-5' },
-  muted: { tile: 'bg-muted-foreground/15 text-muted-foreground', dot: 'bg-muted-foreground', bar: 'bg-muted-foreground/30', barActive: 'bg-muted-foreground/55 ring-2 ring-muted-foreground', text: 'text-muted-foreground' },
+export const TONE: Record<Tone, { tile: string; dot: string; bar: string; barActive: string; text: string; fill: string }> = {
+  'chart-1': { tile: 'bg-chart-1/15 text-chart-1', dot: 'bg-chart-1', bar: 'bg-chart-1/30', barActive: 'bg-chart-1/55 ring-2 ring-chart-1', text: 'text-chart-1', fill: 'fill-chart-1' },
+  'chart-2': { tile: 'bg-chart-2/15 text-chart-2', dot: 'bg-chart-2', bar: 'bg-chart-2/30', barActive: 'bg-chart-2/55 ring-2 ring-chart-2', text: 'text-chart-2', fill: 'fill-chart-2' },
+  'chart-3': { tile: 'bg-chart-3/15 text-chart-3', dot: 'bg-chart-3', bar: 'bg-chart-3/30', barActive: 'bg-chart-3/55 ring-2 ring-chart-3', text: 'text-chart-3', fill: 'fill-chart-3' },
+  'chart-4': { tile: 'bg-chart-4/15 text-chart-4', dot: 'bg-chart-4', bar: 'bg-chart-4/30', barActive: 'bg-chart-4/55 ring-2 ring-chart-4', text: 'text-chart-4', fill: 'fill-chart-4' },
+  'chart-5': { tile: 'bg-chart-5/15 text-chart-5', dot: 'bg-chart-5', bar: 'bg-chart-5/30', barActive: 'bg-chart-5/55 ring-2 ring-chart-5', text: 'text-chart-5', fill: 'fill-chart-5' },
+  muted: { tile: 'bg-muted-foreground/15 text-muted-foreground', dot: 'bg-muted-foreground', bar: 'bg-muted-foreground/30', barActive: 'bg-muted-foreground/55 ring-2 ring-muted-foreground', text: 'text-muted-foreground', fill: 'fill-muted-foreground' },
 }
 
 export interface Look {

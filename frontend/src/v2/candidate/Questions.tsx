@@ -10,8 +10,8 @@ import { useResource } from '@/lib/useResource'
 import { Panel, Section } from '@/v2/components/layout'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { SkillChip } from '@/v2/components/review'
-import { ActionButton, LoadingStep } from '@/v2/candidate/steps'
-import { useAction } from '@/v2/candidate/useAction'
+import { ActionButton, LoadingStep } from '@/v2/components/steps'
+import { useAction } from '@/v2/useAction'
 
 /** How many questions show before "Show more". */
 const FIRST = 4

@@ -24,10 +24,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
 
+from unapply.api.candidates import demos
 from unapply.api.deps import AllowAPI, Context, Ctx, download
 from unapply.api.models import (
     Connection,
     ContactForm,
+    DemoAnswers,
     EmployerProgress,
     FillForm,
     FillState,
@@ -53,6 +55,7 @@ from unapply.jobs.hiring import (
     request_application,
     reveal,
 )
+from unapply.jobs.messages import send, thread
 from unapply.llm import (
     API_SWITCH,
     APICallsDisabled,
@@ -166,6 +169,71 @@ def fill(job: str, body: FillForm, ctx: Ctx) -> FillState:
     except HiringError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from e
     return fill_state(job, ctx)
+
+
+@demos.post("/jobs/{job}/answers", tags=["demos"])
+def play_candidates(job: str, ctx: Ctx) -> DemoAnswers:
+    """Have a demo job's made-up candidates answer the employer, for free.
+
+    Each synthetic pool candidate the employer asked to apply, and who hasn't
+    answered, applies with a short letter made from their profile; each revealed
+    one whose thread ends with the employer's message writes back. Real candidates,
+    demo ones included, only ever answer for themselves, and no model is called.
+    Refused (409) for a job that isn't a demo, or once it is filled.
+    """
+    if not ctx.repo.job_settings(job).get("demo"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Only the made-up candidates of a demo job answer by themselves.",
+        )
+    if ctx.repo.filled_at(job) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The job is filled: its candidates don't answer any more.",
+        )
+    listing = find_listing(ctx.repo, job)
+    title = listing.title if listing is not None else "the job"
+    applied = replied = 0
+    for progress in ctx.repo.progresses(job=job):
+        name = progress.candidate
+        if not ctx.repo.settings(name).get("pool") or progress.revealed_at is None:
+            continue
+        asked = progress.requested_at is not None
+        if asked and progress.answer is None:
+            profile = ctx.repo.profile(name)
+            headline = profile.headline if profile is not None else ""
+            letter = _demo_letter(title, headline, contact(ctx, name).name)
+            _answer(ctx, name, job, "applied", letter)
+            applied += 1
+        messages = thread(ctx.repo, name, job)
+        if messages and messages[-1].sender == "employer":
+            send(
+                ctx.repo,
+                name,
+                job,
+                "candidate",
+                DEMO_REPLY_ASKED if asked else DEMO_REPLY,
+            )
+            replied += 1
+    return DemoAnswers(applied=applied, replied=replied)
+
+
+DEMO_REPLY = (
+    "Thanks for getting in touch! Happy to talk about the role: what suits you?"
+)
+DEMO_REPLY_ASKED = (
+    "Thank you! I've sent my application, and look forward to hearing from you."
+)
+
+
+def _demo_letter(title: str, headline: str, signature: str) -> str:
+    """Write a made-up candidate's short application letter from their headline."""
+    about = f"{headline.strip().rstrip('.')}.\n\n" if headline.strip() else ""
+    return (
+        f"Thank you for asking me to apply for {title}.\n\n{about}"
+        "I'd be glad to talk about the role, and how I could help your team.\n\n"
+        f"Best regards,\n{signature}"
+    )
 
 
 @router.get("/jobs/{job}/candidates/{profile_id}/files/{file_id}")

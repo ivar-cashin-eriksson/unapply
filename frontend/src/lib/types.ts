@@ -310,6 +310,20 @@ export interface FillState {
   candidates: { profile_id: string; name: string; hired: boolean }[]
 }
 
+/** Who registered a company, and the email they sign in by (no passwords yet). */
+export interface EmployerAccount {
+  company: string
+  name: string
+  email: string
+  created_at: string
+}
+
+/** What a demo job's made-up candidates did when played (`api.playCandidates`). */
+export interface DemoAnswers {
+  applied: number
+  replied: number
+}
+
 /** An employer account: a company and its jobs. */
 export interface Employer {
   name: string

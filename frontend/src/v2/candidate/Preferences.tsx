@@ -9,8 +9,8 @@ import { useResource } from '@/lib/useResource'
 import { ChipInput, ToggleTiles } from '@/v2/components/choices'
 import { WORK_MODES } from '@/v2/components/kinds'
 import { Panel } from '@/v2/components/layout'
-import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
-import { useAction } from '@/v2/candidate/useAction'
+import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/components/steps'
+import { useAction } from '@/v2/useAction'
 
 
 const CURRENCIES = ['DKK', 'SEK', 'NOK', 'EUR', 'GBP', 'USD']

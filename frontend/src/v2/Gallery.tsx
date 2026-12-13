@@ -13,7 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import type { Connection, Thread } from '@/lib/types'
+import type { Compared } from '@/v2/components/hiring'
+import type { Connection, Criterion, CriterionScore, EmployerProgress, Listing, SkillLevels, Thread } from '@/lib/types'
 import { FeedItem, MessageThread } from '@/v2/components/activity'
 import { Avatar, CompanyMark, Logo, ThemeToggle } from '@/v2/components/brand'
 import { EmptyState, PageHeader, Panel, Section, StatTile } from '@/v2/components/layout'
@@ -39,8 +40,33 @@ import {
   type Status,
 } from '@/v2/components/review'
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
-import { ActionButton, StepFooter } from '@/v2/candidate/steps'
+import { ActionButton, StepFooter } from '@/v2/components/steps'
 import { Timeline } from '@/v2/components/timeline'
+import {
+  AdPanel,
+  AliasAvatar,
+  ApplicationView,
+  AskTurn,
+  BoardPreview,
+  CandidateRow,
+  CompareTable,
+  ContactLines,
+  CriterionReason,
+  FilterChecks,
+  FoundCard,
+  HiringSteps,
+  HiringTrack,
+  JobCard,
+  JobStatusPill,
+  MeterList,
+  Pipeline,
+  RevealButton,
+  RoleList,
+  ScoreBins,
+  ScoreMeter,
+  SetAsideRow,
+} from '@/v2/components/hiring'
+import { SkillSpider } from '@/v2/components/spider'
 
 const COLOURS = [
   'background', 'foreground', 'card', 'primary', 'primary-foreground', 'secondary', 'muted', 'muted-foreground',
@@ -95,7 +121,82 @@ const GALLERY_THREAD: Thread = {
   ],
 }
 
-const GROUPS = ['Theme', 'Primitives', 'Layout', 'Jobs', 'Profile', 'Review', 'Activity', 'Setup'] as const
+/** Levels for the hiring specimens: one rated and supported, one inferred from a related skill. */
+const GALLERY_SKILLS: SkillLevels[] = [
+  { skill: 'python', own_level: 5, estimated_level: 4, confidence: 0.8, via: null, inferred_from: null },
+  { skill: 'sql', own_level: 4, estimated_level: 4, confidence: 0.8, via: 'dbt', inferred_from: null },
+  { skill: 'spark', own_level: null, estimated_level: 2, confidence: 0.4, via: null, inferred_from: ['python'] },
+]
+const GALLERY_CATEGORIES = { python: 'technology', sql: 'technology', spark: 'technology' } as const
+
+const GALLERY_COMPARED: Compared[] = [
+  { profile_id: 'a', alias: 'Candidate 7F3A', avatar: 112, contact: null, skills: GALLERY_SKILLS },
+  {
+    profile_id: 'b',
+    alias: 'Candidate 2C1D',
+    avatar: 845,
+    contact: { name: 'Kim Berg' },
+    skills: [
+      { skill: 'python', own_level: 4, estimated_level: 3, confidence: 0.8, via: null, inferred_from: null },
+      { skill: 'sql', own_level: 5, estimated_level: 5, confidence: 0.9, via: null, inferred_from: null },
+      { skill: 'spark', own_level: 3, estimated_level: 3, confidence: 0.6, via: null, inferred_from: null },
+    ],
+  },
+]
+
+const GALLERY_CRITERION: Criterion = {
+  id: 'c-python',
+  kind: 'must_have',
+  description: 'Strong Python',
+  skill: 'python',
+  min_level: 4,
+  weight: 5,
+  source_quote: 'Python and SQL required',
+}
+const GALLERY_SCORE: CriterionScore = {
+  criterion_id: 'c-python',
+  score: 0.85,
+  rationale: 'Rates themselves 5 out of 5 in python; their material supports 4. The job asks for 4. Backed by 2 quotes from their documents.',
+  evidence_ids: ['q1', 'q2'],
+}
+const GALLERY_QUOTES = new Map([
+  ['q1', { id: 'q1', source: 'cv', quote: 'Built the demand forecast in Python, cutting waste by 12%.' }],
+  ['q2', { id: 'q2', source: 'github', quote: 'Maintains a Python package for time series features.' }],
+])
+
+/** A candidate asked to apply, as the employer sees their progress. */
+const GALLERY_PROGRESS: EmployerProgress = {
+  profile_id: 'b',
+  stage: 'applied',
+  revealed_at: '2026-11-28T10:00:00',
+  requested_at: '2026-11-29T10:00:00',
+  answered_at: '2026-11-30T09:00:00',
+  letter: 'Dear Fjord Grocery,\n\nThank you for asking me to apply. I would love to help with your forecasts.\n\nBest regards,\nKim Berg',
+  files: [{ id: 1, name: 'kim-berg-cv.pdf', size: 184_320, uploaded_at: '2026-11-30T09:00:00' }],
+  unread_messages: 0,
+  declined_at: null,
+}
+
+const GALLERY_LISTING: Listing = {
+  name: 'gallery-employer',
+  vacancies: 1,
+  locations: ['Copenhagen'],
+  work_modes: ['hybrid'],
+  work_permits: ['EU'],
+  posted_at: '2026-12-01T09:00:00',
+  closes_on: '2027-01-15',
+  filled_at: null,
+  demo: true,
+  counts: null,
+  company: 'Fjord Grocery ApS',
+  title: 'Senior Data Scientist',
+  ad: 'We are looking for a senior data scientist to own our demand forecasts, from the data to the decisions they drive.',
+  seniority: 'senior',
+  skills: ['python', 'sql', 'forecasting', 'spark'],
+  skill_categories: { python: 'technology', sql: 'technology', forecasting: 'domain', spark: 'technology' },
+}
+
+const GROUPS = ['Theme', 'Primitives', 'Layout', 'Jobs', 'Profile', 'Review', 'Activity', 'Setup', 'Hiring'] as const
 
 /** Every component in one place, in light and dark, to keep them looking the same everywhere. */
 export function Gallery() {
@@ -230,6 +331,7 @@ export function Gallery() {
           <Item name="Logo, CompanyMark, Avatar, ThemeToggle">
             <div className="flex flex-wrap items-center gap-4">
               <Logo />
+              <Logo side="employer" />
               <CompanyMark name="Northwind Analytics" size="sm" />
               <CompanyMark name="Fjord Energy" />
               <CompanyMark name="Lumen Health" size="lg" />
@@ -324,9 +426,12 @@ export function Gallery() {
             </Panel>
           </Item>
           <Item name="TurnRow: something waiting for the candidate">
-            <ul>
+            <ul className="space-y-2">
               <TurnRow company="Smørblomst Mejeri" title="Smørblomst Mejeri asked you to apply" detail="Junior Data Scientist">
                 <Button>Apply</Button>
+              </TurnRow>
+              <TurnRow lead={<AliasAvatar avatar={845} />} title="Kim Berg applied" detail="Senior Data Scientist · for the employer, with any lead">
+                <Button>Read application</Button>
               </TurnRow>
             </ul>
           </Item>
@@ -504,7 +609,7 @@ export function Gallery() {
           </Item>
         </Group>
 
-        <Group id="setup" title="Setup" source="src/v2/components/setup.tsx, candidate/steps.tsx">
+        <Group id="setup" title="Setup" source="src/v2/components/setup.tsx, steps.tsx">
           <Item name="StepFooter: fixed across the window on every step">
             {/* The transform keeps the fixed bar inside this frame. */}
             <div className="relative h-24 overflow-hidden rounded-lg border bg-background [transform:translateZ(0)]">
@@ -528,6 +633,207 @@ export function Gallery() {
             </div>
           </Item>
         </Group>
+        <div data-side="employer">
+          <Group id="hiring" title="Hiring: the employer's side" source="src/v2/components/hiring.tsx (shown in the employer accent)">
+            <Item name="AliasAvatar: a candidate before a reveal">
+              <div className="flex items-center gap-3">
+                <AliasAvatar avatar={112} size="sm" />
+                <AliasAvatar avatar={845} />
+                <AliasAvatar avatar={1503} size="lg" />
+              </div>
+            </Item>
+            <Item name="JobStatusPill">
+              <div className="flex flex-wrap gap-2">
+                <JobStatusPill status="draft" />
+                <JobStatusPill status="live" />
+                <JobStatusPill status="filled" />
+              </div>
+            </Item>
+            <Item name="ScoreMeter: a score out of 100">
+              <div className="max-w-xs space-y-2">
+                <ScoreMeter value={0.86} label="Score" />
+                <ScoreMeter value={0.42} label="Strong Python" small />
+              </div>
+            </Item>
+            <Item name="Pipeline: how far candidates got">
+              <Pipeline counts={{ connected: 12, revealed: 4, requested: 2, applied: 1 }} to={() => '#hiring'} />
+              <Pipeline counts={{ connected: 12, revealed: 4, requested: 2, applied: 1 }} compact />
+            </Item>
+            <Item name="HiringTrack and HiringSteps">
+              <HiringTrack stage="requested" label="Asked to apply" />
+              <Panel className="max-w-xl">
+                <HiringSteps progress={GALLERY_PROGRESS} hired={false} />
+              </Panel>
+            </Item>
+            <Item name="JobCard">
+              <ul className="grid gap-3 md:grid-cols-2">
+                <JobCard
+                  title="Senior Data Scientist"
+                  status="live"
+                  counts={{ connected: 12, revealed: 4, requested: 2, applied: 1 }}
+                  to="#hiring"
+                  detail="Fjord Grocery ApS · 1 vacancy"
+                  note="3 new candidates to rank"
+                />
+                <JobCard title="Data Engineer" status="draft" to="#hiring" detail="Not posted yet" />
+              </ul>
+            </Item>
+            <Item name="CandidateRow and SetAsideRow">
+              <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+                <CandidateRow
+                  rank={1}
+                  avatar={112}
+                  name="Candidate 7F3A"
+                  headline="Data scientist in retail forecasting"
+                  total={0.86}
+                  failed={[]}
+                  best={['python', 'sql']}
+                  short={[]}
+                  stage="connected"
+                  unread={0}
+                  to="#hiring"
+                  action={<RevealButton name="Candidate 7F3A" left={8} quota={10} onReveal={() => undefined} />}
+                  compare={{ checked: true, onChange: () => undefined }}
+                />
+                <CandidateRow
+                  rank={2}
+                  avatar={845}
+                  name="Kim Berg"
+                  headline="Analytics engineer"
+                  total={0.71}
+                  failed={[]}
+                  best={['sql']}
+                  short={['Strong Python']}
+                  stage="applied"
+                  unread={1}
+                  to="#hiring"
+                  action={<Button size="sm">Read application</Button>}
+                  compare={{ checked: false, onChange: () => undefined }}
+                />
+                <CandidateRow
+                  rank={3}
+                  avatar={1503}
+                  name="Candidate 0B9E"
+                  headline="BI developer"
+                  total={0.64}
+                  failed={['work permit']}
+                  best={[]}
+                  short={[]}
+                  stage="connected"
+                  unread={0}
+                  to="#hiring"
+                  action={<RevealButton name="Candidate 0B9E" left={0} quota={10} onReveal={() => undefined} />}
+                />
+              </ul>
+              <ul className="divide-y rounded-xl border bg-card">
+                <SetAsideRow avatar={1700} name="Candidate 5D2C" when="2026-12-01T10:00:00" onUndo={() => undefined} />
+              </ul>
+            </Item>
+            <Item name="SkillSpider and CompareTable: candidates side by side">
+              <Panel className="grid grid-cols-1 items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
+                <SkillSpider
+                  skills={['python', 'sql', 'spark', 'forecasting', 'statistics']}
+                  categories={{ ...GALLERY_CATEGORIES, forecasting: 'domain', statistics: 'domain' }}
+                  series={[
+                    { id: 'a', label: 'Candidate 7F3A', slot: 0, levels: [4, 4, 2, 4, 3], inferred: [false, false, true, false, false] },
+                    { id: 'b', label: 'Kim Berg', slot: 1, levels: [3, 5, 3, 2, 4] },
+                    { id: 'c', label: 'Candidate 0B9E', slot: 2, levels: [2, 3, null, 3, 5] },
+                  ]}
+                  reference={{ label: 'Your rubric asks for', levels: [4, 3, 3, 3, 3] }}
+                  label="Three candidates' levels in five skills, with what the rubric asks for."
+                />
+                <CompareTable
+                  skills={['python', 'sql', 'spark']}
+                  categories={GALLERY_CATEGORIES}
+                  candidates={GALLERY_COMPARED}
+                  totals={new Map([['a', 0.86], ['b', 0.71]])}
+                  asks={[{ level: 4, set: true }, { level: 3, set: false }, { level: 3, set: false }]}
+                />
+              </Panel>
+            </Item>
+            <Item name="CriterionReason: why a score, before and after a reveal">
+              <Panel>
+                <ul className="divide-y">
+                  <CriterionReason criterion={GALLERY_CRITERION} category="technology" score={GALLERY_SCORE} quotes={new Map()} revealed={false} />
+                  <CriterionReason criterion={GALLERY_CRITERION} category="technology" score={GALLERY_SCORE} quotes={GALLERY_QUOTES} revealed />
+                </ul>
+              </Panel>
+            </Item>
+            <Item name="FilterChecks and ContactLines">
+              <div className="grid gap-3 md:grid-cols-2">
+                <Panel>
+                  <FilterChecks
+                    checks={[
+                      { name: 'location', outcome: 'pass', reason: 'Lives in Copenhagen.' },
+                      { name: 'work_permit', outcome: 'fail', reason: 'No permit to work in the EU.' },
+                      { name: 'min_years_experience', outcome: 'unknown', reason: "The profile doesn't say." },
+                    ]}
+                  />
+                </Panel>
+                <Panel>
+                  <ContactLines contact={{ name: 'Kim Berg', email: 'kim@example.org', phone: '+45 11 22 33 44' }} />
+                </Panel>
+              </div>
+            </Item>
+            <Item name="ApplicationView">
+              <Panel className="max-w-xl">
+                <ApplicationView letter={GALLERY_PROGRESS.letter} files={GALLERY_PROGRESS.files} fileUrl={() => '#hiring'} />
+              </Panel>
+            </Item>
+            <Item name="RoleList">
+              <Panel className="max-w-xl">
+                <RoleList
+                  experiences={[
+                    { title: 'Data Scientist', organisation: 'A large retailer', start: '2021-03-01', end: null, start_precision: 'month', end_precision: 'month', summary: 'Owns the demand forecasts.', kind: 'work' },
+                    { title: 'MSc Statistics', organisation: 'A university', start: '2018-09-01', end: '2020-06-01', start_precision: 'month', end_precision: 'month', summary: '', kind: 'education' },
+                  ]}
+                />
+              </Panel>
+            </Item>
+            <Item name="MeterList and ScoreBins: counts, naming no one">
+              <div className="grid gap-6 md:grid-cols-2">
+                <MeterList
+                  label="Rubric skills"
+                  items={[
+                    { key: 'python', label: 'python', value: 9, of: 12 },
+                    { key: 'sql', label: 'sql', value: 7, of: 12, note: '+2 through related skills' },
+                    { key: 'spark', label: 'spark', value: 2, of: 12 },
+                  ]}
+                />
+                <ScoreBins label="Scores" distribution={{ bins: [0, 0, 1, 1, 2, 3, 2, 2, 1, 0], median: 0.6 }} />
+              </div>
+            </Item>
+            <Item name="FoundCard: someone found in search">
+              <ul>
+                <FoundCard
+                  avatar={1210}
+                  name="Candidate 9A41"
+                  headline="Data scientist, open to Copenhagen"
+                  rank={2}
+                  total={0.78}
+                  skills={GALLERY_SKILLS}
+                  categories={GALLERY_CATEGORIES}
+                  action={<RevealButton name="Candidate 9A41" left={8} quota={10} onReveal={() => undefined} />}
+                />
+              </ul>
+            </Item>
+            <Item name="AskTurn: a question about a revealed candidate">
+              <ol>
+                <AskTurn
+                  question="Have they led a team?"
+                  answer="Yes: they led two analysts on the forecasting project."
+                  answered
+                  evidence={[{ id: 'q3', source: 'cv', quote: 'Led a team of two analysts.' }]}
+                />
+              </ol>
+            </Item>
+            <Item name="BoardPreview and AdPanel">
+              <BoardPreview listing={GALLERY_LISTING} />
+              <AdPanel title="Senior Data Scientist" ad={GALLERY_LISTING.ad + '\n\nYou will work with the buyers and the stores, and own the models end to end.'} />
+            </Item>
+          </Group>
+        </div>
+
       </main>
     </div>
   )
@@ -677,7 +983,7 @@ function Group({ id, title, source, children }: { id: string; title: string; sou
 
 function Item({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="grid gap-3 md:grid-cols-[12rem_1fr]">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-[12rem_minmax(0,1fr)]">
       <div className="text-sm font-medium text-muted-foreground">{name}</div>
       <div className="min-w-0 space-y-3">{children}</div>
     </div>

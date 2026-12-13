@@ -5,8 +5,12 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useDarkMode } from '@/v2/useDarkMode'
 
-/** The unapply mark and wordmark. A placeholder until the real logo exists. */
-export function Logo({ to = '/v2', suffix, className }: { to?: string; suffix?: string; className?: string }) {
+/**
+ * The unapply mark and wordmark. A placeholder until the real logo exists. On the
+ * employer side the mark takes the side's accent and the wordmark says so.
+ */
+export function Logo({ to = '/v2', suffix, side, className }: { to?: string; suffix?: string; side?: 'employer'; className?: string }) {
+  const tag = suffix ?? (side === 'employer' ? 'for employers' : undefined)
   return (
     <Link
       to={to}
@@ -15,11 +19,17 @@ export function Logo({ to = '/v2', suffix, className }: { to?: string; suffix?: 
         className,
       )}
     >
-      <span aria-hidden className="flex size-7 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground">
+      <span
+        aria-hidden
+        className={cn(
+          'flex size-7 items-center justify-center rounded-lg text-sm',
+          side === 'employer' ? 'bg-ring text-primary-foreground' : 'bg-primary text-primary-foreground',
+        )}
+      >
         u
       </span>
       unapply
-      {suffix && <span className="font-sans text-sm font-normal text-muted-foreground">{suffix}</span>}
+      {tag && <span className="font-sans text-sm font-normal text-muted-foreground max-sm:hidden">{tag}</span>}
     </Link>
   )
 }

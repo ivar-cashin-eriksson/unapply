@@ -20,9 +20,11 @@ import type {
   Contact,
   CVDraft,
   Dashboard,
+  DemoAnswers,
   Discoverability,
   DiscoveryCriteria,
   Employer,
+  EmployerAccount,
   EmployerProgress,
   FillState,
   Extraction,
@@ -155,6 +157,16 @@ export const api = {
   /** Sign a candidate in by email (no passwords yet). Returns their username. */
   signInCandidate: (email: string) => json<{ name: string }>('POST', '/accounts/sign-in', { email }),
   candidate: (name: string) => json<CandidateSummary>('GET', c(name)),
+  /** Register an employer: their company, their name and the email they sign in by. */
+  registerEmployer: (company: string, name: string, email: string) =>
+    json<EmployerAccount>('POST', '/accounts/employers', { company, name, email }),
+  /** Sign an employer in by email (no passwords yet). Returns their account. */
+  signInEmployer: (email: string) => json<EmployerAccount>('POST', '/accounts/employers/sign-in', { email }),
+  /** A company's account; not found for a company nobody registered, such as a demo company. */
+  employerAccount: (company: string) =>
+    json<EmployerAccount>('GET', `/accounts/employers/${encodeURIComponent(company)}`),
+  saveEmployerAccount: (company: string, contact: { name: string; email: string }) =>
+    json<EmployerAccount>('PUT', `/accounts/employers/${encodeURIComponent(company)}`, contact),
   setGithub: (name: string, github: string | null) =>
     json<CandidateSummary>('PATCH', c(name), { github }),
   upload: (name: string, files: File[]) => {
@@ -194,8 +206,12 @@ export const api = {
   employers: () => json<Employer[]>('GET', '/employers'),
   createJob: (name: string, ad: string, employer: string | null = null) =>
     json<JobSummary>('POST', '/jobs', { name, ad, employer }),
-  /** The Fjord Grocery demo job, for the signed-in company or else for Fjord Grocery. */
-  createDemoJob: (employer?: string) => json<JobSummary>('POST', `/demos/job${forEmployer(employer)}`),
+  /**
+   * The Fjord Grocery demo job, for the signed-in company or else for Fjord Grocery.
+   * With `pool`, the 12 synthetic demo candidates come too, connected to it.
+   */
+  createDemoJob: (employer?: string, pool = false) =>
+    json<JobSummary>('POST', `/demos/job${forEmployer(employer)}${pool ? `${employer === undefined ? '?' : '&'}pool=true` : ''}`),
   job: (name: string) => json<JobSummary>('GET', j(name)),
   setAd: (name: string, ad: JobAd) => json<JobSummary>('PUT', `${j(name)}/ad`, ad),
   extractRubric: (name: string) =>
@@ -221,6 +237,8 @@ export const api = {
       'POST',
       `${j(name)}/candidates/${encodeURIComponent(profileId)}/request-application`,
     ),
+  /** Have a demo job's made-up candidates answer: apply when asked, write back. Free. */
+  playCandidates: (name: string) => json<DemoAnswers>('POST', `/demos/jobs/${encodeURIComponent(name)}/answers`),
   /** Take a candidate off the shortlist, at any step; they stay connected. */
   declineCandidate: (name: string, profileId: string) =>
     json<EmployerProgress>('POST', `${j(name)}/candidates/${encodeURIComponent(profileId)}/decline`),

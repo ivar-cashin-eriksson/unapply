@@ -1177,6 +1177,21 @@ class BoardDemo(BaseModel):
     jobs: list[str]
 
 
+class DemoAnswers(BaseModel):
+    """What a demo job's made-up candidates did when played.
+
+    Parameters
+    ----------
+    applied : int
+        How many applied, having been asked to.
+    replied : int
+        How many wrote back to the employer's last message.
+    """
+
+    applied: int
+    replied: int
+
+
 class Connection(BaseModel):
     """A job a candidate connected their profile to.
 

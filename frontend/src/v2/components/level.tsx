@@ -39,12 +39,24 @@ const levelLabel = (n: number) => (n ? `${n} ${level(n).name}` : UNRATED.name)
 const FIELD =
   'border border-input bg-card shadow-xs outline-none transition-colors hover:border-ring group-focus-visible:ring-3 group-focus-visible:ring-ring/50 group-data-[state=open]:border-ring'
 
-function Explain({ self, estimated, preview, editable }: { self: number; estimated?: number; preview?: number; editable?: boolean }) {
+function Explain({
+  self,
+  estimated,
+  preview,
+  editable,
+  who = 'You',
+}: {
+  self: number
+  estimated?: number
+  preview?: number
+  editable?: boolean
+  who?: string
+}) {
   const shown = preview ?? self
   return (
     <div className="max-w-64 space-y-1">
       <div>
-        <span className="font-semibold">{preview ? 'Set to ' : 'You: '}{levelLabel(shown)}</span>
+        <span className="font-semibold">{preview ? 'Set to ' : `${who}: `}{levelLabel(shown)}</span>
         <span className="block opacity-80">{level(shown).meaning}</span>
       </div>
       {estimated && !preview && (
@@ -235,6 +247,7 @@ export function LevelMeter({
   onChange,
   label,
   showName = size === 'default',
+  who,
 }: {
   /** Null (or 0) for a skill not rated yet. */
   self: Level | number | null
@@ -244,6 +257,8 @@ export function LevelMeter({
   label?: string
   /** Show "4 Advanced" next to the bars (default size) or the number (compact). */
   showName?: boolean
+  /** Whose level it is, in the explanation: "You" by default, "Own" on an employer's page. */
+  who?: string
 }) {
   const [hover, setHover] = useState<number>()
   const self = given ?? 0
@@ -269,12 +284,12 @@ export function LevelMeter({
               {face}
             </span>
           </TooltipTrigger>
-          <TooltipContent><Explain self={self} estimated={estimated} /></TooltipContent>
+          <TooltipContent><Explain self={self} estimated={estimated} who={who} /></TooltipContent>
         </Tooltip>
       )
     }
     return (
-      <LevelPicker self={self} estimated={estimated} onChange={onChange} label={`${described}. Change`}>
+      <LevelPicker self={self} estimated={estimated} who={who} onChange={onChange} label={`${described}. Change`}>
         <span className={cn(shape, FIELD, mini ? 'p-0.5' : 'pr-1')}>
           {face}
           {!mini && <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />}
@@ -300,7 +315,7 @@ export function LevelMeter({
             {text}
           </span>
         </TooltipTrigger>
-        <TooltipContent><Explain self={self} estimated={estimated} /></TooltipContent>
+        <TooltipContent><Explain self={self} estimated={estimated} who={who} /></TooltipContent>
       </Tooltip>
     )
   }
@@ -338,12 +353,14 @@ export function LevelMeter({
 function LevelPicker({
   self,
   estimated,
+  who,
   onChange,
   label,
   children,
 }: {
   self: number
   estimated?: number
+  who?: string
   onChange: (l: Level) => void
   label: string
   children: ReactNode
@@ -357,7 +374,7 @@ function LevelPicker({
             {children}
           </Popover.Trigger>
         </TooltipTrigger>
-        {!open && <TooltipContent><Explain self={self} estimated={estimated} editable /></TooltipContent>}
+        {!open && <TooltipContent><Explain self={self} estimated={estimated} who={who} editable /></TooltipContent>}
       </Tooltip>
       <PopoverBody>
         <LevelScale
