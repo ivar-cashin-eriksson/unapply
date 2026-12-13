@@ -1,10 +1,11 @@
 import { ArrowRight, Award, Briefcase, CircleCheck, GraduationCap, Layers, Trash2, Undo2, User, X } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { api, describeError } from '@/lib/api'
 import type {
@@ -53,7 +54,7 @@ import {
 import { DateField } from '@/v2/components/date'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { Timeline, type TimelineBar, type TimelineMarker, type TimelineUndated } from '@/v2/components/timeline'
-import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/components/steps'
+import { ActionButton, LoadingStep, SaveBar, StepFooter, StepTitle } from '@/v2/components/steps'
 import { useAction } from '@/v2/useAction'
 
 /*
@@ -141,21 +142,84 @@ export function ReviewProfile({ name, back, next }: { name: string; back: string
   )
 }
 
+/**
+ * The profile, as the Profile page edits it: the setup's step in place, its four parts
+ * as tabs under the glance card, saved together from a bar once something changes.
+ * Saving approves the profile again. A profile not approved yet (a new one, built
+ * from the material) says so, and approving it is the way out.
+ */
+export function ProfileEditor({ name }: { name: string }) {
+  const review = useResource(() => api.review(name), name)
+  const profile = useResource(() => api.profile(name).catch(() => null), name)
+  const [round, setRound] = useState(0)
+  if (review.error) return <p role="alert" className="text-destructive">{describeError(review.error)}</p>
+  if (!review.data) return <LoadingStep />
+  const replace = (form: ReviewForm) => {
+    review.set(form)
+    setRound(round + 1)
+  }
+  return (
+    <Editor
+      key={round}
+      mode="profile"
+      name={name}
+      initial={review.data}
+      years={profile.data?.years_of_experience ?? null}
+      onReplace={replace}
+      onSaved={async () => {
+        replace(await api.review(name))
+        void profile.reload()
+      }}
+    />
+  )
+}
+
+/** Where an item's key lives, as the profile's tabs: experiences, skills, awards, notes. */
+const tabOf = (key: string) => (key.startsWith('x') ? 'experience' : key.startsWith('c-') ? 'skills' : key.startsWith('a') ? 'awards' : 'about')
+
+/** The profile's four parts as tabs; in setup, one after the other. */
+function Parts({ tabs, value, onChange, children }: { tabs: boolean; value: string; onChange: (v: string) => void; children: ReactNode }) {
+  if (!tabs) return <>{children}</>
+  return (
+    <Tabs value={value} onValueChange={onChange}>
+      <TabsList className="max-w-full justify-start overflow-x-auto">
+        <TabsTrigger value="experience">Experience</TabsTrigger>
+        <TabsTrigger value="skills">Skills</TabsTrigger>
+        <TabsTrigger value="awards">Awards and certifications</TabsTrigger>
+        <TabsTrigger value="about">About you</TabsTrigger>
+      </TabsList>
+      {children}
+    </Tabs>
+  )
+}
+
+function Part({ tabs, value, children }: { tabs: boolean; value: string; children: ReactNode }) {
+  return tabs ? <TabsContent value={value}>{children}</TabsContent> : <>{children}</>
+}
+
 function Editor({
+  mode = 'setup',
   name,
   initial,
   years,
-  back,
-  next,
+  back = '',
+  next = '',
   onReplace,
+  onSaved,
 }: {
+  /** The setup's step, or the Profile page's tab. */
+  mode?: 'setup' | 'profile'
   name: string
   initial: ReviewForm
   years: number | null
-  back: string
-  next: string
+  back?: string
+  next?: string
   onReplace: (form: ReviewForm) => void
+  /** In the profile: after saving, to read the profile again. */
+  onSaved?: () => Promise<void>
 }) {
+  const tabs = mode === 'profile'
+  const [part, setPart] = useState('experience')
   const navigate = useNavigate()
   const { busy, error, run } = useAction()
   const [form, setForm] = useState(initial)
@@ -212,6 +276,7 @@ function Editor({
     setOpen(now)
   }
   const reveal = (key: string) => {
+    if (tabs) setPart(tabOf(key))
     setOpen(new Set(open).add(key))
     setJump({ key })
   }
@@ -290,8 +355,10 @@ function Editor({
   const approve = () =>
     run(async () => {
       await api.saveReview(name, { ...form, add_skills: form.add_skills.filter((s) => !dropped.has(s.name)), approve: true })
-      navigate(next)
+      if (onSaved) await onSaved()
+      else navigate(next)
     })
+  const changed = form !== initial || dropped.size > 0
 
   /* The timeline. */
   const bars: TimelineBar[] = []
@@ -339,20 +406,32 @@ function Editor({
 
   return (
     <div className="space-y-6">
-      <DemoBanner
-        action={
-          <DemoButton onClick={fillJohns} disabled={busy}>
-            Fill in John's review
-          </DemoButton>
-        }
-      >
-        Not part of the real page. Fills in John Doe's corrections, so his recorded interview fits.
-      </DemoBanner>
+      {(!tabs || !initial.approve) && (
+        <DemoBanner
+          action={
+            <DemoButton onClick={fillJohns} disabled={busy}>
+              Fill in John's review
+            </DemoButton>
+          }
+        >
+          Not part of the real page. Fills in John Doe's corrections, so his recorded interview fits.
+        </DemoBanner>
+      )}
 
-      <StepTitle title="Check your profile">
-        This is what we understood from your material. Confirm each experience, rate your skills and add anything we
-        missed. No employer sees any of it until you approve.
-      </StepTitle>
+      {!tabs && (
+        <StepTitle title="Check your profile">
+          This is what we understood from your material. Confirm each experience, rate your skills and add anything we
+          missed. No employer sees any of it until you approve.
+        </StepTitle>
+      )}
+      {tabs && !initial.approve && (
+        <Panel className="border-ring/50 bg-accent/30">
+          <p className="font-medium">Check your new profile and approve it</p>
+          <p className="text-sm text-muted-foreground">
+            It was built from your material. Until you approve it, you can't connect to jobs and employers don't rank you.
+          </p>
+        </Panel>
+      )}
 
       <div className="grid gap-1.5">
         <Label htmlFor="headline" className="font-normal text-muted-foreground">
@@ -387,6 +466,8 @@ function Editor({
         />
       </Panel>
 
+      <Parts tabs={tabs} value={part} onChange={setPart}>
+      <Part tabs={tabs} value="experience">
       {/* Experience */}
       <section aria-labelledby="experience-title" className="pt-4">
         <SectionHead
@@ -498,7 +579,9 @@ function Editor({
           </div>
         )}
       </section>
+      </Part>
 
+      <Part tabs={tabs} value="skills">
       {/* Skills */}
       <section aria-labelledby="skills-title" className="pt-4">
         <SectionHead
@@ -570,7 +653,9 @@ function Editor({
           </div>
         )}
       </section>
+      </Part>
 
+      <Part tabs={tabs} value="awards">
       {/* Awards and certifications */}
       <section aria-labelledby="awards-title" className="pt-4">
         <SectionHead
@@ -647,7 +732,9 @@ function Editor({
           </div>
         )}
       </section>
+      </Part>
 
+      <Part tabs={tabs} value="about">
       {/* About you */}
       <section aria-labelledby="about-title" className="pt-4">
         <SectionHead
@@ -711,16 +798,35 @@ function Editor({
           <AddButton onClick={addNote}>Add a note</AddButton>
         </div>
       </section>
+      </Part>
+      </Parts>
 
-      <StepFooter
-        back={back}
-        error={error}
-        status={[unrated ? count(unrated, 'skill') + ' to rate' : '', count(unchecked, 'experience') + ' unchecked'].filter(Boolean).join(' · ')}
-      >
-        <ActionButton onClick={approve} busy={busy} busyLabel="Saving">
-          Approve profile <ArrowRight aria-hidden />
-        </ActionButton>
-      </StepFooter>
+      {tabs ? (
+        (changed || !initial.approve) && (
+          <SaveBar
+            busy={busy}
+            error={error}
+            status={
+              initial.approve
+                ? `Saving approves your profile again${unrated ? `; ${count(unrated, 'skill')} still to rate` : ''}.`
+                : [unrated ? count(unrated, 'skill') + ' to rate' : '', 'No employer sees it until you approve.'].filter(Boolean).join(' · ')
+            }
+            onUndo={changed ? () => onReplace(initial) : undefined}
+            onSave={approve}
+            saveLabel={initial.approve ? 'Save changes' : 'Approve profile'}
+          />
+        )
+      ) : (
+        <StepFooter
+          back={back}
+          error={error}
+          status={[unrated ? count(unrated, 'skill') + ' to rate' : '', count(unchecked, 'experience') + ' unchecked'].filter(Boolean).join(' · ')}
+        >
+          <ActionButton onClick={approve} busy={busy} busyLabel="Saving">
+            Approve profile <ArrowRight aria-hidden />
+          </ActionButton>
+        </StepFooter>
+      )}
     </div>
   )
 }

@@ -32,7 +32,7 @@ export function Stepper({ steps, current }: { steps: string[]; current: number }
 }
 
 /** Where to drop files. A placeholder: nothing is uploaded yet. */
-export function DropZone({ onAdd, hint }: { onAdd: (name: string) => void; hint?: string }) {
+export function DropZone({ onAdd, onFiles, hint }: { onAdd?: (name: string) => void; onFiles?: (files: File[]) => void; hint?: string }) {
   return (
     <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed bg-card px-6 py-10 text-center transition-colors hover:border-ring/60 focus-within:ring-3 focus-within:ring-ring/50">
       <Upload className="size-8 text-muted-foreground" aria-hidden />
@@ -42,7 +42,11 @@ export function DropZone({ onAdd, hint }: { onAdd: (name: string) => void; hint?
         type="file"
         multiple
         className="sr-only"
-        onChange={(e) => [...(e.target.files ?? [])].forEach((f) => onAdd(f.name))}
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])]
+          onFiles?.(files)
+          files.forEach((f) => onAdd?.(f.name))
+        }}
       />
     </label>
   )

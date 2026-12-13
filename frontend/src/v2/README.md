@@ -28,10 +28,11 @@ meet, connect a John Doe candidate to the employer's job on the candidate side.
 | `/v2/sign-in` | Sign in by email |
 | `/v2/candidate/setup/account` … `/jobs` | First-time setup: account, material, review and approve, preferences, connect to a job |
 | `/v2/candidate` | Home: what waits, what's new, your jobs, a skill to rate, new jobs that fit, questions |
-| `/v2/candidate/jobs` | Your jobs by where they stand, and finding new ones (`?tab=find`) |
+| `/v2/candidate/jobs` | Your jobs by where they stand, finding new ones (`?tab=find`), and the job agent: letting employers find you (`?tab=agent`) |
 | `/v2/candidate/jobs/<job>` | One job: the ad, where you stand, applying when asked, fit, messages, interview prep |
 | `/v2/candidate/grow` | What jobs ask for, against the crowd, skills that build on yours, your numbers |
-| `/v2/candidate/profile` | Every skill to rate, career, how employers see you, being found, contact details |
+| `/v2/candidate/profile` | The profile as in setup, edited in place: the glance card, then experience, skills, awards and certifications, about you as tabs; and tabs for preferences (`?tab=preferences`), how employers see you (`employers`) and the material, with building a new profile (`material`) |
+| `/v2/candidate/settings` | Contact details and the account; opened from the candidate's name in the header |
 | `/v2/employer/sign-in` | An employer signs in by work email, or tries a demo company |
 | `/v2/employer/setup/account` … `/live` | First-time setup: company account, the job (what shows on the board), the rubric, posted |
 | `/v2/employer` | Home: what waits (applications, messages, candidates to rank, drafts), jobs on the board, latest messages |

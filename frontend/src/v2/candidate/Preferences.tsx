@@ -9,7 +9,7 @@ import { useResource } from '@/lib/useResource'
 import { ChipInput, ToggleTiles } from '@/v2/components/choices'
 import { WORK_MODES } from '@/v2/components/kinds'
 import { Panel } from '@/v2/components/layout'
-import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/components/steps'
+import { ActionButton, LoadingStep, SaveBar, StepFooter, StepTitle } from '@/v2/components/steps'
 import { useAction } from '@/v2/useAction'
 
 
@@ -66,50 +66,87 @@ function Editor({ name, form, back, next, done }: { name: string; form: ReviewFo
           <FileText className="size-4" aria-hidden /> We filled in what your material says. Change anything that's wrong.
         </p>
       )}
-      <Panel className="divide-y p-0">
-        <Row icon={MapPin} title="Where" hint="Cities or regions you'd work in.">
-          <ChipInput label="Locations" value={p.locations} onChange={(locations) => set({ locations })} placeholder="Copenhagen, Aarhus" />
-        </Row>
-        <Row icon={Building2} title="How" hint="Pick none to be open to any.">
-          <ToggleTiles label="Work modes you accept" options={WORK_MODES} value={p.work_modes} onChange={(work_modes) => set({ work_modes })} />
-        </Row>
-        <Row icon={Wallet} title="Pay" hint="The lowest yearly salary you'd take, before tax.">
-          <div className="flex max-w-xs gap-2">
-            <Input
-              aria-label="Lowest yearly salary"
-              inputMode="numeric"
-              value={p.salary_min === null ? '' : p.salary_min.toLocaleString('en-US')}
-              placeholder="600,000"
-              onChange={(e) => {
-                const digits = e.target.value.replace(/\D/g, '')
-                set({ salary_min: digits ? Number(digits) : null, salary_currency: p.salary_currency ?? 'DKK' })
-              }}
-            />
-            <select
-              aria-label="Currency"
-              value={p.salary_currency ?? 'DKK'}
-              onChange={(e) => set({ salary_currency: e.target.value })}
-              className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
-            >
-              {[...new Set([...CURRENCIES, p.salary_currency ?? 'DKK'])].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-        </Row>
-        <Row icon={IdCard} title="Work permits" hint={'Where you may work: country codes, or "EU".'}>
-          <ChipInput label="Work permits" value={p.work_permits} onChange={(work_permits) => set({ work_permits })} placeholder="EU, DK" transform={(s) => s.toUpperCase()} />
-        </Row>
-        <Row icon={Ban} title="Dealbreakers" hint="Anything you won't accept, in your own words. Press Enter after each.">
-          <ChipInput label="Dealbreakers" sentences value={p.dealbreakers} onChange={(dealbreakers) => set({ dealbreakers })} placeholder="No on-call weekends" />
-        </Row>
-      </Panel>
+      <PreferenceRows p={p} set={set} />
       <StepFooter back={back} error={error} status="Blank means open to anything.">
         <ActionButton onClick={finish} busy={busy} busyLabel="Saving">
           {done} <ArrowRight aria-hidden />
         </ActionButton>
       </StepFooter>
     </div>
+  )
+}
+
+/**
+ * What the candidate is looking for, in the Profile page: the setup's form, saved from
+ * a bar once something changes. Saving approves the profile again, as in setup.
+ */
+export function PreferencesEditor({ name }: { name: string }) {
+  const review = useResource(() => api.review(name), name)
+  const [p, setP] = useState<PreferencesForm | null>(null)
+  const { busy, error, run } = useAction()
+  if (review.error) return <p role="alert" className="text-destructive">{describeError(review.error)}</p>
+  if (!review.data) return <LoadingStep />
+  const saved = review.data.preferences
+  const shown = p ?? saved
+  const set = (change: Partial<PreferencesForm>) => setP({ ...shown, ...change })
+  const save = () =>
+    run(async () => {
+      await api.saveReview(name, { ...review.data!, preferences: shown, approve: true })
+      review.set({ ...review.data!, preferences: shown })
+      setP(null)
+    })
+  return (
+    <div className="space-y-6">
+      <p className="text-sm text-muted-foreground">We only show you jobs that fit. Leave anything blank to keep it open.</p>
+      <PreferenceRows p={shown} set={set} />
+      {p && (
+        <SaveBar busy={busy} error={error} status="Blank means open to anything." onUndo={() => setP(null)} onSave={save} />
+      )}
+    </div>
+  )
+}
+
+/** The preferences, a row each. */
+function PreferenceRows({ p, set }: { p: PreferencesForm; set: (change: Partial<PreferencesForm>) => void }) {
+  return (
+  <Panel className="divide-y p-0">
+    <Row icon={MapPin} title="Where" hint="Cities or regions you'd work in.">
+      <ChipInput label="Locations" value={p.locations} onChange={(locations) => set({ locations })} placeholder="Copenhagen, Aarhus" />
+    </Row>
+    <Row icon={Building2} title="How" hint="Pick none to be open to any.">
+      <ToggleTiles label="Work modes you accept" options={WORK_MODES} value={p.work_modes} onChange={(work_modes) => set({ work_modes })} />
+    </Row>
+    <Row icon={Wallet} title="Pay" hint="The lowest yearly salary you'd take, before tax.">
+      <div className="flex max-w-xs gap-2">
+        <Input
+          aria-label="Lowest yearly salary"
+          inputMode="numeric"
+          value={p.salary_min === null ? '' : p.salary_min.toLocaleString('en-US')}
+          placeholder="600,000"
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, '')
+            set({ salary_min: digits ? Number(digits) : null, salary_currency: p.salary_currency ?? 'DKK' })
+          }}
+        />
+        <select
+          aria-label="Currency"
+          value={p.salary_currency ?? 'DKK'}
+          onChange={(e) => set({ salary_currency: e.target.value })}
+          className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+        >
+          {[...new Set([...CURRENCIES, p.salary_currency ?? 'DKK'])].map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </div>
+    </Row>
+    <Row icon={IdCard} title="Work permits" hint={'Where you may work: country codes, or "EU".'}>
+      <ChipInput label="Work permits" value={p.work_permits} onChange={(work_permits) => set({ work_permits })} placeholder="EU, DK" transform={(s) => s.toUpperCase()} />
+    </Row>
+    <Row icon={Ban} title="Dealbreakers" hint="Anything you won't accept, in your own words. Press Enter after each.">
+      <ChipInput label="Dealbreakers" sentences value={p.dealbreakers} onChange={(dealbreakers) => set({ dealbreakers })} placeholder="No on-call weekends" />
+    </Row>
+  </Panel>
   )
 }
 

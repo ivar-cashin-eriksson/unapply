@@ -6,6 +6,7 @@ import { Home } from '@/v2/candidate/Home'
 import { JobDetail } from '@/v2/candidate/JobDetail'
 import { Jobs } from '@/v2/candidate/Jobs'
 import { Profile } from '@/v2/candidate/Profile'
+import { Settings } from '@/v2/candidate/Settings'
 import { Setup } from '@/v2/candidate/Setup'
 import { EmployerCandidate } from '@/v2/employer/Candidate'
 import { Company } from '@/v2/employer/Company'
@@ -36,6 +37,7 @@ export function V2Routes() {
         <Route path="jobs/:id" element={<JobDetail />} />
         <Route path="grow" element={<Grow />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="employer/sign-in" element={<SignIn side="employer" />} />
       <Route path="employer/setup/:step?" element={<EmployerSetup />} />

@@ -70,3 +70,43 @@ export function LoadingStep({ label = 'Loading' }: { label?: string }) {
     </div>
   )
 }
+
+/**
+ * The bar under a page's editable parts once something changed: what saving does,
+ * an error if saving failed, undo and save. It sticks to the bottom of the window
+ * (above the phone's bottom nav) while the page scrolls.
+ */
+export function SaveBar({
+  status,
+  error,
+  busy,
+  onUndo,
+  onSave,
+  saveLabel = 'Save changes',
+  disabled,
+}: {
+  status?: ReactNode
+  error?: string
+  busy: boolean
+  /** Shown when there is something to undo. */
+  onUndo?: () => void
+  onSave: () => void
+  saveLabel?: string
+  disabled?: boolean
+}) {
+  return (
+    <div className="sticky bottom-4 z-30 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-background/95 px-4 py-3 shadow-sm backdrop-blur max-sm:bottom-20">
+      <p className={error ? 'mr-auto text-sm text-destructive' : 'mr-auto text-sm text-muted-foreground'} role={error ? 'alert' : undefined}>
+        {error ?? status}
+      </p>
+      {onUndo && (
+        <Button variant="outline" size="lg" onClick={onUndo} disabled={busy}>
+          Undo changes
+        </Button>
+      )}
+      <ActionButton onClick={onSave} busy={busy} busyLabel="Saving" disabled={disabled}>
+        {saveLabel}
+      </ActionButton>
+    </div>
+  )
+}
