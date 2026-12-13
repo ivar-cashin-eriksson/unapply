@@ -108,7 +108,8 @@ def test_a_search_shows_nothing_identifying(client):
     (card,) = results["candidates"]
     assert card["contact"] is None
     assert card["evidence"] == []
-    assert card["achievements"] == [] and card["personal_notes"] == []
+    assert card["personal_notes"] == []
+    assert all(a["description"] == "" for a in card["achievements"])
     assert all(e["summary"] == "" for e in card["experiences"])
     text = json.dumps(results)
     assert "John" not in text and "example.com" not in text and name not in text

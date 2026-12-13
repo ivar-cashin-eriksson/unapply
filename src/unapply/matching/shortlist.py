@@ -335,21 +335,27 @@ def _identity(index: int) -> Identity:
     return Identity(alias=f"{ADJECTIVES[adjective]} {NOUNS[noun]}", avatar=index)
 
 
-def _index(profile_id: UUID, job_id: UUID) -> int:
-    """Pick a candidate's preferred alias number on a job from both ids."""
-    digest = hashlib.sha256(job_id.bytes + profile_id.bytes).digest()
+def _index(profile_id: UUID, job_id: UUID | None) -> int:
+    """Pick a candidate's preferred alias number on a job from both ids.
+
+    With no job, from the profile id alone: the identity a candidate is shown as an
+    example of how employers see them.
+    """
+    job = job_id.bytes if job_id is not None else b""
+    digest = hashlib.sha256(job + profile_id.bytes).digest()
     return int.from_bytes(digest[:8], "big") % ALIASES
 
 
-def identity(profile_id: UUID, job_id: UUID) -> Identity:
+def identity(profile_id: UUID, job_id: UUID | None) -> Identity:
     """Make a candidate's alias and avatar on a job from the two ids alone.
 
     Parameters
     ----------
     profile_id : UUID
         The candidate's profile.
-    job_id : UUID
-        The job (`Job.id`).
+    job_id : UUID or None
+        The job (`Job.id`); None for the example the candidate sees of how
+        employers see them, made the same way from the profile id alone.
 
     Returns
     -------
@@ -680,11 +686,12 @@ def anonymous_candidate(
     known_as : Identity
         Their alias and avatar on this job (see `identities`).
     quotes : bool, optional
-        Whether to include their quotes, the summaries of their roles, which
-        often repeat the material word for word, their awards and
-        certifications, which can identify them, and their notes about themselves
-        as a person, which can identify them and invite bias; by default True. The shortlist
-        leaves them out until the employer reveals the candidate.
+        Whether to include their quotes, the summaries of their roles and what
+        each award or certification was for, which often repeat the material
+        word for word, and their notes about themselves as a person, which can
+        identify them and invite bias; by default True. The shortlist leaves them
+        out until the employer reveals the candidate. Awards and certifications
+        themselves (name, issuer, date) are always included.
     today : date or None, optional
         The date current roles run to, for years of track record; by default today.
 
@@ -740,12 +747,10 @@ def anonymous_candidate(
                 issuer=text(a.issuer),
                 received=a.received,
                 received_precision=a.received_precision,
-                description=text(a.description),
+                description=text(a.description) if quotes else "",
             )
             for a in profile.achievements
-        ]
-        if quotes
-        else [],
+        ],
         personal_notes=[
             AnonymousPersonalNote(kind=n.kind, text=text(n.text))
             for n in profile.personal_notes

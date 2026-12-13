@@ -292,7 +292,7 @@ function count(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
-/** Awards and certifications, which employers see once they reveal the candidate. */
+/** Awards and certifications: employers see them before a reveal, and what each was for after it. */
 function Achievements({ profile }: { profile: CandidateProfile }) {
   return (
     <Card className="h-fit">

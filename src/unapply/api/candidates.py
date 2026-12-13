@@ -58,6 +58,7 @@ from unapply.interview.sheet import (
 )
 from unapply.llm import LLMError, StructuredLLM
 from unapply.matching.filters import experience_kind
+from unapply.matching.shortlist import Identity, identity
 from unapply.review import apply_review_sheet, export_review_sheet
 from unapply.schemas import Profile
 from unapply.taxonomy import default_taxonomy
@@ -200,6 +201,16 @@ def extract(name: str, ctx: Ctx, allow_api: AllowAPI = False) -> Extraction:
         rejected_quotes=len(result.rejected_quotes),
         unsupported=result.unsupported,
     )
+
+
+@router.get("/{name}/identity")
+def get_identity(name: str, ctx: Ctx) -> Identity:
+    """Read the alias and avatar of the candidate's example of how employers see them.
+
+    Made as on a job, from the profile id with no job. On each real job an employer
+    knows them by another, made from the profile and the job.
+    """
+    return identity(_need_profile(ctx, name).id, None)
 
 
 @router.get("/{name}/review")

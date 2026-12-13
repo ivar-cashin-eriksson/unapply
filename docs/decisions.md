@@ -50,8 +50,9 @@ are on its GitHub issue. Add a line here when a decision becomes a lasting rule.
   revealed candidate can't withdraw from the job (task 14), so the thread stays.
   Messages are the candidate's personal data and part of their export.
 - **Awards and certifications** (2026-11-29, issue #41): candidates list them in
-  their own Review tab; employers see them only once they reveal the candidate,
-  like role summaries, since their names can identify someone. Certifications count
+  their own Review tab. Employers see each one's name, issuer and date before a
+  reveal (changed 2026-12-13; until then only after it); what it was for shows only
+  once they reveal the candidate, like role summaries. Certifications count
   in matching (issue #66): the baseline counts one whose name maps to a criterion's
   skill (or a skill whose evidence counts for it) as that skill at level 3, working,
   with its quotes as evidence, and the LLM scorer sees them. Neither scorer names the

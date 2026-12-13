@@ -685,12 +685,28 @@ describe('Profile (/v2/candidate/profile)', () => {
     expect(screen.getByRole('tab', { name: 'Preferences', selected: true })).toBeInTheDocument()
   })
 
-  it('shows how employers see the candidate, and what stays hidden', async () => {
-    profilePage()
+  it('shows how employers see the candidate: a made-up name and picture, awards, mini levels, and what stays hidden', async () => {
+    profilePage({
+      achievements: [
+        { id: null, keep: true, kind: 'certification', name: 'PRINCE2', issuer: 'Zanzibar Institute', received: '2021', description: 'Passed with merit.', evidence: [], documents: [] },
+        { id: null, keep: false, kind: 'award', name: 'Removed prize', issuer: '', received: null, description: '', evidence: [], documents: [] },
+      ],
+    })
+    const identity = vi.spyOn(api, 'identity').mockResolvedValue({ alias: 'Teal Otter', avatar: 7 })
     const { user } = renderApp('/v2/candidate/profile')
     await user.click(await screen.findByRole('tab', { name: 'How employers see you' }))
-    expect(await screen.findByRole('list', { name: 'Roles employers see' })).toHaveTextContent('Data Scientist, Nordic Retail Group')
-    expect(within(screen.getByRole('list', { name: 'Hidden until they reveal you' })).getByText(/Your name and contact details/)).toBeInTheDocument()
+    expect(await screen.findByText('Teal Otter')).toBeInTheDocument()
+    expect(identity).toHaveBeenCalledWith('alex')
+    expect(screen.getByRole('list', { name: 'Roles employers see' })).toHaveTextContent('Data Scientist, Nordic Retail Group')
+    const awards = screen.getByRole('list', { name: 'Awards and certifications employers see' })
+    expect(awards).toHaveTextContent('PRINCE2')
+    expect(awards).toHaveTextContent('Zanzibar Institute')
+    expect(awards).not.toHaveTextContent('Passed with merit')
+    expect(awards).not.toHaveTextContent('Removed prize')
+    expect(within(screen.getByRole('list', { name: 'Skill levels employers see' })).getByLabelText('forecasting level: 4 Advanced')).toBeInTheDocument()
+    const hidden = screen.getByRole('list', { name: 'Hidden until they reveal you' })
+    expect(within(hidden).getByText(/Your name and contact details/)).toBeInTheDocument()
+    expect(within(hidden).getByText(/What each award or certification was for/)).toBeInTheDocument()
   })
 
   it('lists the material, and builds a new profile only once the candidate confirms', async () => {

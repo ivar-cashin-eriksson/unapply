@@ -4,6 +4,7 @@ Everything runs on the synthetic pool for Fjord Grocery (`tests/fixtures/pool`),
 which the shortlist demo stores in the database; both scorers replay recordings.
 """
 
+import hashlib
 import json
 import re
 from datetime import date
@@ -636,3 +637,23 @@ def test_the_shortlist_shows_both_scores_and_failed_candidates_last(client, repo
         )
         assert priya["total"] > candidates[8]["total"]
         assert priya["rank"] == 10
+
+
+def test_with_no_job_the_identity_comes_from_the_profile_alone():
+    profile_id = UUID("12345678-1234-5678-1234-567812345678")
+    digest = hashlib.sha256(profile_id.bytes).digest()
+    expected = int.from_bytes(digest[:8], "big") % ALIASES
+    assert identity(profile_id, None).avatar == expected
+    assert identity(profile_id, None) == identity(profile_id, None)
+    assert identity(profile_id, None) != identity(profile_id, uuid4())
+
+
+def test_a_candidate_reads_the_identity_their_profile_has_with_no_job(client):
+    name = ok(client.post("/demos/candidate"), 201)["name"]
+    ok(client.get(f"/candidates/{name}/identity"), 409)
+    ok(client.post(f"/candidates/{name}/extract"))
+    profile_id = UUID(ok(client.get(f"/candidates/{name}/profile"))["id"])
+    assert (
+        ok(client.get(f"/candidates/{name}/identity"))
+        == identity(profile_id, None).model_dump()
+    )
