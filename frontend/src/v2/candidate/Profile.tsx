@@ -25,8 +25,8 @@ import { seniorityLabel } from '@/lib/format'
 import type { CandidateSummary, Contact, Discoverability, DiscoveryCriteria, ReviewForm, Seniority, SkillLevel } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
-import { LoadingStep } from '@/v2/candidate/steps'
-import { useAction } from '@/v2/candidate/useAction'
+import { LoadingStep } from '@/v2/components/steps'
+import { useAction } from '@/v2/useAction'
 import { ChipInput, ToggleTiles } from '@/v2/components/choices'
 import {
   coveredYears,

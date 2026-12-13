@@ -7,6 +7,14 @@ import { JobDetail } from '@/v2/candidate/JobDetail'
 import { Jobs } from '@/v2/candidate/Jobs'
 import { Profile } from '@/v2/candidate/Profile'
 import { Setup } from '@/v2/candidate/Setup'
+import { EmployerCandidate } from '@/v2/employer/Candidate'
+import { Company } from '@/v2/employer/Company'
+import { EmployerHome } from '@/v2/employer/Home'
+import { EmployerJob } from '@/v2/employer/Job'
+import { EmployerJobs } from '@/v2/employer/Jobs'
+import { EmployerMessages } from '@/v2/employer/Messages'
+import { EmployerSetup } from '@/v2/employer/Setup'
+import { EmployerShell } from '@/v2/employer/Shell'
 import { Gallery } from '@/v2/Gallery'
 import { SignIn } from '@/v2/SignIn'
 import { Start } from '@/v2/Start'
@@ -28,6 +36,16 @@ export function V2Routes() {
         <Route path="jobs/:id" element={<JobDetail />} />
         <Route path="grow" element={<Grow />} />
         <Route path="profile" element={<Profile />} />
+      </Route>
+      <Route path="employer/sign-in" element={<SignIn side="employer" />} />
+      <Route path="employer/setup/:step?" element={<EmployerSetup />} />
+      <Route path="employer" element={<EmployerShell />}>
+        <Route index element={<EmployerHome />} />
+        <Route path="jobs" element={<EmployerJobs />} />
+        <Route path="jobs/:job" element={<EmployerJob />} />
+        <Route path="jobs/:job/candidates/:id" element={<EmployerCandidate />} />
+        <Route path="messages" element={<EmployerMessages />} />
+        <Route path="company" element={<Company />} />
       </Route>
       <Route path="*" element={<Start />} />
     </Routes>

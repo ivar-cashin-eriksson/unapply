@@ -9,8 +9,8 @@ import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import { ListingCard } from '@/v2/components/listing'
 import { DemoBanner, DemoButton } from '@/v2/components/later'
-import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/candidate/steps'
-import { useAction } from '@/v2/candidate/useAction'
+import { ActionButton, LoadingStep, StepFooter, StepTitle } from '@/v2/components/steps'
+import { useAction } from '@/v2/useAction'
 
 /** How many fitting jobs show before "Show all". */
 const FIRST = 6

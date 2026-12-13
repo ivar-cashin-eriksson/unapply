@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { describeError } from '@/lib/api'
-import { MAX_MESSAGE_CHARS, type Message, type Thread } from '@/lib/types'
+import { MAX_MESSAGE_CHARS, type Message, type Sender, type Thread } from '@/lib/types'
 import { useResource } from '@/lib/useResource'
 import { cn } from '@/lib/utils'
 import type { FeedKind } from '@/v2/listing'
@@ -48,27 +48,40 @@ function sentAt(iso: string, now = new Date()): string {
 }
 
 /**
- * A conversation with an employer that revealed the candidate, kept inside the job it
- * is about: oldest first, a box to write in. Opening it marks the employer's messages
- * read; those that were unread say "New" until it is opened again.
+ * A conversation between a candidate and an employer that revealed them, kept inside
+ * the job it is about: oldest first, a box to write in. `me` says whose side the
+ * page is on. Opening it marks the other side's messages read; those that were
+ * unread say "New" until it is opened again.
  */
 export function MessageThread({
   them,
+  me = 'candidate',
   threadKey,
   load,
   markRead,
   send,
   onRead,
+  onSent,
+  sendLabel = 'Send',
+  empty,
 }: {
-  /** What to call the employer, such as "Fjord Grocery ApS". */
+  /** What to call the other side, such as "Fjord Grocery ApS" or a candidate's name. */
   them: string
+  /** Whose side the page is on. */
+  me?: Sender
   /** Changes when the thread does. */
   threadKey: string
   load: () => Promise<Thread>
   markRead: () => Promise<Thread>
   send: (text: string) => Promise<Message>
-  /** Called once the employer's messages are marked read, to update unread counts. */
+  /** Called once the other side's messages are marked read, to update unread counts. */
   onRead?: () => void
+  /** Called with a message once it is sent. */
+  onSent?: (message: Message) => void
+  /** Names the send button for screen readers, such as "Send invitation". */
+  sendLabel?: string
+  /** What to say while there are no messages. */
+  empty?: string
 }) {
   const thread = useResource(load, threadKey)
   const [fresh, setFresh] = useState<Set<number>>(new Set())
@@ -80,7 +93,7 @@ export function MessageThread({
   const data = thread.data
   useEffect(() => {
     if (!data || data.unread === 0) return
-    const unread = data.messages.filter((m) => m.sender !== 'candidate' && m.read_at === null)
+    const unread = data.messages.filter((m) => m.sender !== me && m.read_at === null)
     markRead().then(
       (read) => {
         setFresh(new Set(unread.map((m) => m.id)))
@@ -105,6 +118,7 @@ export function MessageThread({
       const sent = await send(draft.trim())
       thread.set({ messages: [...data.messages, sent], unread: 0 })
       setDraft('')
+      onSent?.(sent)
     } catch (e) {
       setError(describeError(e))
     } finally {
@@ -118,11 +132,11 @@ export function MessageThread({
   return (
     <div className="space-y-3">
       {data.messages.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No messages yet. Write the first to {them}: they see it here, no email is sent.</p>
+        <p className="text-sm text-muted-foreground">{empty ?? `No messages yet. Write the first to ${them}: they see it here, no email is sent.`}</p>
       ) : (
         <ol ref={list} className="max-h-96 space-y-2 overflow-y-auto pr-1" aria-label={`Messages with ${them}`}>
           {data.messages.map((m) => {
-            const mine = m.sender === 'candidate'
+            const mine = m.sender === me
             return (
               <li key={m.id} className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
                 <div
@@ -162,7 +176,7 @@ export function MessageThread({
             rows={2}
             className="min-h-0"
           />
-          <Button type="submit" size="icon-lg" aria-label="Send" disabled={busy || !draft.trim() || tooLong}>
+          <Button type="submit" size="icon-lg" aria-label={sendLabel} disabled={busy || !draft.trim() || tooLong}>
             <Send aria-hidden />
           </Button>
         </div>
