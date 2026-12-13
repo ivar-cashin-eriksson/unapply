@@ -46,10 +46,20 @@ export function CandidateShell() {
           </nav>
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
-            <span className="flex items-center gap-2 px-2 text-sm font-medium" aria-label={`Signed in as ${name}`}>
+            <NavLink
+              to="/v2/candidate/settings"
+              aria-label={`Settings: signed in as ${name}`}
+              title="Settings"
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
+                  isActive && 'bg-accent text-accent-foreground',
+                )
+              }
+            >
               <Avatar initials={name.slice(0, 2).toUpperCase()} />
               <span className="max-md:sr-only">{name}</span>
-            </span>
+            </NavLink>
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => {
                 signOut('candidate')
                 navigate('/v2')

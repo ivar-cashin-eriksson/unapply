@@ -18,6 +18,7 @@ import { DemoBanner, DemoButton } from '@/v2/components/later'
 import { JobRow, ListingCard, TurnRow } from '@/v2/components/listing'
 import { KindPicker } from '@/v2/components/review'
 import { closingSoon, jobUrl, recall, remember } from '@/v2/listing'
+import { JobAgent } from '@/v2/candidate/JobAgent'
 
 interface Mine {
   connections: Connection[]
@@ -31,11 +32,11 @@ async function loadMine(name: string): Promise<Mine> {
   return { connections, invitations, fits: Object.fromEntries(fits.map((f) => [f.job, f])), review }
 }
 
-/** Jobs: the ones the candidate is connected to, by where they stand, and finding new ones. */
+/** Jobs: the ones the candidate is connected to, by where they stand, finding new ones, and the job agent. */
 export function Jobs() {
   const name = useAccount('candidate')!
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'find' ? 'find' : 'mine'
+  const tab = ['find', 'agent'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'mine'
   const mine = useResource(() => loadMine(name), name)
 
   const open = mine.data?.connections.filter((c) => !c.filled_at && c.progress?.answer !== 'declined').length
@@ -49,16 +50,20 @@ export function Jobs() {
       ) : !mine.data ? (
         <LoadingStep />
       ) : (
-        <Tabs value={tab} onValueChange={(v) => setParams(v === 'find' ? { tab: v } : {})}>
+        <Tabs value={tab} onValueChange={(v) => setParams(v === 'mine' ? {} : { tab: v })}>
           <TabsList>
             <TabsTrigger value="mine">Your jobs{open ? ` (${open})` : ''}</TabsTrigger>
             <TabsTrigger value="find">Find jobs</TabsTrigger>
+            <TabsTrigger value="agent">Job agent</TabsTrigger>
           </TabsList>
           <TabsContent value="mine" className="mt-6">
             <YourJobs name={name} data={mine.data} reload={mine.reload} onFind={() => setParams({ tab: 'find' })} />
           </TabsContent>
           <TabsContent value="find" className="mt-6">
             <FindJobs name={name} data={mine.data} reload={mine.reload} />
+          </TabsContent>
+          <TabsContent value="agent" className="mt-6">
+            <JobAgent name={name} />
           </TabsContent>
         </Tabs>
       )}

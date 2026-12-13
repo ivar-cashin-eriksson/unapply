@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { signIn } from '@/lib/account'
 import { api, ApiError } from '@/lib/api'
-import type { Connection, Discoverability, Fit } from '@/lib/types'
+import type { Connection, Discoverability, Fit, ReviewForm } from '@/lib/types'
 import { board, candidate, connection, dashboard, DAIRY, fit, listing, profile, progressed, questions, reviewForm } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 
@@ -603,71 +603,135 @@ const FOUND_OFF: Discoverability = {
 }
 
 /** The profile page, with the calls it makes mocked. */
-function profilePage() {
+function profilePage(form: Partial<ReviewForm> = {}) {
   signIn('candidate', 'alex')
   vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ name: 'alex', has_profile: true, approved: true }))
-  vi.spyOn(api, 'review').mockResolvedValue(reviewForm())
+  vi.spyOn(api, 'review').mockResolvedValue({ ...reviewForm(), approve: true, ...form })
+  vi.spyOn(api, 'profile').mockRejectedValue(new Error('no profile in this test'))
   vi.spyOn(api, 'contact').mockResolvedValue({ name: 'Alex Jensen', email: 'alex@example.com', phone: null })
   vi.spyOn(api, 'discoverability').mockResolvedValue(FOUND_OFF)
 }
 
 describe('Profile (/v2/candidate/profile)', () => {
-  it('rates many skills at once, saved together', async () => {
+  it('shows the profile as in setup: the glance card on top, its parts as tabs', async () => {
+    profilePage()
+    const { user } = renderApp('/v2/candidate/profile')
+    expect(await screen.findByRole('group', { name: 'Timeline' })).toBeInTheDocument()
+    expect(screen.getByText('At a glance')).toBeInTheDocument()
+    for (const name of ['Profile', 'Preferences', 'How employers see you', 'Material'])
+      expect(screen.getByRole('tab', { name })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Experience' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Skills' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Skills' }))
+    expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Edit everything/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+  })
+
+  it('opens an experience from the timeline, from another tab', async () => {
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+    profilePage()
+    const { user } = renderApp('/v2/candidate/profile')
+    await user.click(await screen.findByRole('tab', { name: 'About you' }))
+    await user.click(within(screen.getByRole('group', { name: 'Timeline' })).getByRole('button', { name: /Data Scientist, Nordic Retail Group/ }))
+    const experience = screen.getByRole('heading', { name: 'Experience' }).closest('section')!
+    expect(within(experience).getByRole('button', { name: /^Data Scientist/ })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('saves a change from a bar, approving the profile again, or undoes it', async () => {
     profilePage()
     const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
     const { user } = renderApp('/v2/candidate/profile')
-    const python = (await screen.findAllByRole('radiogroup', { name: 'python level' }))[0]
-    await user.click(within(python).getByRole('radio', { name: /^3/ }))
-    await user.click(within(screen.getAllByRole('radiogroup', { name: 'cobol level' })[0]).getByRole('radio', { name: /^1/ }))
-    expect(screen.getByText(/2 levels changed/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await user.click(await screen.findByRole('tab', { name: 'Skills' }))
+    const skills = screen.getByRole('heading', { name: 'Skills' }).closest('section')!
+    await user.click(within(skills).getByRole('button', { name: 'Open all' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'cobol level' })).getByRole('radio', { name: /^1/ }))
+    expect(screen.getByText(/Saving approves your profile again/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo changes' }))
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Skills' }))
+    await user.click(within(screen.getByRole('heading', { name: 'Skills' }).closest('section')!).getByRole('button', { name: 'Open all' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: 'cobol level' })).getByRole('radio', { name: /^1/ }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
     const sent = save.mock.calls[0][1]
-    expect(sent.skills.map((x) => [x.name, x.level])).toEqual([
-      ['python', 3],
-      ['forecasting', 4],
-      ['cobol', 1],
-    ])
+    expect(sent.skills.find((x) => x.name === 'cobol')?.level).toBe(1)
     expect(sent.approve).toBe(true)
-    await waitFor(() => expect(screen.queryByText(/levels changed/)).not.toBeInTheDocument())
   })
 
-  it('undoes level changes not saved yet', async () => {
-    profilePage()
-    const { user } = renderApp('/v2/candidate/profile')
-    await user.click(within((await screen.findAllByRole('radiogroup', { name: 'python level' }))[0]).getByRole('radio', { name: /^3/ }))
-    expect(screen.getByText(/1 level changed/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(screen.queryByText(/level changed/)).not.toBeInTheDocument()
-  })
-
-  it('shows only the skills not rated yet, on request', async () => {
-    profilePage()
-    const { user } = renderApp('/v2/candidate/profile')
-    await user.click(await screen.findByRole('button', { name: 'Not rated (2)' }))
-    expect(screen.queryAllByRole('radiogroup', { name: 'forecasting level' })).toHaveLength(0)
-    expect(screen.getAllByRole('radiogroup', { name: 'python level' }).length).toBeGreaterThan(0)
+  it('asks to approve a profile not approved yet', async () => {
+    profilePage({ approve: false })
+    renderApp('/v2/candidate/profile')
+    expect(await screen.findByText('Check your new profile and approve it')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve profile' })).toBeInTheDocument()
   })
 
   it('never shows the candidate a skill estimate (docs/decisions.md)', async () => {
     profilePage()
-    renderApp('/v2/candidate/profile')
-    expect((await screen.findAllByRole('radiogroup')).length).toBeGreaterThan(0)
+    const { user } = renderApp('/v2/candidate/profile')
+    await user.click(await screen.findByRole('tab', { name: 'Skills' }))
     expect(document.querySelector('[aria-label*="evidence"]')).toBeNull()
+  })
+
+  it('edits what the candidate looks for in its own tab, saved in place', async () => {
+    profilePage()
+    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
+    const { user } = renderApp('/v2/candidate/profile?tab=preferences')
+    await user.type(await screen.findByLabelText('Locations'), 'Aarhus{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(save.mock.calls[0][1].preferences.locations).toContain('Aarhus')
+    expect(save.mock.calls[0][1].approve).toBe(true)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument())
+    expect(screen.getByRole('tab', { name: 'Preferences', selected: true })).toBeInTheDocument()
   })
 
   it('shows how employers see the candidate, and what stays hidden', async () => {
     profilePage()
-    renderApp('/v2/candidate/profile')
+    const { user } = renderApp('/v2/candidate/profile')
+    await user.click(await screen.findByRole('tab', { name: 'How employers see you' }))
     expect(await screen.findByRole('list', { name: 'Roles employers see' })).toHaveTextContent('Data Scientist, Nordic Retail Group')
     expect(within(screen.getByRole('list', { name: 'Hidden until they reveal you' })).getByText(/Your name and contact details/)).toBeInTheDocument()
   })
 
+  it('lists the material, and builds a new profile only once the candidate confirms', async () => {
+    profilePage()
+    const extract = vi.spyOn(api, 'extract').mockResolvedValue({} as never)
+    const { user, location } = renderApp('/v2/candidate/profile?tab=material')
+    expect(await screen.findByRole('list', { name: 'Your files' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Build a new profile/ }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(extract).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /Build a new profile/ }))
+    await user.click(screen.getByRole('button', { name: 'Build it' }))
+    expect(extract).toHaveBeenCalledWith('alex')
+    await waitFor(() => expect(location()).toBe('/v2/candidate/profile'))
+  })
+
+  it('offers removing files only to accounts that are not demos', async () => {
+    profilePage()
+    vi.spyOn(api, 'candidate').mockResolvedValue(candidate({ name: 'alex', demo: false, has_profile: true, approved: true }))
+    const remove = vi.spyOn(api, 'removeFile').mockResolvedValue(undefined)
+    const { user } = renderApp('/v2/candidate/profile?tab=material')
+    const files = await screen.findByRole('list', { name: 'Your files' })
+    const first = within(files).getAllByRole('listitem')[0]
+    const file = within(first).getByRole('link').textContent!
+    await user.click(within(first).getByRole('button', { name: `Remove ${file}` }))
+    expect(remove).toHaveBeenCalledWith('alex', file)
+  })
+})
+
+describe('the job agent (/v2/candidate/jobs?tab=agent)', () => {
   it('lets employers find the candidate, for the jobs they choose, and stops it', async () => {
     profilePage()
     const on: Discoverability = { ...FOUND_OFF, on: true, enabled_at: '2026-12-12T10:00:00', locations: ['Copenhagen'], work_modes: ['hybrid'] }
     const save = vi.spyOn(api, 'saveDiscoverability').mockResolvedValue(on)
     const stop = vi.spyOn(api, 'stopDiscoverability').mockResolvedValue(FOUND_OFF)
-    const { user } = renderApp('/v2/candidate/profile')
+    vi.spyOn(api, 'connections').mockResolvedValue([])
+    vi.spyOn(api, 'invitations').mockResolvedValue([])
+    vi.spyOn(api, 'fits').mockResolvedValue([])
+    const { user } = renderApp('/v2/candidate/jobs?tab=agent')
+    expect(await screen.findByRole('tab', { name: 'Job agent', selected: true })).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Choose which jobs' }))
     await user.click(screen.getByRole('checkbox', { name: /junior/i }))
     await user.click(screen.getByRole('button', { name: 'Turn on' }))
@@ -676,25 +740,32 @@ describe('Profile (/v2/candidate/profile)', () => {
     await user.click(screen.getByRole('button', { name: 'Turn off' }))
     expect(stop).toHaveBeenCalledWith('alex')
   })
+})
 
-  it('edits what the candidate looks for, and comes back to the profile', async () => {
+describe('settings (/v2/candidate/settings)', () => {
+  it('opens from the candidate in the header', async () => {
     profilePage()
-    const save = vi.spyOn(api, 'saveReview').mockResolvedValue(undefined as never)
     const { user, location } = renderApp('/v2/candidate/profile')
-    await user.click(within((await screen.findByRole('heading', { name: "What you're looking for" })).closest('section')!).getByRole('link', { name: 'Edit' }))
-    expect(screen.queryByRole('list', { name: 'Steps' })).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('button', { name: /^Save/ }))
-    expect(save).toHaveBeenCalled()
-    await waitFor(() => expect(location()).toBe('/v2/candidate/profile'))
+    await user.click(await screen.findByRole('link', { name: /Settings: signed in as alex/ }))
+    expect(location()).toBe('/v2/candidate/settings')
   })
 
   it('changes the contact details employers see at a reveal', async () => {
     profilePage()
     const save = vi.spyOn(api, 'saveContact').mockResolvedValue({ name: 'Alex Jensen', email: 'alex@example.com', phone: '+45 12 34 56 78' })
-    const { user } = renderApp('/v2/candidate/profile')
+    const { user } = renderApp('/v2/candidate/settings')
     await user.type(await screen.findByLabelText('Phone'), '+45 12 34 56 78')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(save).toHaveBeenCalledWith('alex', { name: 'Alex Jensen', email: 'alex@example.com', phone: '+45 12 34 56 78' })
+  })
+
+  it('signs out', async () => {
+    profilePage()
+    const { user, location } = renderApp('/v2/candidate/settings')
+    await screen.findByRole('heading', { name: 'Account' })
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'Sign out' }))
+    expect(localStorage.getItem('unapply.account.candidate')).toBeNull()
+    expect(location()).not.toMatch(/^\/v2\/candidate/)
   })
 })
 

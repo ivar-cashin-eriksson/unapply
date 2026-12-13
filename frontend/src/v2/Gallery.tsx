@@ -40,7 +40,7 @@ import {
   type Status,
 } from '@/v2/components/review'
 import { DropZone, SourceTile, Stepper } from '@/v2/components/setup'
-import { ActionButton, StepFooter } from '@/v2/components/steps'
+import { ActionButton, SaveBar, StepFooter } from '@/v2/components/steps'
 import { Timeline } from '@/v2/components/timeline'
 import {
   AdPanel,
@@ -619,6 +619,9 @@ export function Gallery() {
                 </ActionButton>
               </StepFooter>
             </div>
+          </Item>
+          <Item name="SaveBar: under a page's editable parts once something changed">
+            <SaveBar busy={false} status="Saving approves your profile again." onUndo={() => {}} onSave={() => {}} />
           </Item>
           <Item name="Stepper">
             <Stepper steps={['Account', 'Material', 'Review profile', 'Preferences', 'Connect']} current={2} />

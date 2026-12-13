@@ -1,6 +1,6 @@
-import { ArrowLeft, ArrowRight, FileText } from 'lucide-react'
+import { ArrowRight, FileText } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -38,10 +38,6 @@ const stepUrl = (path: StepPath) => `/v2/candidate/setup/${path}`
 export function Setup() {
   const { step } = useParams()
   const name = useAccount('candidate')
-  // Opened from the profile to change one part: back to the profile after, no stepper.
-  const [params] = useSearchParams()
-  const fromProfile = params.get('then') === 'profile' && (step === 'review' || step === 'preferences')
-  const profile = '/v2/candidate/profile'
   const index = STEPS.findIndex((s) => s.path === step)
   // Questions were the last step; they are on Home now.
   if (step === 'questions') return <Navigate to="/v2/candidate" replace />
@@ -56,17 +52,11 @@ export function Setup() {
         <ThemeToggle />
       </header>
       <main id="main" className="mx-auto max-w-3xl space-y-8 px-6 pt-8 pb-28">
-        {fromProfile ? (
-          <Link to={profile} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="size-4" aria-hidden /> Your profile
-          </Link>
-        ) : (
-          <Stepper steps={STEPS.map((s) => s.label)} current={index} />
-        )}
+        <Stepper steps={STEPS.map((s) => s.label)} current={index} />
         {step === 'account' && <Account />}
         {step === 'material' && <Material name={name!} />}
-        {step === 'review' && <ReviewProfile name={name!} back={fromProfile ? profile : stepUrl('material')} next={fromProfile ? profile : stepUrl('preferences')} />}
-        {step === 'preferences' && <Preferences name={name!} back={fromProfile ? profile : stepUrl('review')} next={fromProfile ? profile : stepUrl('jobs')} done={fromProfile ? 'Save' : 'Finish'} />}
+        {step === 'review' && <ReviewProfile name={name!} back={stepUrl('material')} next={stepUrl('preferences')} />}
+        {step === 'preferences' && <Preferences name={name!} back={stepUrl('review')} next={stepUrl('jobs')} />}
         {step === 'jobs' && <ConnectJobs name={name!} back={stepUrl('preferences')} next="/v2/candidate" />}
       </main>
     </div>
