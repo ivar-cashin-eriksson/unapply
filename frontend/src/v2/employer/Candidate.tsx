@@ -236,29 +236,30 @@ export function EmployerCandidate() {
             </Panel>
           </Section>
 
+          {c.achievements.length > 0 && (
+            <Section title="Awards and certifications" description={revealed ? undefined : 'What each was for shows once you reveal them.'}>
+              <Panel>
+                <ul className="space-y-3">
+                  {c.achievements.map((a, i) => {
+                    const look = ACHIEVEMENT_KINDS[a.kind]
+                    return (
+                      <li key={i} className="flex gap-3">
+                        <KindTile icon={look.icon} tone={look.tone} small />
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium">{a.name}</div>
+                          <div className="text-xs text-muted-foreground">{[a.issuer, a.received?.slice(0, 4), look.label].filter(Boolean).join(' · ')}</div>
+                          {a.description && <p className="text-sm text-muted-foreground">{a.description}</p>}
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </Panel>
+            </Section>
+          )}
+
           {revealed ? (
             <>
-              {c.achievements.length > 0 && (
-                <Section title="Awards and certifications">
-                  <Panel>
-                    <ul className="space-y-3">
-                      {c.achievements.map((a, i) => {
-                        const look = ACHIEVEMENT_KINDS[a.kind]
-                        return (
-                          <li key={i} className="flex gap-3">
-                            <KindTile icon={look.icon} tone={look.tone} small />
-                            <div className="min-w-0">
-                              <div className="text-sm font-medium">{a.name}</div>
-                              <div className="text-xs text-muted-foreground">{[a.issuer, a.received?.slice(0, 4), look.label].filter(Boolean).join(' · ')}</div>
-                              {a.description && <p className="text-sm text-muted-foreground">{a.description}</p>}
-                            </div>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  </Panel>
-                </Section>
-              )}
               {c.personal_notes.length > 0 && (
                 <Section title="In their own words" description="What they wrote about themselves. Never used to rank them.">
                   <Panel>
@@ -282,7 +283,7 @@ export function EmployerCandidate() {
             <Panel className="border-dashed bg-transparent">
               <p className="flex items-start gap-2 text-sm text-muted-foreground">
                 <EyeOff className="mt-0.5 size-4 shrink-0" aria-hidden />
-                Once you reveal them: their name and contact details, the quotes behind each score, what they did in each role, awards, and what they wrote
+                Once you reveal them: their name and contact details, the quotes behind each score, what they did in each role, what each award was for, and what they wrote
                 about themselves. And you can message them and ask questions about them.
               </p>
             </Panel>

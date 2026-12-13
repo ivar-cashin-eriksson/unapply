@@ -360,7 +360,7 @@ function FoundCard({
   )
 }
 
-/** What the reveal added: role summaries, quotes, awards and their notes about themselves. */
+/** What the reveal added: role summaries, quotes, what each award was for and their notes about themselves. */
 function Shared({ candidate }: { candidate: FoundCandidate }) {
   return (
     <details className="text-sm">

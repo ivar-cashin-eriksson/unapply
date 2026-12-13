@@ -14,6 +14,12 @@ export type WorkMode = 'onsite' | 'hybrid' | 'remote'
 export type CriterionKind = 'must_have' | 'nice_to_have'
 export type SourceKind = 'cv' | 'linkedin' | 'github' | 'free_text' | 'interview'
 
+/** What an employer knows a candidate by before a reveal: an alias and the number its avatar is drawn from. */
+export interface Identity {
+  alias: string
+  avatar: number
+}
+
 export interface MaterialFile {
   name: string
   size: number

@@ -23,7 +23,7 @@ export function CandidateShell() {
   return (
     <div className="min-h-svh">
       {/* No blur on phones: it would trap the fixed bottom nav inside the header. */}
-      <header className="sticky top-0 z-40 border-b bg-background sm:bg-background/85 sm:backdrop-blur">
+      <header className="sticky top-0 z-40 border-t-[3px] border-b border-t-ring bg-background sm:bg-background/85 sm:backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-6">
           <Logo to="/v2/candidate" />
           <nav aria-label="Main" className="flex flex-1 gap-1 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:justify-around max-sm:border-t max-sm:bg-background max-sm:p-1">

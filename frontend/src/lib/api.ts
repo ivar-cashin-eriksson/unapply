@@ -29,6 +29,7 @@ import type {
   FillState,
   Extraction,
   Fit,
+  Identity,
   Invitation,
   JobAd,
   JobSummary,
@@ -180,6 +181,8 @@ export const api = {
     json<void>('DELETE', `${c(name)}/material/${encodeURIComponent(file)}`),
   extract: (name: string) => json<Extraction>('POST', `${c(name)}/extract`),
   review: (name: string) => json<ReviewForm>('GET', `${c(name)}/review`),
+  /** The alias and avatar of the candidate's example of how employers see them: from the profile, with no job. */
+  identity: (name: string) => json<Identity>('GET', `${c(name)}/identity`),
   saveReview: (name: string, form: ReviewForm) =>
     json<CandidateProfile>('PUT', `${c(name)}/review`, form),
   skills: () => json<TaxonomySkill[]>('GET', '/skills'),

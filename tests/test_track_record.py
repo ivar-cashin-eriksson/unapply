@@ -273,5 +273,11 @@ def test_the_shortlist_says_held_without_names_and_leaves_certificates_off_chart
         "sql": SkillCategory.TECHNOLOGY,
     }
     assert [s.skill for s in shown.skills] == ["sql"]
-    assert shown.evidence == [] and shown.achievements == []
-    assert "Institute" not in shown.model_dump_json()
+    assert shown.evidence == []
+    # Before a reveal: what the certificate is and who issued it, not what it was for.
+    [held] = shown.achievements
+    assert (held.name, held.issuer, held.description) == (
+        "PRINCE2",
+        "Zanzibar Institute",
+        "",
+    )

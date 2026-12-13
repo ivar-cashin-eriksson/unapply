@@ -362,6 +362,16 @@ describe('a candidate on a job (/v2/employer/jobs/<job>/candidates/<id>)', () =>
     expect(screen.getByRole('link', { name: 'Next: Candidate B0B0' })).toBeInTheDocument()
   })
 
+  it('shows awards and certifications before a reveal', async () => {
+    const list = shortlist()
+    const award = { kind: 'certification' as const, name: 'PRINCE2', issuer: 'Zanzibar Institute', received: '2021', received_precision: 'year' as const, description: '' }
+    onJobPage({ ...list, candidates: [{ ...list.candidates[0], achievements: [award] }, ...list.candidates.slice(1)] })
+    renderApp('/v2/employer/jobs/fjord-grocery/candidates/a1a1')
+    const awards = (await screen.findByRole('heading', { name: 'Awards and certifications' })).closest('section')!
+    expect(awards).toHaveTextContent('PRINCE2')
+    expect(awards).toHaveTextContent('What each was for shows once you reveal them.')
+  })
+
   it("shows a revealed candidate's quotes, contact details, application and messages", async () => {
     const list = shortlist()
     onJobPage({ ...list, candidates: [revealed(list.candidates[0], 'applied'), ...list.candidates.slice(1)] })
